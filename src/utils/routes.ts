@@ -1,0 +1,117 @@
+import { DEMO_COUNTRIES, DEMO_GAMES } from '../data/demoCatalog';
+import type { GameSlug, PageRoute } from '../types';
+
+const VALID_GAME_SLUGS = new Set<string>(DEMO_GAMES.map((g) => g.slug));
+const VALID_COUNTRY_CODES = new Set<string>(
+  DEMO_COUNTRIES.map((c) => c.code.toUpperCase())
+);
+
+/**
+ * Preserves legacy slug links from the original 15-game catalog cleanly.
+ */
+const LEGACY_GAME_SLUG_MAP: Record<string, GameSlug> = {
+  'gta-v': 'gta-5',
+  'gta-vi': 'gta-6',
+  pubg: 'pubg-battlegrounds',
+  'call-of-duty': 'call-of-duty-warzone',
+  'ea-sports-fc': 'ea-sports-fc-26',
+  'mobile-legends': 'mobile-legends-bang-bang',
+};
+
+export function resolveCanonicalGameSlug(rawSlug: string): GameSlug | null {
+  const lowered = rawSlug.trim().toLowerCase();
+  if (VALID_GAME_SLUGS.has(lowered)) {
+    return lowered as GameSlug;
+  }
+  return LEGACY_GAME_SLUG_MAP[lowered] ?? null;
+}
+
+export function parsePathnameToRoute(pathname: string): PageRoute {
+  const cleaned = pathname.replace(/\/+$/, '') || '/';
+  if (cleaned === '/') {
+    return { page: 'home' };
+  }
+
+  const parts = cleaned.replace(/^\/+/, '').split('/');
+  const segment = parts[0]?.toLowerCase() ?? '';
+  const param = parts[1] ? decodeURIComponent(parts[1]) : '';
+
+  if (parts.length > 2) {
+    return { page: 'notFound', path: cleaned };
+  }
+
+  switch (segment) {
+    case 'live':
+      return param ? { page: 'notFound', path: cleaned } : { page: 'live' };
+    case 'videos':
+      return param ? { page: 'notFound', path: cleaned } : { page: 'videos' };
+    case 'trending':
+      return param ? { page: 'notFound', path: cleaned } : { page: 'trending' };
+    case 'games': {
+      if (!param) return { page: 'games' };
+      const resolvedSlug = resolveCanonicalGameSlug(param);
+      return resolvedSlug
+        ? { page: 'game', slug: resolvedSlug }
+        : { page: 'notFound', path: cleaned };
+    }
+    case 'countries':
+      return param ? { page: 'notFound', path: cleaned } : { page: 'countries' };
+    case 'country':
+      if (!param) return { page: 'countries' };
+      return VALID_COUNTRY_CODES.has(param.toUpperCase())
+        ? { page: 'country', code: param.toUpperCase() }
+        : { page: 'notFound', path: cleaned };
+    case 'creators':
+      return param ? { page: 'notFound', path: cleaned } : { page: 'creators' };
+    case 'explore':
+      return param ? { page: 'notFound', path: cleaned } : { page: 'explore' };
+    case 'watch':
+      return param ? { page: 'watch', id: param } : { page: 'notFound', path: cleaned };
+    case 'about':
+      return param ? { page: 'notFound', path: cleaned } : { page: 'about' };
+    case 'contact':
+      return param ? { page: 'notFound', path: cleaned } : { page: 'contact' };
+    case 'privacy':
+      return param ? { page: 'notFound', path: cleaned } : { page: 'privacy' };
+    case 'terms':
+      return param ? { page: 'notFound', path: cleaned } : { page: 'terms' };
+    default:
+      return { page: 'notFound', path: cleaned };
+  }
+}
+
+export function routeToPath(route: PageRoute): string {
+  switch (route.page) {
+    case 'home':
+      return '/';
+    case 'live':
+      return '/live';
+    case 'videos':
+    case 'trending':
+      return '/videos';
+    case 'games':
+      return '/games';
+    case 'game':
+      return `/games/${encodeURIComponent(route.slug)}`;
+    case 'countries':
+      return '/countries';
+    case 'country':
+      return `/country/${encodeURIComponent(route.code.toUpperCase())}`;
+    case 'creators':
+      return '/creators';
+    case 'explore':
+      return '/explore';
+    case 'watch':
+      return `/watch/${encodeURIComponent(route.id)}`;
+    case 'about':
+      return '/about';
+    case 'contact':
+      return '/contact';
+    case 'privacy':
+      return '/privacy';
+    case 'terms':
+      return '/terms';
+    case 'notFound':
+      return route.path || '/404';
+  }
+}

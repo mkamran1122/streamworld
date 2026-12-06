@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /_/
+Disallow: /admin/
+Disallow: /internal/
+Disallow: /debug/
+Disallow: /__watch_shell.html
+
+# Set VITE_SITE_URL during production build to emit an absolute Sitemap URL automatically.
+Sitemap: /sitemap.xml

@@ -1,0 +1,6 @@
+{
+  "name": "StreamWorld",
+  "description": "One Platform. Every Game. Live Around the World. Discover YouTube gaming livestreams, trending gaming videos, popular games, and global gaming creators.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

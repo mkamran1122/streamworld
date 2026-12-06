@@ -1,0 +1,658 @@
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import fs from 'fs';
+import path from 'path';
+import {defineConfig} from 'vite';
+import {
+  DEMO_COUNTRIES,
+  DEMO_CREATORS,
+  DEMO_GAMES,
+  GAME_DISCOVERY_CATEGORIES,
+} from './src/data/demoCatalog.ts';
+
+interface StaticSeoRoute {
+  routePath: string;
+  canonicalPath?: string;
+  title: string;
+  description: string;
+  ogImage: string;
+  ogImageAlt: string;
+  noindex?: boolean;
+  structuredData: Array<Record<string, unknown>>;
+  prerenderHtml: string;
+}
+
+const DEFAULT_HERO_IMAGE = '/src/assets/images/hero_gaming_arena_1796534603294.jpg';
+const DEFAULT_HERO_ALT =
+  'StreamWorld global gaming streams and esports arena showcase';
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function truncateText(text: string, maxLength = 160): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLength) {
+    return clean;
+  }
+  const sliced = clean.slice(0, maxLength - 1);
+  const lastSpace = sliced.lastIndexOf(' ');
+  return `${(lastSpace > 80 ? sliced.slice(0, lastSpace) : sliced).trim()}…`;
+}
+
+function toAbsoluteUrl(origin: string, urlPath: string): string {
+  if (/^https?:\/\//i.test(urlPath)) {
+    return urlPath;
+  }
+  const normalized = urlPath.startsWith('/') ? urlPath : `/${urlPath}`;
+  return origin ? `${origin}${normalized}` : normalized;
+}
+
+function buildBreadcrumbJsonLd(
+  origin: string,
+  items: Array<{name: string; path: string}>
+): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: item.name,
+      item: toAbsoluteUrl(origin, item.path),
+    })),
+  };
+}
+
+function renderShellContent(
+  heading: string,
+  summary: string,
+  links: Array<{href: string; label: string}>,
+  extraHtml = ''
+): string {
+  const navLinks = [
+    {href: '/', label: 'Home'},
+    {href: '/live', label: 'Live Streams'},
+    {href: '/videos', label: 'Trending Videos'},
+    {href: '/games', label: 'Games'},
+    {href: '/explore', label: 'Explore'},
+  ]
+    .map((l) => `<a href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a>`)
+    .join(' · ');
+
+  const bodyLinks = links
+    .map((l) => `<li><a href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a></li>`)
+    .join('');
+
+  return `<div class="mx-auto max-w-7xl px-4 py-10 text-slate-100">
+  <header class="border-b border-white/10 pb-4 text-sm text-slate-400">
+    <nav aria-label="Primary Navigation">${navLinks}</nav>
+  </header>
+  <main class="py-8 space-y-4">
+    <h1 class="text-3xl font-bold text-white">${escapeHtml(heading)}</h1>
+    <p class="text-slate-300 max-w-2xl">${escapeHtml(summary)}</p>
+    ${extraHtml}
+    ${bodyLinks ? `<ul class="grid grid-cols-2 gap-2 sm:grid-cols-4 pt-4 text-sm text-violet-300">${bodyLinks}</ul>` : ''}
+  </main>
+</div>`;
+}
+
+function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
+  const organizationSchema: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: 'StreamWorld',
+    url: toAbsoluteUrl(siteOrigin, '/'),
+    description:
+      'One Platform. Every Game. Live Around the World. Global gaming livestream, video, and creator discovery platform.',
+    logo: toAbsoluteUrl(siteOrigin, '/favicon.svg'),
+  };
+
+  const websiteSchema: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'StreamWorld',
+    url: toAbsoluteUrl(siteOrigin, '/'),
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: `${toAbsoluteUrl(siteOrigin, '/live')}?q={search_term_string}`,
+      'query-input': 'required name=search_term_string',
+    },
+  };
+
+  const gameLinks = DEMO_GAMES.map((g) => ({
+    href: `/games/${g.slug}`,
+    label: g.name,
+  }));
+
+  const countryLinks = DEMO_COUNTRIES.map((c) => ({
+    href: `/country/${c.code}`,
+    label: `${c.name} (${c.primaryLanguage})`,
+  }));
+
+  const staticPages: StaticSeoRoute[] = [
+    {
+      routePath: '/',
+      title: 'StreamWorld — Live Gaming Streams, Videos & Games',
+      description:
+        'Discover live gaming streams, trending gaming videos, 40 popular game hubs, and gaming creators worldwide on StreamWorld.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      structuredData: [websiteSchema, organizationSchema],
+      prerenderHtml: renderShellContent(
+        "Discover Gaming. Watch What's Live.",
+        'Explore global gaming livestreams, recent stream replays, trending videos, and regional creator communities across 40 major titles—organized cleanly by game, country, and language.',
+        [
+          {href: '/live', label: 'Explore Live Streams'},
+          {href: '/videos', label: 'Trending Gaming Videos'},
+          {href: '/games', label: 'Browse All 40 Games'},
+          {href: '/countries', label: 'Discover by Country'},
+          ...gameLinks.slice(0, 12),
+        ],
+        `<section class="pt-4"><h2 class="text-lg font-semibold text-white">Popular Gaming Categories</h2><p class="text-sm text-slate-400">${escapeHtml(GAME_DISCOVERY_CATEGORIES.join(' · '))}</p></section>`
+      ),
+    },
+    {
+      routePath: '/live',
+      title: 'Live Gaming Streams — Watch Active Broadcasts | StreamWorld',
+      description:
+        'Browse active gaming livestreams across VALORANT, Minecraft, GTA V, PUBG Mobile, Fortnite, and more from creators worldwide on StreamWorld.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      structuredData: [
+        buildBreadcrumbJsonLd(siteOrigin, [
+          {name: 'Home', path: '/'},
+          {name: 'Live Streams', path: '/live'},
+        ]),
+      ],
+      prerenderHtml: renderShellContent(
+        'Live Gaming Streams',
+        'Watch active gaming livestreams from creators, ranked grinds, and esports broadcasts around the world.',
+        gameLinks.slice(0, 16)
+      ),
+    },
+    {
+      routePath: '/videos',
+      title: 'Trending Gaming Videos & Stream Replays | StreamWorld',
+      description:
+        'Watch recent gaming videos, archived livestream replays, tournament highlights, and strategy guides across top titles on StreamWorld.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      structuredData: [
+        buildBreadcrumbJsonLd(siteOrigin, [
+          {name: 'Home', path: '/'},
+          {name: 'Videos', path: '/videos'},
+        ]),
+      ],
+      prerenderHtml: renderShellContent(
+        'Trending Gaming Videos',
+        'Watch completed livestream replays, tournament highlights, map breakdowns, and creator guides across top games.',
+        gameLinks.slice(0, 16)
+      ),
+    },
+    {
+      routePath: '/games',
+      title: '40 Popular Global Games & Categories | StreamWorld',
+      description:
+        'Explore 40 popular global games across Action & Adventure, Battle Royale, FPS, MOBA, Sports, RPG, Survival, and Mobile Gaming on StreamWorld.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      structuredData: [
+        buildBreadcrumbJsonLd(siteOrigin, [
+          {name: 'Home', path: '/'},
+          {name: 'Games', path: '/games'},
+        ]),
+      ],
+      prerenderHtml: renderShellContent(
+        'Games Directory',
+        'Browse all 40 popular global games across Action & Adventure, Battle Royale, FPS, MOBA, RPG, Sports, Survival, and Mobile Gaming.',
+        gameLinks
+      ),
+    },
+    {
+      routePath: '/explore',
+      title: 'Explore Global Gaming, Countries & Creators | StreamWorld',
+      description:
+        'Filter global gaming videos, browse regional country scenes, and discover international gaming creators in one place on StreamWorld.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      structuredData: [
+        buildBreadcrumbJsonLd(siteOrigin, [
+          {name: 'Home', path: '/'},
+          {name: 'Explore', path: '/explore'},
+        ]),
+      ],
+      prerenderHtml: renderShellContent(
+        'Explore Global Gaming',
+        'Discover gaming videos, regional scenes, languages, and featured creators across StreamWorld.',
+        [...countryLinks, {href: '/creators', label: 'Global Gaming Creators'}]
+      ),
+    },
+    {
+      routePath: '/countries',
+      title: 'Gaming Countries & Regional Scenes | StreamWorld',
+      description:
+        'Discover gaming broadcasts, local languages, and creator hubs by country across North America, Asia, Europe, and South America.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      structuredData: [
+        buildBreadcrumbJsonLd(siteOrigin, [
+          {name: 'Home', path: '/'},
+          {name: 'Countries', path: '/countries'},
+        ]),
+      ],
+      prerenderHtml: renderShellContent(
+        'Gaming by Country & Region',
+        'Explore international gaming hubs, primary broadcast languages, and regional creators worldwide.',
+        countryLinks
+      ),
+    },
+    {
+      routePath: '/creators',
+      title: 'Global Gaming Creators Directory | StreamWorld',
+      description:
+        'Meet featured gaming creators from around the world streaming competitive shooters, battle royales, sandboxes, and MOBAs on StreamWorld.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      structuredData: [
+        buildBreadcrumbJsonLd(siteOrigin, [
+          {name: 'Home', path: '/'},
+          {name: 'Creators', path: '/creators'},
+        ]),
+      ],
+      prerenderHtml: renderShellContent(
+        'Global Gaming Creators',
+        'Discover competitive players, creative builders, and variety streamers across regions and languages.',
+        DEMO_CREATORS.map((c) => ({
+          href: `/games/${c.primaryGameSlug}`,
+          label: `${c.name} — ${c.primaryGameName} (${c.countryName})`,
+        }))
+      ),
+    },
+    {
+      routePath: '/about',
+      title: 'About StreamWorld — Global Gaming Discovery Platform',
+      description:
+        'Learn how StreamWorld organizes live gaming streams, recent creator videos, 40 popular game hubs, and regional gaming communities worldwide.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      structuredData: [
+        buildBreadcrumbJsonLd(siteOrigin, [
+          {name: 'Home', path: '/'},
+          {name: 'About', path: '/about'},
+        ]),
+      ],
+      prerenderHtml: renderShellContent(
+        'About StreamWorld',
+        'StreamWorld is a global gaming discovery platform connecting visitors to live gaming streams, replays, 40 popular game hubs, and regional creator communities.',
+        [
+          {href: '/live', label: 'Live Streams'},
+          {href: '/videos', label: 'Gaming Videos'},
+          {href: '/games', label: 'Games Directory'},
+        ]
+      ),
+    },
+    {
+      routePath: '/contact',
+      title: 'Contact StreamWorld — Community & Creator Inquiries',
+      description:
+        'Get in touch with StreamWorld for creator directory inquiries, game category requests, and platform support.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      structuredData: [
+        buildBreadcrumbJsonLd(siteOrigin, [
+          {name: 'Home', path: '/'},
+          {name: 'Contact', path: '/contact'},
+        ]),
+      ],
+      prerenderHtml: renderShellContent(
+        'Contact StreamWorld',
+        'Have a question about creator listings, game hubs, or regional discovery on StreamWorld? Reach out through our inquiry form.',
+        [{href: '/about', label: 'About StreamWorld'}]
+      ),
+    },
+    {
+      routePath: '/privacy',
+      title: 'Privacy Policy | StreamWorld',
+      description:
+        'Read the StreamWorld Privacy Policy covering session behavior, public discovery browsing, and embedded YouTube playback.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      structuredData: [
+        buildBreadcrumbJsonLd(siteOrigin, [
+          {name: 'Home', path: '/'},
+          {name: 'Privacy Policy', path: '/privacy'},
+        ]),
+      ],
+      prerenderHtml: renderShellContent(
+        'Privacy Policy',
+        'StreamWorld allows visitors to discover live broadcasts, gaming videos, and game hubs without creating an account.',
+        [{href: '/terms', label: 'Terms of Service'}]
+      ),
+    },
+    {
+      routePath: '/terms',
+      title: 'Terms of Service | StreamWorld',
+      description:
+        'Review the StreamWorld Terms of Service governing platform browsing, embedded gaming streams, and creator attribution.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      structuredData: [
+        buildBreadcrumbJsonLd(siteOrigin, [
+          {name: 'Home', path: '/'},
+          {name: 'Terms of Service', path: '/terms'},
+        ]),
+      ],
+      prerenderHtml: renderShellContent(
+        'Terms of Service',
+        'StreamWorld organizes public gaming livestreams, stream replays, and creator directories for discovery.',
+        [{href: '/privacy', label: 'Privacy Policy'}]
+      ),
+    },
+  ];
+
+  const gamePages: StaticSeoRoute[] = DEMO_GAMES.map((game) => {
+    const artworkUrl = game.artworkUrl ?? DEFAULT_HERO_IMAGE;
+    const related = DEMO_GAMES.filter(
+      (g) =>
+        g.slug !== game.slug &&
+        g.categories.some((c) => game.categories.includes(c))
+    )
+      .slice(0, 4)
+      .map((g) => ({href: `/games/${g.slug}`, label: g.name}));
+
+    return {
+      routePath: `/games/${game.slug}`,
+      title: `${game.name} Live Streams & Videos | StreamWorld`,
+      description: truncateText(
+        `${game.name} (${game.genre}) live streams and gaming videos on StreamWorld. ${game.summary}`,
+        160
+      ),
+      ogImage: artworkUrl,
+      ogImageAlt: `${game.name} — ${game.genre} official game artwork`,
+      structuredData: [
+        buildBreadcrumbJsonLd(siteOrigin, [
+          {name: 'Home', path: '/'},
+          {name: 'Games', path: '/games'},
+          {name: game.name, path: `/games/${game.slug}`},
+        ]),
+      ],
+      prerenderHtml: renderShellContent(
+        game.name,
+        `${game.genre} · ${game.publisher}. ${game.summary}`,
+        [{href: '/games', label: 'All 40 Games'}, ...related],
+        `<img src="${escapeHtml(artworkUrl)}" alt="${escapeHtml(game.name)} — ${escapeHtml(game.genre)} official game artwork" width="640" height="360" />`
+      ),
+    };
+  });
+
+  const countryPages: StaticSeoRoute[] = DEMO_COUNTRIES.map((country) => ({
+    routePath: `/country/${country.code}`,
+    title: `Gaming in ${country.name} — Streams & Creators | StreamWorld`,
+    description: truncateText(
+      `Explore ${country.primaryLanguage} gaming streams, regional highlights, and featured creators from ${country.name} on StreamWorld.`,
+      160
+    ),
+    ogImage: DEFAULT_HERO_IMAGE,
+    ogImageAlt: DEFAULT_HERO_ALT,
+    structuredData: [
+      buildBreadcrumbJsonLd(siteOrigin, [
+        {name: 'Home', path: '/'},
+        {name: 'Countries', path: '/countries'},
+        {name: country.name, path: `/country/${country.code}`},
+      ]),
+    ],
+    prerenderHtml: renderShellContent(
+      `Gaming in ${country.name}`,
+      `${country.region} · Primary Language: ${country.primaryLanguage}. ${country.description}`,
+      [{href: '/countries', label: 'All Countries'}, ...gameLinks.slice(0, 8)]
+    ),
+  }));
+
+  const notFoundPage: StaticSeoRoute = {
+    routePath: '/404.html',
+    title: 'Page Not Found | StreamWorld',
+    description: 'The requested page could not be found on StreamWorld.',
+    ogImage: DEFAULT_HERO_IMAGE,
+    ogImageAlt: DEFAULT_HERO_ALT,
+    noindex: true,
+    structuredData: [],
+    prerenderHtml: renderShellContent(
+      'Page not found',
+      'The page you requested could not be found or has moved.',
+      [
+        {href: '/', label: 'Back to Home'},
+        {href: '/live', label: 'Live Streams'},
+        {href: '/videos', label: 'Gaming Videos'},
+        {href: '/games', label: 'Games Directory'},
+      ]
+    ),
+  };
+
+  return [...staticPages, ...gamePages, ...countryPages, notFoundPage];
+}
+
+function injectRouteMeta(
+  templateHtml: string,
+  route: StaticSeoRoute,
+  siteOrigin: string
+): string {
+  const escapedTitle = escapeHtml(route.title);
+  const escapedDesc = escapeHtml(route.description);
+  const resolvedOgImage = escapeHtml(toAbsoluteUrl(siteOrigin, route.ogImage));
+  const resolvedOgImageAlt = escapeHtml(route.ogImageAlt);
+  const canonicalPath = route.canonicalPath ?? route.routePath;
+  const canonicalHref = siteOrigin ? `${siteOrigin}${canonicalPath}` : '';
+
+  let html = templateHtml
+    .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapedTitle}</title>`)
+    .replace(
+      /<meta\s+name="robots"\s+content="[^"]*"\s*\/>/,
+      `<meta name="robots" content="${route.noindex ? 'noindex, nofollow' : 'index, follow'}" />`
+    )
+    .replace(
+      /<meta\s+name="description"\s+content="[^"]*"\s*\/>/,
+      `<meta name="description" content="${escapedDesc}" />`
+    )
+    .replace(
+      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/>/,
+      `<meta property="og:title" content="${escapedTitle}" />`
+    )
+    .replace(
+      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/>/,
+      `<meta property="og:description" content="${escapedDesc}" />`
+    )
+    .replace(
+      /<meta\s+property="og:image"\s+content="[^"]*"\s*\/>/,
+      `<meta property="og:image" content="${resolvedOgImage}" />`
+    )
+    .replace(
+      /<meta\s+property="og:image:alt"\s+content="[^"]*"\s*\/>/,
+      `<meta property="og:image:alt" content="${resolvedOgImageAlt}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/>/,
+      `<meta name="twitter:title" content="${escapedTitle}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/>/,
+      `<meta name="twitter:description" content="${escapedDesc}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/>/,
+      `<meta name="twitter:image" content="${resolvedOgImage}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:image:alt"\s+content="[^"]*"\s*\/>/,
+      `<meta name="twitter:image:alt" content="${resolvedOgImageAlt}" />`
+    );
+
+  const headExtras: string[] = [];
+  if (canonicalHref && !route.noindex) {
+    headExtras.push(`<link rel="canonical" href="${escapeHtml(canonicalHref)}" />`);
+    headExtras.push(`<meta property="og:url" content="${escapeHtml(canonicalHref)}" />`);
+  }
+  for (const schema of route.structuredData) {
+    headExtras.push(
+      `<script type="application/ld+json" data-streamworld-seo="jsonld">${JSON.stringify(schema)}</script>`
+    );
+  }
+  if (headExtras.length > 0) {
+    html = html.replace('</head>', `  ${headExtras.join('\n  ')}\n  </head>`);
+  }
+
+  html = html.replace(
+    /<div\s+id=["']root["']\s*><\/div>/,
+    `<div id="root">${route.prerenderHtml}</div>`
+  );
+
+  return html;
+}
+
+export default defineConfig(() => {
+  return {
+    plugins: [
+      react(),
+      tailwindcss(),
+      // Copies actively used image assets, emits prerendered HTML shells with
+      // JSON-LD/OpenGraph/canonical metadata for all 61 indexable routes + 404.html,
+      // and injects VITE_SITE_URL into sitemap.xml/robots.txt when configured.
+      {
+        name: 'streamworld-build-seo-and-assets',
+        apply: 'build',
+        closeBundle(error?: Error): void {
+          if (error) {
+            return;
+          }
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          const srcHeroImg = path.resolve(
+            import.meta.dirname,
+            'src/assets/images/hero_gaming_arena_1796534603294.jpg'
+          );
+          const distImgDir = path.resolve(distDir, 'src/assets/images');
+          if (fs.existsSync(distDir) && fs.existsSync(srcHeroImg)) {
+            fs.mkdirSync(distImgDir, {recursive: true});
+            fs.copyFileSync(
+              srcHeroImg,
+              path.join(distImgDir, 'hero_gaming_arena_1796534603294.jpg')
+            );
+          }
+
+          const rawSiteUrl = (process.env.VITE_SITE_URL || '').replace(/\/+$/, '');
+          const baseHtmlPath = path.join(distDir, 'index.html');
+          if (fs.existsSync(baseHtmlPath)) {
+            const baseHtml = fs.readFileSync(baseHtmlPath, 'utf-8');
+            const watchShellRoute: StaticSeoRoute = {
+              routePath: '/watch',
+              title: 'Watch Gaming Stream & Video | StreamWorld',
+              description:
+                'Watch live gaming broadcasts, completed stream replays, and creator highlights on StreamWorld.',
+              ogImage: DEFAULT_HERO_IMAGE,
+              ogImageAlt: DEFAULT_HERO_ALT,
+              structuredData: [],
+              prerenderHtml: renderShellContent(
+                'Watch Gaming Stream & Video',
+                'Loading broadcast details and player on StreamWorld.',
+                [
+                  {href: '/live', label: 'Browse Live Streams'},
+                  {href: '/videos', label: 'Browse Gaming Videos'},
+                  {href: '/games', label: 'Browse All 40 Games'},
+                ]
+              ),
+            };
+            fs.writeFileSync(
+              path.join(distDir, '__watch_shell.html'),
+              injectRouteMeta(baseHtml, watchShellRoute, rawSiteUrl),
+              'utf-8'
+            );
+
+            const routes = buildStaticSeoRoutes(rawSiteUrl);
+
+            for (const route of routes) {
+              if (route.routePath === '/') {
+                fs.writeFileSync(
+                  baseHtmlPath,
+                  injectRouteMeta(baseHtml, route, rawSiteUrl),
+                  'utf-8'
+                );
+                continue;
+              }
+              if (route.routePath === '/404.html') {
+                fs.writeFileSync(
+                  path.join(distDir, '404.html'),
+                  injectRouteMeta(baseHtml, route, rawSiteUrl),
+                  'utf-8'
+                );
+                continue;
+              }
+              const targetDir = path.join(distDir, route.routePath.replace(/^\/+/, ''));
+              fs.mkdirSync(targetDir, {recursive: true});
+              fs.writeFileSync(
+                path.join(targetDir, 'index.html'),
+                injectRouteMeta(baseHtml, route, rawSiteUrl),
+                'utf-8'
+              );
+            }
+          }
+
+          if (rawSiteUrl) {
+            const sitemapPath = path.join(distDir, 'sitemap.xml');
+            if (fs.existsSync(sitemapPath)) {
+              const sitemap = fs
+                .readFileSync(sitemapPath, 'utf-8')
+                .replace(/<loc>\//g, `<loc>${rawSiteUrl}/`);
+              fs.writeFileSync(sitemapPath, sitemap, 'utf-8');
+            }
+            const robotsPath = path.join(distDir, 'robots.txt');
+            if (fs.existsSync(robotsPath)) {
+              const robots = fs
+                .readFileSync(robotsPath, 'utf-8')
+                .replace('Sitemap: /sitemap.xml', `Sitemap: ${rawSiteUrl}/sitemap.xml`);
+              fs.writeFileSync(robotsPath, robots, 'utf-8');
+            }
+          }
+        },
+      },
+    ],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (
+              id.includes('node_modules/firebase') ||
+              id.includes('node_modules/@firebase')
+            ) {
+              return 'vendor-firebase';
+            }
+            if (
+              id.includes('node_modules/react-dom') ||
+              id.includes('node_modules/react/')
+            ) {
+              return 'vendor-react';
+            }
+            if (id.includes('node_modules/lucide-react')) {
+              return 'vendor-icons';
+            }
+            return undefined;
+          },
+        },
+      },
+    },
+    resolve: {
+      alias: {
+        '@': path.resolve(import.meta.dirname, '.'),
+      },
+    },
+    server: {
+      // HMR is disabled in AI Studio via DISABLE_HMR env var.
+      // Do not modify—file watching is disabled to prevent flickering during agent edits.
+      hmr: process.env.DISABLE_HMR !== 'true',
+      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
+      watch: process.env.DISABLE_HMR === 'true' ? null : {},
+    },
+  };
+});

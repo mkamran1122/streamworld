@@ -1,0 +1,124 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "hosting": {
+    "public": "dist",
+    "cleanUrls": true,
+    "trailingSlash": false,
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "redirects": [
+      {
+        "source": "/trending",
+        "destination": "/videos",
+        "type": 301
+      },
+      {
+        "source": "/games/gta-v",
+        "destination": "/games/gta-5",
+        "type": 301
+      },
+      {
+        "source": "/games/gta-vi",
+        "destination": "/games/gta-6",
+        "type": 301
+      },
+      {
+        "source": "/games/pubg",
+        "destination": "/games/pubg-battlegrounds",
+        "type": 301
+      },
+      {
+        "source": "/games/call-of-duty",
+        "destination": "/games/call-of-duty-warzone",
+        "type": 301
+      },
+      {
+        "source": "/games/ea-sports-fc",
+        "destination": "/games/ea-sports-fc-26",
+        "type": 301
+      },
+      {
+        "source": "/games/mobile-legends",
+        "destination": "/games/mobile-legends-bang-bang",
+        "type": 301
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "/watch/**",
+        "destination": "/__watch_shell.html"
+      }
+    ],
+    "headers": [
+      {
+        "source": "/assets/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
+          }
+        ]
+      },
+      {
+        "source": "/src/assets/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=2592000"
+          }
+        ]
+      },
+      {
+        "source": "/404.html",
+        "headers": [
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex, nofollow"
+          }
+        ]
+      },
+      {
+        "source": "/admin/**",
+        "headers": [
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex, nofollow"
+          }
+        ]
+      },
+      {
+        "source": "/internal/**",
+        "headers": [
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex, nofollow"
+          }
+        ]
+      },
+      {
+        "source": "/debug/**",
+        "headers": [
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex, nofollow"
+          }
+        ]
+      },
+      {
+        "source": "/sitemap.xml",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=3600"
+          }
+        ]
+      }
+    ]
+  }
+}

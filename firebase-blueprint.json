@@ -1,0 +1,181 @@
+{
+  "entities": {
+    "LiveStream": {
+      "title": "LiveStream",
+      "description": "Gaming livestream record discovered via YouTube Data API v3 through Google Apps Script and stored in Cloud Firestore keyed by YouTube video ID.",
+      "type": "object",
+      "properties": {
+        "videoId": {
+          "type": "string",
+          "description": "YouTube video identifier matching the Firestore document ID.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Livestream title from YouTube.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "channelId": {
+          "type": "string",
+          "description": "YouTube channel identifier.",
+          "maxLength": 128
+        },
+        "channelTitle": {
+          "type": "string",
+          "description": "Display name of the YouTube gaming creator or channel.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "gameCategory": {
+          "type": "string",
+          "description": "Gaming category associated with the livestream.",
+          "maxLength": 100
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "description": "Public YouTube thumbnail URL.",
+          "maxLength": 500
+        },
+        "videoUrl": {
+          "type": "string",
+          "description": "Canonical YouTube watch URL.",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "description": "Broadcast lifecycle status (live, ended, unavailable).",
+          "maxLength": 32
+        },
+        "discoveredAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the livestream was discovered by the Apps Script job."
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the stream or broadcast was published on YouTube."
+        },
+        "actualEndTime": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp confirmed by YouTube when the livestream ended."
+        },
+        "archivedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the ended stream was archived into videos."
+        }
+      },
+      "required": [
+        "videoId",
+        "title",
+        "channelTitle",
+        "gameCategory",
+        "status",
+        "discoveredAt"
+      ]
+    },
+    "Video": {
+      "title": "Video",
+      "description": "Completed YouTube gaming livestream or published gaming video stored in Cloud Firestore keyed by original YouTube video ID.",
+      "type": "object",
+      "properties": {
+        "videoId": {
+          "type": "string",
+          "description": "Original YouTube video identifier matching the Firestore document ID.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Video title from YouTube.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "channelId": {
+          "type": "string",
+          "description": "YouTube channel identifier.",
+          "maxLength": 128
+        },
+        "channelTitle": {
+          "type": "string",
+          "description": "Display name of the YouTube gaming creator or channel.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "gameCategory": {
+          "type": "string",
+          "description": "Gaming category associated with the video.",
+          "maxLength": 100
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "description": "Public YouTube thumbnail URL.",
+          "maxLength": 500
+        },
+        "videoUrl": {
+          "type": "string",
+          "description": "Canonical YouTube watch URL.",
+          "maxLength": 500
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the video was published on YouTube."
+        },
+        "actualStartTime": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the original broadcast started on YouTube."
+        },
+        "actualEndTime": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the original broadcast ended on YouTube."
+        },
+        "archivedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when the video was archived into Firestore."
+        },
+        "status": {
+          "type": "string",
+          "description": "Video publication status (published).",
+          "maxLength": 32
+        },
+        "source": {
+          "type": "string",
+          "description": "Origin of the video record (e.g., completed_livestream).",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "videoId",
+        "title",
+        "channelTitle",
+        "gameCategory",
+        "publishedAt",
+        "status"
+      ]
+    }
+  },
+  "firestore": {
+    "/live_streams/{videoId}": {
+      "schema": {
+        "$ref": "#/entities/LiveStream"
+      },
+      "description": "Read-only public catalog of discovered gaming livestreams written exclusively by Google Apps Script."
+    },
+    "/videos/{videoId}": {
+      "schema": {
+        "$ref": "#/entities/Video"
+      },
+      "description": "Read-only public catalog of archived livestreams and published gaming videos written exclusively by Google Apps Script."
+    }
+  }
+}

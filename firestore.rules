@@ -1,0 +1,41 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Public read-only access for discovered livestreams
+    match /live_streams/{videoId} {
+      allow get: if isValidId(videoId);
+
+      allow list: if request.query.limit != null
+                  && request.query.limit <= 50;
+
+      allow create, update, delete: if false;
+    }
+
+    // Public read-only access for published gaming videos
+    match /videos/{videoId} {
+      allow get: if isValidId(videoId)
+                 && (resource == null
+                     || resource.data.status == 'published');
+
+      allow list: if request.query.limit != null
+                  && request.query.limit <= 50
+                  && resource.data.status == 'published';
+
+      allow create, update, delete: if false;
+    }
+  }
+}

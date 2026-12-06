@@ -1,0 +1,274 @@
+export type DataSourceOrigin = 'demo' | 'youtube_api_v3' | 'firestore_cache' | 'firestore';
+
+export type GameDiscoveryCategory =
+  | 'Action & Adventure'
+  | 'Battle Royale'
+  | 'FPS & Tactical Shooter'
+  | 'MOBA'
+  | 'Sports & Racing'
+  | 'RPG & MMORPG'
+  | 'Survival & Sandbox'
+  | 'Mobile Gaming';
+
+export type GameSlug =
+  | 'gta-6'
+  | 'gta-5'
+  | 'minecraft'
+  | 'roblox'
+  | 'fortnite'
+  | 'pubg-battlegrounds'
+  | 'pubg-mobile'
+  | 'free-fire'
+  | 'call-of-duty-warzone'
+  | 'call-of-duty-mobile'
+  | 'counter-strike-2'
+  | 'valorant'
+  | 'league-of-legends'
+  | 'dota-2'
+  | 'mobile-legends-bang-bang'
+  | 'honor-of-kings'
+  | 'apex-legends'
+  | 'overwatch-2'
+  | 'rainbow-six-siege'
+  | 'rocket-league'
+  | 'ea-sports-fc-26'
+  | 'efootball'
+  | 'genshin-impact'
+  | 'honkai-star-rail'
+  | 'wuthering-waves'
+  | 'world-of-warcraft'
+  | 'final-fantasy-xiv'
+  | 'rust'
+  | 'ark-survival-ascended'
+  | 'palworld'
+  | 'marvel-rivals'
+  | 'dead-by-daylight'
+  | 'brawl-stars'
+  | 'clash-royale'
+  | 'clash-of-clans'
+  | 'stumble-guys'
+  | 'among-us'
+  | 'terraria'
+  | 'elden-ring'
+  | 'red-dead-redemption-2';
+
+export type PageRoute =
+  | { page: 'home' }
+  | { page: 'live' }
+  | { page: 'videos' }
+  | { page: 'trending' }
+  | { page: 'games' }
+  | { page: 'game'; slug: GameSlug }
+  | { page: 'countries' }
+  | { page: 'country'; code: string }
+  | { page: 'creators' }
+  | { page: 'explore' }
+  | { page: 'watch'; id: string }
+  | { page: 'about' }
+  | { page: 'contact' }
+  | { page: 'privacy' }
+  | { page: 'terms' }
+  | { page: 'notFound'; path: string };
+
+export interface GameCategory {
+  id: string;
+  slug: GameSlug;
+  name: string;
+  genre: string;
+  categories: GameDiscoveryCategory[];
+  publisher: string;
+  summary: string;
+  artworkUrl?: string;
+  fallbackArtworkUrl?: string;
+  themeGradient: string;
+  accentHex: string;
+  emblemCode: string;
+  aliases?: string[];
+  isPopular: boolean;
+}
+
+export interface CountryInfo {
+  code: string;
+  name: string;
+  region: string;
+  primaryLanguage: string;
+  description: string;
+  accentHex: string;
+}
+
+export interface CreatorProfile {
+  id: string;
+  name: string;
+  handle: string;
+  countryCode: string;
+  countryName: string;
+  language: string;
+  primaryGameSlug: GameSlug;
+  primaryGameName: string;
+  channelUrl: string;
+  initials: string;
+  accentHex: string;
+  bio: string;
+  dataSource: DataSourceOrigin;
+}
+
+export interface StreamItem {
+  id: string;
+  youtubeVideoId: string;
+  youtubeUrl: string;
+  title: string;
+  channelName: string;
+  creatorId: string;
+  gameSlug: GameSlug;
+  gameName: string;
+  isLive: boolean;
+  isFeatured?: boolean;
+  isRecentlyStarted?: boolean;
+  sampleViewerCount?: number;
+  durationLabel: string;
+  durationMinutes: number;
+  startedAgoLabel?: string;
+  publishedLabel: string;
+  countryCode: string;
+  countryName: string;
+  language: string;
+  thumbnailUrl?: string;
+  accentHex: string;
+  description: string;
+  dataSource: DataSourceOrigin;
+}
+
+/**
+ * Raw Firestore document structure stored in `live_streams` collection.
+ */
+export interface FirestoreLiveStreamDoc {
+  videoId?: string;
+  title?: string;
+  channelId?: string;
+  channelTitle?: string;
+  gameCategory?: string;
+  thumbnailUrl?: string;
+  videoUrl?: string;
+  status?: string;
+  discoveredAt?: unknown;
+  publishedAt?: unknown;
+  actualEndTime?: unknown;
+  archivedAt?: unknown;
+}
+
+/**
+ * Normalized livestream record mapped from Firestore `live_streams`.
+ */
+export interface LiveStreamRecord {
+  id: string;
+  videoId: string;
+  title: string;
+  channelId: string;
+  channelTitle: string;
+  gameCategory: string;
+  matchedGameSlug?: GameSlug;
+  thumbnailUrl: string;
+  videoUrl: string;
+  status: string;
+  discoveredAt: Date | null;
+  publishedAt: Date | null;
+  discoveredAtIso: string;
+  publishedAtIso: string;
+}
+
+/**
+ * Raw Firestore document structure stored in `videos` collection.
+ */
+export interface FirestoreVideoDoc {
+  videoId?: string;
+  title?: string;
+  channelId?: string;
+  channelTitle?: string;
+  gameCategory?: string;
+  thumbnailUrl?: string;
+  videoUrl?: string;
+  publishedAt?: unknown;
+  actualStartTime?: unknown;
+  actualEndTime?: unknown;
+  archivedAt?: unknown;
+  status?: string;
+  source?: string;
+}
+
+/**
+ * Normalized video record mapped from Firestore `videos` (or curated catalog fallback).
+ */
+export interface VideoRecord {
+  id: string;
+  videoId: string;
+  title: string;
+  channelId: string;
+  channelTitle: string;
+  gameCategory: string;
+  matchedGameSlug?: GameSlug;
+  thumbnailUrl: string;
+  videoUrl: string;
+  publishedAt: Date | null;
+  actualStartTime: Date | null;
+  actualEndTime: Date | null;
+  archivedAt: Date | null;
+  publishedAtIso: string;
+  actualEndTimeIso: string;
+  archivedAtIso: string;
+  publishedLabel?: string;
+  durationLabel?: string;
+  description?: string;
+  countryCode?: string;
+  countryName?: string;
+  language?: string;
+  status: string;
+  source: string;
+  origin: 'firestore' | 'catalog';
+}
+
+export type SortOption = 'popular' | 'recent' | 'duration';
+
+export type LiveSortOption = 'latest_discovery' | 'latest_published' | 'title_asc';
+
+export type VideoSortOption = 'latest_published' | 'latest_archived' | 'title_asc';
+
+export interface StreamFilterState {
+  searchQuery: string;
+  gameSlug: string;
+  countryCode: string;
+  language: string;
+  liveOnly: boolean;
+  sortBy: SortOption;
+}
+
+export interface LiveStreamFilterState {
+  searchQuery: string;
+  gameCategory: string;
+  sortBy: LiveSortOption;
+}
+
+export interface VideoFilterState {
+  searchQuery: string;
+  gameCategory: string;
+  sortBy: VideoSortOption;
+}
+
+export interface YouTubeBackendQuery {
+  q?: string;
+  gameName?: string;
+  regionCode?: string;
+  relevanceLanguage?: string;
+  eventType?: 'live' | 'completed';
+  order?: 'viewCount' | 'date' | 'relevance';
+  maxResults?: number;
+}
+
+export interface FirestoreCollectionPaths {
+  liveStreams: string;
+  videos: string;
+  games: string;
+  streams: string;
+  creators: string;
+  countries: string;
+  syncStatus: string;
+}
