@@ -47,5 +47,8 @@ export const APP_CONFIG: AppRuntimeConfig = {
     creators: 'creators',
     countries: 'countries',
     syncStatus: 'syncMetadata',
+    users: 'users',
+    publicProfiles: 'public_profiles',
+    usernames: 'usernames',
   },
 };

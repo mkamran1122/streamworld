@@ -1,4 +1,11 @@
 import { getApps, initializeApp, type FirebaseApp } from 'firebase/app';
+import {
+  browserLocalPersistence,
+  getAuth,
+  GoogleAuthProvider,
+  setPersistence,
+  type Auth,
+} from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 import { APP_CONFIG } from '../services/config';
 
@@ -38,6 +45,9 @@ export function isFirebaseConfigured(): boolean {
 
 let firebaseAppInstance: FirebaseApp | null = null;
 let firestoreInstance: Firestore | null = null;
+let authInstance: Auth | null = null;
+let persistenceConfigured = false;
+let googleProviderInstance: GoogleAuthProvider | null = null;
 
 export function getFirebaseApp(): FirebaseApp | null {
   if (!isFirebaseConfigured()) {
@@ -66,6 +76,37 @@ export function getFirebaseApp(): FirebaseApp | null {
   return firebaseAppInstance;
 }
 
+export function getFirebaseAuth(): Auth | null {
+  if (authInstance) {
+    return authInstance;
+  }
+
+  const app = getFirebaseApp();
+  if (!app) {
+    return null;
+  }
+
+  authInstance = getAuth(app);
+  if (!persistenceConfigured && typeof window !== 'undefined') {
+    persistenceConfigured = true;
+    void setPersistence(authInstance, browserLocalPersistence).catch(() => {
+      // Persistence fallback handled silently by Firebase SDK
+    });
+  }
+
+  return authInstance;
+}
+
+export function getGoogleAuthProvider(): GoogleAuthProvider {
+  if (!googleProviderInstance) {
+    googleProviderInstance = new GoogleAuthProvider();
+    googleProviderInstance.setCustomParameters({
+      prompt: 'select_account',
+    });
+  }
+  return googleProviderInstance;
+}
+
 export function getFirestoreDb(): Firestore | null {
   if (firestoreInstance) {
     return firestoreInstance;
@@ -90,17 +131,21 @@ export function handleFirestoreError(
   operationType: OperationType,
   path: string | null
 ): never {
+  const currentUser = getFirebaseAuth()?.currentUser ?? null;
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     operationType,
     path,
     authInfo: {
-      userId: null,
-      email: null,
-      emailVerified: null,
-      isAnonymous: null,
-      tenantId: null,
-      providerInfo: [],
+      userId: currentUser?.uid ?? null,
+      email: currentUser?.email ?? null,
+      emailVerified: currentUser?.emailVerified ?? null,
+      isAnonymous: currentUser?.isAnonymous ?? null,
+      tenantId: currentUser?.tenantId ?? null,
+      providerInfo: (currentUser?.providerData ?? []).map((provider) => ({
+        providerId: provider.providerId ?? null,
+        email: provider.email ?? null,
+      })),
     },
   };
 
@@ -114,9 +159,9 @@ export function parseFirestoreErrorMessage(err: unknown): string {
       const parsed = JSON.parse(err.message) as Partial<FirestoreErrorInfo>;
       if (parsed.error) {
         if (parsed.error.toLowerCase().includes('missing or insufficient permissions')) {
-          return 'Content is temporarily unavailable. Please try again shortly.';
+          return 'You do not have permission to perform this action.';
         }
-        return 'Unable to load content right now. Please try again shortly.';
+        return 'Unable to complete the request right now. Please try again shortly.';
       }
     } catch {
       // Plain error message

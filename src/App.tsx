@@ -2,6 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Footer } from './components/Footer';
 import { Navbar } from './components/Navbar';
 import { SeoHead } from './components/SeoHead';
+import { VerificationBanner } from './components/VerificationBanner';
+import { AuthProvider } from './contexts/AuthContext';
 import { GAME_DISCOVERY_CATEGORIES } from './data/demoCatalog';
 import { useLiveStreams } from './hooks/useLiveStreams';
 import { useVideos } from './hooks/useVideos';
@@ -40,6 +42,27 @@ const PrivacyPolicyPage = lazy(() =>
 );
 const TermsOfServicePage = lazy(() =>
   import('./pages/InfoPages').then((mod) => ({ default: mod.TermsOfServicePage }))
+);
+const LoginPage = lazy(() =>
+  import('./pages/AuthPages').then((mod) => ({ default: mod.LoginPage }))
+);
+const SignupPage = lazy(() =>
+  import('./pages/AuthPages').then((mod) => ({ default: mod.SignupPage }))
+);
+const ForgotPasswordPage = lazy(() =>
+  import('./pages/AuthPages').then((mod) => ({ default: mod.ForgotPasswordPage }))
+);
+const MyProfilePage = lazy(() =>
+  import('./pages/ProfilePages').then((mod) => ({ default: mod.MyProfilePage }))
+);
+const EditProfilePage = lazy(() =>
+  import('./pages/ProfilePages').then((mod) => ({ default: mod.EditProfilePage }))
+);
+const AccountPage = lazy(() =>
+  import('./pages/ProfilePages').then((mod) => ({ default: mod.AccountPage }))
+);
+const PublicProfilePage = lazy(() =>
+  import('./pages/ProfilePages').then((mod) => ({ default: mod.PublicProfilePage }))
 );
 
 const INITIAL_FILTERS: StreamFilterState = {
@@ -211,17 +234,20 @@ export default function App() {
         : filters.searchQuery;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#090B10] text-slate-100">
-      {route.page !== 'watch' && <SeoHead route={route} />}
+    <AuthProvider>
+      <div className="flex min-h-screen flex-col bg-[#090B10] text-slate-100">
+        {route.page !== 'watch' && <SeoHead route={route} />}
 
-      <Navbar
-        currentRoute={route}
-        searchQuery={activeNavSearch}
-        onNavigate={navigate}
-        onSearchSubmit={handleGlobalSearch}
-      />
+        <Navbar
+          currentRoute={route}
+          searchQuery={activeNavSearch}
+          onNavigate={navigate}
+          onSearchSubmit={handleGlobalSearch}
+        />
 
-      <main className="flex-1">
+        <VerificationBanner onNavigate={navigate} />
+
+        <main className="flex-1">
         {route.page === 'home' && (
           <HomePage
             liveState={liveState}
@@ -343,10 +369,53 @@ export default function App() {
           </Suspense>
         )}
 
-        {route.page === 'notFound' && <NotFoundPage onNavigate={navigate} />}
-      </main>
+        {route.page === 'login' && (
+          <Suspense fallback={<RouteFallback />}>
+            <LoginPage onNavigate={navigate} />
+          </Suspense>
+        )}
 
-      <Footer onNavigate={navigate} />
-    </div>
+        {route.page === 'signup' && (
+          <Suspense fallback={<RouteFallback />}>
+            <SignupPage onNavigate={navigate} />
+          </Suspense>
+        )}
+
+        {route.page === 'forgotPassword' && (
+          <Suspense fallback={<RouteFallback />}>
+            <ForgotPasswordPage onNavigate={navigate} />
+          </Suspense>
+        )}
+
+        {route.page === 'profile' && (
+          <Suspense fallback={<RouteFallback />}>
+            <MyProfilePage onNavigate={navigate} />
+          </Suspense>
+        )}
+
+        {route.page === 'editProfile' && (
+          <Suspense fallback={<RouteFallback />}>
+            <EditProfilePage onNavigate={navigate} />
+          </Suspense>
+        )}
+
+        {route.page === 'account' && (
+          <Suspense fallback={<RouteFallback />}>
+            <AccountPage onNavigate={navigate} />
+          </Suspense>
+        )}
+
+        {route.page === 'publicProfile' && (
+          <Suspense fallback={<RouteFallback />}>
+            <PublicProfilePage username={route.username} onNavigate={navigate} />
+          </Suspense>
+        )}
+
+        {route.page === 'notFound' && <NotFoundPage onNavigate={navigate} />}
+        </main>
+
+        <Footer onNavigate={navigate} />
+      </div>
+    </AuthProvider>
   );
 }

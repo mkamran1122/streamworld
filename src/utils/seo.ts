@@ -461,6 +461,82 @@ export function buildSeoMetadata(
         ],
       };
 
+    case 'login':
+      return {
+        title: 'Sign In | StreamWorld',
+        description: 'Sign in to your StreamWorld gaming account.',
+        canonicalUrl,
+        ogType: 'website',
+        noindex: true,
+        structuredData: [],
+      };
+
+    case 'signup':
+      return {
+        title: 'Create Account | StreamWorld',
+        description: 'Register for a StreamWorld gamer account and customize your profile.',
+        canonicalUrl,
+        ogType: 'website',
+        noindex: true,
+        structuredData: [],
+      };
+
+    case 'forgotPassword':
+      return {
+        title: 'Reset Password | StreamWorld',
+        description: 'Reset your StreamWorld account password via email.',
+        canonicalUrl,
+        ogType: 'website',
+        noindex: true,
+        structuredData: [],
+      };
+
+    case 'profile':
+      return {
+        title: 'My Profile | StreamWorld',
+        description: 'View your StreamWorld gamer profile.',
+        canonicalUrl,
+        ogType: 'website',
+        noindex: true,
+        structuredData: [],
+      };
+
+    case 'editProfile':
+      return {
+        title: 'Edit Profile | StreamWorld',
+        description: 'Update your StreamWorld public gamer profile.',
+        canonicalUrl,
+        ogType: 'website',
+        noindex: true,
+        structuredData: [],
+      };
+
+    case 'account':
+      return {
+        title: 'My Account | StreamWorld',
+        description: 'Manage your StreamWorld account settings and email verification.',
+        canonicalUrl,
+        ogType: 'website',
+        noindex: true,
+        structuredData: [],
+      };
+
+    case 'publicProfile':
+      return {
+        title: `@${route.username} — Gamer Profile | StreamWorld`,
+        description: `View @${route.username}'s public gamer profile on StreamWorld.`,
+        canonicalUrl,
+        ogType: 'website',
+        ogImage: defaultOgImage,
+        ogImageAlt: defaultOgImageAlt,
+        structuredData: [
+          buildBreadcrumbSchema(origin, [
+            { name: 'Home', path: '/' },
+            { name: `@${route.username}`, path: `/u/${route.username}` },
+          ]),
+        ],
+      };
+
     case 'notFound':
       return {
         title: 'Page Not Found | StreamWorld',

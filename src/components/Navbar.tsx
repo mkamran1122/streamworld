@@ -1,5 +1,16 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Menu, Search, Tv, X } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  ChevronDown,
+  Edit3,
+  LogOut,
+  Menu,
+  Search,
+  Settings,
+  Tv,
+  User,
+  X,
+} from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 import type { PageRoute } from '../types';
 import { routeToPath } from '../utils/routes';
 
@@ -22,18 +33,81 @@ const NAV_ITEMS: Array<{ label: string; route: PageRoute; matchPages: string[] }
   },
 ];
 
+function UserAvatarChip({
+  photoURL,
+  name,
+}: {
+  photoURL?: string;
+  name: string;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const initials =
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('') || 'SW';
+
+  if (photoURL && !imgFailed) {
+    return (
+      <img
+        src={photoURL}
+        alt={`${name} avatar`}
+        onError={() => setImgFailed(true)}
+        className="h-7 w-7 rounded-md border border-white/15 object-cover"
+      />
+    );
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      className="flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-violet-600 to-blue-600 text-xs font-bold text-white"
+    >
+      {initials}
+    </span>
+  );
+}
+
 export function Navbar({
   currentRoute,
   searchQuery,
   onNavigate,
   onSearchSubmit,
 }: NavbarProps) {
+  const { user, profile, authLoading, signOut } = useAuth();
   const [draftQuery, setDraftQuery] = useState(searchQuery);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const menuContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setDraftQuery(searchQuery);
   }, [searchQuery]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(e.target as Node)
+      ) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setAccountMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [accountMenuOpen]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -44,11 +118,23 @@ export function Navbar({
   const handleNavClick = (route: PageRoute) => {
     onNavigate(route);
     setMobileOpen(false);
+    setAccountMenuOpen(false);
   };
+
+  const handleSignOut = async () => {
+    setAccountMenuOpen(false);
+    setMobileOpen(false);
+    await signOut();
+    onNavigate({ page: 'home' });
+  };
+
+  const displayName =
+    profile?.displayName || profile?.username || user?.displayName || 'Account';
+  const avatarUrl = profile?.photoURL || user?.photoURL || '';
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#090B10]/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:gap-8 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:gap-6 lg:px-8">
         {/* Zone 1: Single-line brand wordmark */}
         <a
           href="/"
@@ -69,7 +155,7 @@ export function Navbar({
         {/* Zone 2: 5 concise single-line navigation links */}
         <nav
           aria-label="Primary Navigation"
-          className="hidden items-center gap-6 md:flex"
+          className="hidden items-center gap-5 lg:flex xl:gap-6"
         >
           {NAV_ITEMS.map((item) => {
             const isActive = item.matchPages.includes(currentRoute.page);
@@ -83,9 +169,7 @@ export function Navbar({
                 }}
                 aria-current={isActive ? 'page' : undefined}
                 className={`relative shrink-0 whitespace-nowrap py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${
-                  isActive
-                    ? 'text-white'
-                    : 'text-slate-400 hover:text-slate-100'
+                  isActive ? 'text-white' : 'text-slate-400 hover:text-slate-100'
                 }`}
               >
                 {item.label}
@@ -100,9 +184,12 @@ export function Navbar({
           })}
         </nav>
 
-        {/* Zone 3: Prominent search bar + mobile drawer toggle */}
-        <div className="flex flex-1 items-center justify-end gap-2 md:max-w-xs lg:max-w-sm">
-          <form onSubmit={handleSubmit} className="relative w-full max-w-[260px] sm:max-w-xs">
+        {/* Zone 3: Search bar + Desktop Account Controls + Mobile drawer toggle */}
+        <div className="flex flex-1 items-center justify-end gap-2.5 lg:flex-initial">
+          <form
+            onSubmit={handleSubmit}
+            className="relative w-full max-w-[220px] sm:max-w-[240px]"
+          >
             <Search
               className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
               aria-hidden="true"
@@ -116,18 +203,125 @@ export function Navbar({
                   onSearchSubmit('');
                 }
               }}
-              placeholder="Search games, streams, creators..."
+              placeholder="Search games, streams..."
               aria-label="Search games, streams, or creators"
               className="h-10 w-full rounded-lg border border-white/10 bg-[#111624] pr-3 pl-9 text-sm text-slate-100 placeholder:text-slate-500 transition-colors duration-150 focus:border-violet-500 focus:outline-none"
             />
           </form>
+
+          {/* Desktop Auth Controls */}
+          <div className="hidden items-center gap-2 md:flex">
+            {authLoading ? (
+              <div
+                aria-hidden="true"
+                className="h-9 w-28 animate-pulse rounded-lg border border-white/[0.06] bg-[#111624]"
+              />
+            ) : user ? (
+              <div ref={menuContainerRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setAccountMenuOpen((prev) => !prev)}
+                  aria-expanded={accountMenuOpen}
+                  aria-haspopup="menu"
+                  className="flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-[#111624] px-2.5 text-sm font-medium text-slate-100 transition-colors hover:border-white/20 hover:bg-[#171E30]"
+                >
+                  <UserAvatarChip photoURL={avatarUrl} name={displayName} />
+                  <span className="max-w-[110px] truncate">{displayName}</span>
+                  <ChevronDown
+                    className={`h-4 w-4 text-slate-400 transition-transform ${
+                      accountMenuOpen ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                {accountMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Account menu"
+                    className="absolute right-0 mt-2 w-52 rounded-xl border border-white/10 bg-[#10141F] p-1.5 shadow-xl"
+                  >
+                    <a
+                      role="menuitem"
+                      href={routeToPath({ page: 'profile' })}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        handleNavClick({ page: 'profile' });
+                      }}
+                      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-white/[0.06] hover:text-white"
+                    >
+                      <User className="h-4 w-4 text-violet-400" aria-hidden="true" />
+                      My Profile
+                    </a>
+                    <a
+                      role="menuitem"
+                      href={routeToPath({ page: 'editProfile' })}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        handleNavClick({ page: 'editProfile' });
+                      }}
+                      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-white/[0.06] hover:text-white"
+                    >
+                      <Edit3 className="h-4 w-4 text-blue-400" aria-hidden="true" />
+                      Edit Profile
+                    </a>
+                    <a
+                      role="menuitem"
+                      href={routeToPath({ page: 'account' })}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        handleNavClick({ page: 'account' });
+                      }}
+                      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-white/[0.06] hover:text-white"
+                    >
+                      <Settings className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                      My Account
+                    </a>
+                    <div className="my-1 border-t border-white/[0.08]" />
+                    <button
+                      role="menuitem"
+                      type="button"
+                      onClick={handleSignOut}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-300 transition-colors hover:bg-rose-500/10"
+                    >
+                      <LogOut className="h-4 w-4" aria-hidden="true" />
+                      Sign Out
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <a
+                  href={routeToPath({ page: 'login' })}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNavClick({ page: 'login' });
+                  }}
+                  className="shrink-0 whitespace-nowrap rounded-lg border border-white/10 bg-[#111624] px-3.5 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-[#192033] hover:text-white"
+                >
+                  Login
+                </a>
+                <a
+                  href={routeToPath({ page: 'signup' })}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNavClick({ page: 'signup' });
+                  }}
+                  className="shrink-0 whitespace-nowrap rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-3.5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-95"
+                >
+                  Sign Up
+                </a>
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#111624] text-slate-200 transition-colors hover:bg-[#192033] md:hidden"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#111624] text-slate-200 transition-colors hover:bg-[#192033] lg:hidden"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -136,7 +330,7 @@ export function Navbar({
 
       {/* Responsive Mobile Navigation Drawer */}
       {mobileOpen && (
-        <div className="border-t border-white/[0.08] bg-[#0C0F17] px-4 py-3 md:hidden">
+        <div className="border-t border-white/[0.08] bg-[#0C0F17] px-4 py-3 lg:hidden">
           <nav aria-label="Mobile Navigation" className="flex flex-col gap-1">
             {NAV_ITEMS.map((item) => {
               const isActive = item.matchPages.includes(currentRoute.page);
@@ -162,6 +356,92 @@ export function Navbar({
                 </a>
               );
             })}
+
+            <div className="my-2 border-t border-white/[0.08]" />
+
+            {authLoading ? (
+              <div className="h-11 animate-pulse rounded-lg bg-white/5" />
+            ) : user ? (
+              <div className="space-y-1">
+                <div className="flex items-center gap-2.5 px-3 py-2">
+                  <UserAvatarChip photoURL={avatarUrl} name={displayName} />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-white">
+                      {displayName}
+                    </p>
+                    {profile?.username && (
+                      <p className="truncate text-xs text-violet-300">
+                        @{profile.username}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <a
+                  href={routeToPath({ page: 'profile' })}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNavClick({ page: 'profile' });
+                  }}
+                  className="flex min-h-[44px] items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-slate-200 hover:bg-white/5"
+                >
+                  <User className="h-4 w-4 text-violet-400" />
+                  My Profile
+                </a>
+                <a
+                  href={routeToPath({ page: 'editProfile' })}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNavClick({ page: 'editProfile' });
+                  }}
+                  className="flex min-h-[44px] items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-slate-200 hover:bg-white/5"
+                >
+                  <Edit3 className="h-4 w-4 text-blue-400" />
+                  Edit Profile
+                </a>
+                <a
+                  href={routeToPath({ page: 'account' })}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNavClick({ page: 'account' });
+                  }}
+                  className="flex min-h-[44px] items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-slate-200 hover:bg-white/5"
+                >
+                  <Settings className="h-4 w-4 text-slate-400" />
+                  My Account
+                </a>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium text-rose-300 hover:bg-rose-500/10"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Sign Out
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <a
+                  href={routeToPath({ page: 'login' })}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNavClick({ page: 'login' });
+                  }}
+                  className="flex min-h-[44px] items-center justify-center rounded-lg border border-white/15 bg-white/[0.04] text-sm font-semibold text-slate-100"
+                >
+                  Login
+                </a>
+                <a
+                  href={routeToPath({ page: 'signup' })}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNavClick({ page: 'signup' });
+                  }}
+                  className="flex min-h-[44px] items-center justify-center rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 text-sm font-semibold text-white"
+                >
+                  Sign Up
+                </a>
+              </div>
+            )}
           </nav>
         </div>
       )}

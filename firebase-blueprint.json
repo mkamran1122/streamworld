@@ -162,6 +162,185 @@
         "publishedAt",
         "status"
       ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private owner-readable authenticated user profile stored in Cloud Firestore keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "username": {
+          "type": "string",
+          "description": "Unique gamer handle (3-20 alphanumeric/underscore characters).",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_]+$"
+        },
+        "usernameLower": {
+          "type": "string",
+          "description": "Lowercase normalized username used for uniqueness lookup.",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public display name shown across profile pages and navigation.",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Account email address synchronized from Firebase Auth token (read-only in profile forms)."
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional HTTPS avatar URL.",
+          "maxLength": 500
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short gamer bio.",
+          "maxLength": 300
+        },
+        "country": {
+          "type": "string",
+          "description": "Optional country or region name.",
+          "maxLength": 80
+        },
+        "favoriteGames": {
+          "type": "array",
+          "description": "Reserved list of favorite game slugs for future discovery phases.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        },
+        "emailVerified": {
+          "type": "boolean",
+          "description": "Verification status mirrored from Firebase Auth."
+        }
+      },
+      "required": [
+        "uid",
+        "username",
+        "usernameLower",
+        "displayName",
+        "email",
+        "photoURL",
+        "bio",
+        "country",
+        "favoriteGames",
+        "createdAt",
+        "updatedAt",
+        "emailVerified"
+      ]
+    },
+    "PublicUserProfile": {
+      "title": "PublicUserProfile",
+      "description": "Public non-PII gamer profile stored in Cloud Firestore keyed by Firebase Auth UID (never contains email).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20
+        },
+        "usernameLower": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "country": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "favoriteGames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "username",
+        "usernameLower",
+        "displayName",
+        "photoURL",
+        "bio",
+        "country",
+        "favoriteGames",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UsernameReservation": {
+      "title": "UsernameReservation",
+      "description": "Race-safe username uniqueness lock keyed by lowercase username.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "username", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -176,6 +355,24 @@
         "$ref": "#/entities/Video"
       },
       "description": "Read-only public catalog of archived livestreams and published gaming videos written exclusively by Google Apps Script."
+    },
+    "/users/{uid}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Owner-only user profile documents containing verified account email and profile settings."
+    },
+    "/public_profiles/{uid}": {
+      "schema": {
+        "$ref": "#/entities/PublicUserProfile"
+      },
+      "description": "Publicly readable non-PII gamer profiles indexed by usernameLower for /u/:username pages."
+    },
+    "/usernames/{usernameLower}": {
+      "schema": {
+        "$ref": "#/entities/UsernameReservation"
+      },
+      "description": "Transaction-enforced lowercase username uniqueness reservations."
     }
   }
 }

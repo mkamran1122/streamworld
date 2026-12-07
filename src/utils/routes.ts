@@ -75,6 +75,24 @@ export function parsePathnameToRoute(pathname: string): PageRoute {
       return param ? { page: 'notFound', path: cleaned } : { page: 'privacy' };
     case 'terms':
       return param ? { page: 'notFound', path: cleaned } : { page: 'terms' };
+    case 'login':
+      return param ? { page: 'notFound', path: cleaned } : { page: 'login' };
+    case 'signup':
+    case 'register':
+      return param ? { page: 'notFound', path: cleaned } : { page: 'signup' };
+    case 'forgot-password':
+      return param ? { page: 'notFound', path: cleaned } : { page: 'forgotPassword' };
+    case 'profile':
+      if (!param) return { page: 'profile' };
+      return param.toLowerCase() === 'edit'
+        ? { page: 'editProfile' }
+        : { page: 'notFound', path: cleaned };
+    case 'account':
+      return param ? { page: 'notFound', path: cleaned } : { page: 'account' };
+    case 'u':
+      return param && /^[a-zA-Z0-9_]{3,20}$/.test(param)
+        ? { page: 'publicProfile', username: param }
+        : { page: 'notFound', path: cleaned };
     default:
       return { page: 'notFound', path: cleaned };
   }
@@ -111,6 +129,20 @@ export function routeToPath(route: PageRoute): string {
       return '/privacy';
     case 'terms':
       return '/terms';
+    case 'login':
+      return '/login';
+    case 'signup':
+      return '/signup';
+    case 'forgotPassword':
+      return '/forgot-password';
+    case 'profile':
+      return '/profile';
+    case 'editProfile':
+      return '/profile/edit';
+    case 'account':
+      return '/account';
+    case 'publicProfile':
+      return `/u/${encodeURIComponent(route.username)}`;
     case 'notFound':
       return route.path || '/404';
   }

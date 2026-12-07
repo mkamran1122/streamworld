@@ -68,6 +68,13 @@ export type PageRoute =
   | { page: 'contact' }
   | { page: 'privacy' }
   | { page: 'terms' }
+  | { page: 'login' }
+  | { page: 'signup' }
+  | { page: 'forgotPassword' }
+  | { page: 'profile' }
+  | { page: 'editProfile' }
+  | { page: 'account' }
+  | { page: 'publicProfile'; username: string }
   | { page: 'notFound'; path: string };
 
 export interface GameCategory {
@@ -271,4 +278,76 @@ export interface FirestoreCollectionPaths {
   creators: string;
   countries: string;
   syncStatus: string;
+  users: string;
+  publicProfiles: string;
+  usernames: string;
+}
+
+export interface FirestoreUserDoc {
+  uid?: string;
+  username?: string;
+  usernameLower?: string;
+  displayName?: string;
+  email?: string;
+  photoURL?: string;
+  bio?: string;
+  country?: string;
+  favoriteGames?: string[];
+  createdAt?: unknown;
+  updatedAt?: unknown;
+  emailVerified?: boolean;
+}
+
+export interface UserProfile {
+  uid: string;
+  username: string;
+  usernameLower: string;
+  displayName: string;
+  email: string;
+  photoURL: string;
+  bio: string;
+  country: string;
+  favoriteGames: string[];
+  createdAt: Date | null;
+  updatedAt: Date | null;
+  createdAtIso: string;
+  updatedAtIso: string;
+  emailVerified: boolean;
+}
+
+export interface PublicUserProfile {
+  uid: string;
+  username: string;
+  usernameLower: string;
+  displayName: string;
+  photoURL: string;
+  bio: string;
+  country: string;
+  favoriteGames: string[];
+  createdAt: Date | null;
+  updatedAt: Date | null;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export interface UsernameReservationDoc {
+  uid: string;
+  username: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface EditableProfileInput {
+  username: string;
+  displayName: string;
+  bio: string;
+  country: string;
+  photoURL: string;
+}
+
+export interface RegisterWithEmailInput {
+  email: string;
+  password: string;
+  username: string;
+  country?: string;
 }

@@ -5,7 +5,13 @@ Disallow: /_/
 Disallow: /admin/
 Disallow: /internal/
 Disallow: /debug/
+Disallow: /login
+Disallow: /signup
+Disallow: /forgot-password
+Disallow: /profile
+Disallow: /account
 Disallow: /__watch_shell.html
+Disallow: /__profile_shell.html
 
 # Set VITE_SITE_URL during production build to emit an absolute Sitemap URL automatically.
 Sitemap: /sitemap.xml

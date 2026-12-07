@@ -413,6 +413,93 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
     ),
   }));
 
+  const authAndAccountPages: StaticSeoRoute[] = [
+    {
+      routePath: '/login',
+      title: 'Sign In | StreamWorld',
+      description: 'Sign in to your StreamWorld gaming account.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      noindex: true,
+      structuredData: [],
+      prerenderHtml: renderShellContent(
+        'Sign in to StreamWorld',
+        'Sign in with email or Google to manage your StreamWorld gamer profile.',
+        [{href: '/signup', label: 'Create Account'}]
+      ),
+    },
+    {
+      routePath: '/signup',
+      title: 'Create Account | StreamWorld',
+      description: 'Register for a StreamWorld gamer account and claim your username.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      noindex: true,
+      structuredData: [],
+      prerenderHtml: renderShellContent(
+        'Create your StreamWorld account',
+        'Claim your StreamWorld gamer handle and customize your profile.',
+        [{href: '/login', label: 'Sign In'}]
+      ),
+    },
+    {
+      routePath: '/forgot-password',
+      title: 'Reset Password | StreamWorld',
+      description: 'Reset your StreamWorld account password.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      noindex: true,
+      structuredData: [],
+      prerenderHtml: renderShellContent(
+        'Reset your password',
+        'Request a password reset email for your StreamWorld account.',
+        [{href: '/login', label: 'Back to Sign In'}]
+      ),
+    },
+    {
+      routePath: '/profile',
+      title: 'My Profile | StreamWorld',
+      description: 'View your StreamWorld gamer profile.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      noindex: true,
+      structuredData: [],
+      prerenderHtml: renderShellContent(
+        'Gamer Profile',
+        'View and manage your StreamWorld gamer profile.',
+        [{href: '/profile/edit', label: 'Edit Profile'}]
+      ),
+    },
+    {
+      routePath: '/profile/edit',
+      title: 'Edit Profile | StreamWorld',
+      description: 'Edit your StreamWorld gamer profile.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      noindex: true,
+      structuredData: [],
+      prerenderHtml: renderShellContent(
+        'Edit Profile',
+        'Update your StreamWorld username, display name, country, bio, and avatar.',
+        [{href: '/profile', label: 'My Profile'}]
+      ),
+    },
+    {
+      routePath: '/account',
+      title: 'My Account | StreamWorld',
+      description: 'Manage your StreamWorld account settings and email verification.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      noindex: true,
+      structuredData: [],
+      prerenderHtml: renderShellContent(
+        'My Account',
+        'Manage email verification and sign-in security for your StreamWorld account.',
+        [{href: '/profile', label: 'My Profile'}]
+      ),
+    },
+  ];
+
   const notFoundPage: StaticSeoRoute = {
     routePath: '/404.html',
     title: 'Page Not Found | StreamWorld',
@@ -433,7 +520,13 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
     ),
   };
 
-  return [...staticPages, ...gamePages, ...countryPages, notFoundPage];
+  return [
+    ...staticPages,
+    ...gamePages,
+    ...countryPages,
+    ...authAndAccountPages,
+    notFoundPage,
+  ];
 }
 
 function injectRouteMeta(
@@ -567,6 +660,28 @@ export default defineConfig(() => {
             fs.writeFileSync(
               path.join(distDir, '__watch_shell.html'),
               injectRouteMeta(baseHtml, watchShellRoute, rawSiteUrl),
+              'utf-8'
+            );
+
+            const profileShellRoute: StaticSeoRoute = {
+              routePath: '/u',
+              title: 'Gamer Profile | StreamWorld',
+              description: 'View a public StreamWorld gamer profile.',
+              ogImage: DEFAULT_HERO_IMAGE,
+              ogImageAlt: DEFAULT_HERO_ALT,
+              structuredData: [],
+              prerenderHtml: renderShellContent(
+                'Gamer Profile',
+                'Loading StreamWorld player profile.',
+                [
+                  {href: '/live', label: 'Browse Live Streams'},
+                  {href: '/games', label: 'Browse All 40 Games'},
+                ]
+              ),
+            };
+            fs.writeFileSync(
+              path.join(distDir, '__profile_shell.html'),
+              injectRouteMeta(baseHtml, profileShellRoute, rawSiteUrl),
               'utf-8'
             );
 
