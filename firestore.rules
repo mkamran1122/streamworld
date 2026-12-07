@@ -178,7 +178,7 @@ service cloud.firestore {
         ]);
     }
 
-    function hasExactPublicProfileFields(data) {
+    function hasRequiredPublicProfileFields(data) {
       return data.keys().hasAll([
           'uid',
           'username',
@@ -200,9 +200,22 @@ service cloud.firestore {
           'bio',
           'country',
           'favoriteGames',
+          'showFavoriteGamesPublic',
+          'showFollowingPublic',
           'createdAt',
           'updatedAt'
-        ]);
+        ])
+        && (!('showFavoriteGamesPublic' in data) || data.showFavoriteGamesPublic is bool)
+        && (!('showFollowingPublic' in data) || data.showFollowingPublic is bool);
+    }
+
+    function isValidFavoriteGamesList(listData) {
+      return listData is list
+        && listData.size() <= 40
+        && (listData.size() == 0
+            || (listData[0] is string
+                && listData[0].size() >= 1
+                && listData[0].size() <= 64));
     }
 
     function isValidUserCreate(data, uid) {
@@ -268,8 +281,18 @@ service cloud.firestore {
         && incoming.updatedAt == request.time;
     }
 
+    function isValidUserFavoriteGamesSync(incoming, existing) {
+      return hasExactUserFields(incoming)
+        && request.resource.data.diff(existing).affectedKeys().hasOnly([
+          'favoriteGames',
+          'updatedAt'
+        ])
+        && isValidFavoriteGamesList(incoming.favoriteGames)
+        && incoming.updatedAt == request.time;
+    }
+
     function isValidPublicProfileCreate(data, uid) {
-      return hasExactPublicProfileFields(data)
+      return hasRequiredPublicProfileFields(data)
         && data.uid == uid
         && data.uid == request.auth.uid
         && isValidUsername(data.username)
@@ -288,7 +311,7 @@ service cloud.firestore {
     }
 
     function isValidPublicProfileUpdate(incoming, existing, uid) {
-      return hasExactPublicProfileFields(incoming)
+      return hasRequiredPublicProfileFields(incoming)
         && request.resource.data.diff(existing).affectedKeys().hasOnly([
           'username',
           'usernameLower',
@@ -311,6 +334,382 @@ service cloud.firestore {
         && isValidCountry(incoming.country)
         && existsAfter(/databases/$(database)/documents/usernames/$(incoming.usernameLower))
         && getAfter(/databases/$(database)/documents/usernames/$(incoming.usernameLower)).data.uid == uid;
+    }
+
+    function isValidPublicProfilePreferencesUpdate(incoming, existing) {
+      return hasRequiredPublicProfileFields(incoming)
+        && request.resource.data.diff(existing).affectedKeys().hasOnly([
+          'favoriteGames',
+          'showFavoriteGamesPublic',
+          'showFollowingPublic',
+          'updatedAt'
+        ])
+        && incoming.uid == existing.uid
+        && incoming.createdAt == existing.createdAt
+        && isValidFavoriteGamesList(incoming.favoriteGames)
+        && incoming.updatedAt == request.time;
+    }
+
+    function isValidFavoriteGameCreate(data, uid, itemId) {
+      return data.keys().hasAll([
+          'uid',
+          'itemId',
+          'itemType',
+          'gameSlug',
+          'title',
+          'genre',
+          'artworkUrl',
+          'accentHex',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'itemId',
+          'itemType',
+          'gameSlug',
+          'title',
+          'genre',
+          'artworkUrl',
+          'accentHex',
+          'createdAt'
+        ])
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && data.itemId == itemId
+        && data.itemType == 'game'
+        && data.gameSlug is string
+        && data.gameSlug.size() >= 1
+        && data.gameSlug.size() <= 64
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 120
+        && data.genre is string
+        && data.genre.size() <= 80
+        && data.artworkUrl is string
+        && data.artworkUrl.size() <= 500
+        && data.accentHex is string
+        && data.accentHex.size() <= 16
+        && data.createdAt == request.time;
+    }
+
+    function isValidWatchlistCreate(data, uid, videoId) {
+      return data.keys().hasAll([
+          'uid',
+          'videoId',
+          'title',
+          'channelTitle',
+          'channelId',
+          'creatorKey',
+          'gameCategory',
+          'matchedGameSlug',
+          'thumbnailUrl',
+          'videoUrl',
+          'contentType',
+          'publishedAtIso',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'videoId',
+          'title',
+          'channelTitle',
+          'channelId',
+          'creatorKey',
+          'gameCategory',
+          'matchedGameSlug',
+          'thumbnailUrl',
+          'videoUrl',
+          'contentType',
+          'publishedAtIso',
+          'createdAt'
+        ])
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && data.videoId == videoId
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 300
+        && data.channelTitle is string
+        && data.channelTitle.size() >= 1
+        && data.channelTitle.size() <= 200
+        && data.channelId is string
+        && data.channelId.size() <= 128
+        && data.creatorKey is string
+        && data.creatorKey.size() <= 128
+        && data.gameCategory is string
+        && data.gameCategory.size() <= 100
+        && data.matchedGameSlug is string
+        && data.matchedGameSlug.size() <= 64
+        && data.thumbnailUrl is string
+        && data.thumbnailUrl.size() <= 500
+        && data.videoUrl is string
+        && data.videoUrl.size() <= 500
+        && data.contentType in ['live', 'video']
+        && data.publishedAtIso is string
+        && data.publishedAtIso.size() <= 64
+        && data.createdAt == request.time;
+    }
+
+    function isValidWatchHistoryCreate(data, uid, videoId) {
+      return data.keys().hasAll([
+          'uid',
+          'videoId',
+          'title',
+          'thumbnailUrl',
+          'channelTitle',
+          'channelId',
+          'creatorKey',
+          'gameCategory',
+          'matchedGameSlug',
+          'videoUrl',
+          'contentType',
+          'watchedAt',
+          'viewCount'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'videoId',
+          'title',
+          'thumbnailUrl',
+          'channelTitle',
+          'channelId',
+          'creatorKey',
+          'gameCategory',
+          'matchedGameSlug',
+          'videoUrl',
+          'contentType',
+          'watchedAt',
+          'viewCount'
+        ])
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && data.videoId == videoId
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 300
+        && data.thumbnailUrl is string
+        && data.thumbnailUrl.size() <= 500
+        && data.channelTitle is string
+        && data.channelTitle.size() >= 1
+        && data.channelTitle.size() <= 200
+        && data.channelId is string
+        && data.channelId.size() <= 128
+        && data.creatorKey is string
+        && data.creatorKey.size() <= 128
+        && data.gameCategory is string
+        && data.gameCategory.size() <= 100
+        && data.matchedGameSlug is string
+        && data.matchedGameSlug.size() <= 64
+        && data.videoUrl is string
+        && data.videoUrl.size() <= 500
+        && data.contentType in ['live', 'video']
+        && data.watchedAt == request.time
+        && data.viewCount is int
+        && data.viewCount == 1;
+    }
+
+    function isValidWatchHistoryUpdate(incoming, existing, uid, videoId) {
+      return incoming.keys().hasAll([
+          'uid',
+          'videoId',
+          'title',
+          'thumbnailUrl',
+          'channelTitle',
+          'channelId',
+          'creatorKey',
+          'gameCategory',
+          'matchedGameSlug',
+          'videoUrl',
+          'contentType',
+          'watchedAt',
+          'viewCount'
+        ])
+        && incoming.keys().hasOnly([
+          'uid',
+          'videoId',
+          'title',
+          'thumbnailUrl',
+          'channelTitle',
+          'channelId',
+          'creatorKey',
+          'gameCategory',
+          'matchedGameSlug',
+          'videoUrl',
+          'contentType',
+          'watchedAt',
+          'viewCount'
+        ])
+        && request.resource.data.diff(existing).affectedKeys().hasOnly([
+          'title',
+          'thumbnailUrl',
+          'channelTitle',
+          'channelId',
+          'creatorKey',
+          'gameCategory',
+          'matchedGameSlug',
+          'videoUrl',
+          'contentType',
+          'watchedAt',
+          'viewCount'
+        ])
+        && existing.uid == uid
+        && incoming.uid == uid
+        && incoming.videoId == videoId
+        && incoming.title is string
+        && incoming.title.size() >= 1
+        && incoming.title.size() <= 300
+        && incoming.thumbnailUrl is string
+        && incoming.thumbnailUrl.size() <= 500
+        && incoming.channelTitle is string
+        && incoming.channelTitle.size() >= 1
+        && incoming.channelTitle.size() <= 200
+        && incoming.channelId is string
+        && incoming.channelId.size() <= 128
+        && incoming.creatorKey is string
+        && incoming.creatorKey.size() <= 128
+        && incoming.gameCategory is string
+        && incoming.gameCategory.size() <= 100
+        && incoming.matchedGameSlug is string
+        && incoming.matchedGameSlug.size() <= 64
+        && incoming.videoUrl is string
+        && incoming.videoUrl.size() <= 500
+        && incoming.contentType in ['live', 'video']
+        && incoming.watchedAt == request.time
+        && incoming.viewCount is int
+        && incoming.viewCount == existing.viewCount + 1;
+    }
+
+    function isValidFollowingCreate(data, uid, creatorKey) {
+      return data.keys().hasAll([
+          'uid',
+          'creatorKey',
+          'creatorType',
+          'creatorName',
+          'handle',
+          'channelId',
+          'channelUrl',
+          'targetUid',
+          'primaryGame',
+          'avatarUrl',
+          'accentHex',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'creatorKey',
+          'creatorType',
+          'creatorName',
+          'handle',
+          'channelId',
+          'channelUrl',
+          'targetUid',
+          'primaryGame',
+          'avatarUrl',
+          'accentHex',
+          'createdAt'
+        ])
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && data.creatorKey == creatorKey
+        && creatorKey != ('user_' + request.auth.uid)
+        && data.targetUid is string
+        && data.targetUid.size() <= 128
+        && data.targetUid != request.auth.uid
+        && data.creatorType in ['directory', 'youtube', 'user']
+        && data.creatorName is string
+        && data.creatorName.size() >= 1
+        && data.creatorName.size() <= 200
+        && data.handle is string
+        && data.handle.size() <= 120
+        && data.channelId is string
+        && data.channelId.size() <= 128
+        && data.channelUrl is string
+        && data.channelUrl.size() <= 500
+        && data.primaryGame is string
+        && data.primaryGame.size() <= 100
+        && data.avatarUrl is string
+        && data.avatarUrl.size() <= 500
+        && data.accentHex is string
+        && data.accentHex.size() <= 16
+        && data.createdAt == request.time;
+    }
+
+    function isValidNotificationCreate(data, uid) {
+      return data.keys().hasAll([
+          'uid',
+          'type',
+          'title',
+          'message',
+          'creatorKey',
+          'creatorName',
+          'videoId',
+          'read',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'type',
+          'title',
+          'message',
+          'creatorKey',
+          'creatorName',
+          'videoId',
+          'read',
+          'createdAt'
+        ])
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && data.type in ['creator_live', 'creator_video', 'account']
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && data.message is string
+        && data.message.size() >= 1
+        && data.message.size() <= 400
+        && data.creatorKey is string
+        && data.creatorKey.size() <= 128
+        && data.creatorName is string
+        && data.creatorName.size() <= 200
+        && data.videoId is string
+        && data.videoId.size() <= 128
+        && data.read is bool
+        && data.createdAt == request.time;
+    }
+
+    function isValidUserPreferences(data, uid) {
+      return data.keys().hasAll([
+          'uid',
+          'notifyCreatorLive',
+          'notifyCreatorVideo',
+          'notifyAccount',
+          'showFavoriteGamesPublic',
+          'showFollowingPublic',
+          'processedEventKeys',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'notifyCreatorLive',
+          'notifyCreatorVideo',
+          'notifyAccount',
+          'showFavoriteGamesPublic',
+          'showFollowingPublic',
+          'processedEventKeys',
+          'updatedAt'
+        ])
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && data.notifyCreatorLive is bool
+        && data.notifyCreatorVideo is bool
+        && data.notifyAccount is bool
+        && data.showFavoriteGamesPublic is bool
+        && data.showFollowingPublic is bool
+        && data.processedEventKeys is list
+        && data.processedEventKeys.size() <= 100
+        && (data.processedEventKeys.size() == 0
+            || (data.processedEventKeys[0] is string
+                && data.processedEventKeys[0].size() <= 160))
+        && data.updatedAt == request.time;
     }
 
     // Public read-only access for discovered livestreams; admins may moderate status fields only
@@ -360,9 +759,128 @@ service cloud.firestore {
       allow update: if isOwner(uid)
                     && isValidId(uid)
                     && (isValidUserProfileEdit(request.resource.data, resource.data, uid)
-                        || isValidEmailVerifiedSync(request.resource.data, resource.data));
+                        || isValidEmailVerifiedSync(request.resource.data, resource.data)
+                        || isValidUserFavoriteGamesSync(request.resource.data, resource.data));
 
       allow delete: if false;
+
+      // Owner-only favorite games
+      match /favorites/{itemId} {
+        allow get: if isOwner(uid) && isValidId(uid) && isValidId(itemId);
+        allow list: if isOwner(uid)
+                    && isValidId(uid)
+                    && request.query.limit != null
+                    && request.query.limit <= 100;
+        allow create: if isOwner(uid)
+                      && isValidId(uid)
+                      && isValidId(itemId)
+                      && isValidFavoriteGameCreate(request.resource.data, uid, itemId);
+        allow update: if false;
+        allow delete: if isOwner(uid) && isValidId(uid) && isValidId(itemId);
+      }
+
+      // Owner-only saved videos & streams watchlist
+      match /watchlist/{videoId} {
+        allow get: if isOwner(uid) && isValidId(uid) && isValidId(videoId);
+        allow list: if isOwner(uid)
+                    && isValidId(uid)
+                    && request.query.limit != null
+                    && request.query.limit <= 100;
+        allow create: if isOwner(uid)
+                      && isValidId(uid)
+                      && isValidId(videoId)
+                      && isValidWatchlistCreate(request.resource.data, uid, videoId);
+        allow update: if false;
+        allow delete: if isOwner(uid) && isValidId(uid) && isValidId(videoId);
+      }
+
+      // Strictly private watch history (never readable publicly)
+      match /watch_history/{videoId} {
+        allow get: if isOwner(uid) && isValidId(uid) && isValidId(videoId);
+        allow list: if isOwner(uid)
+                    && isValidId(uid)
+                    && request.query.limit != null
+                    && request.query.limit <= 100;
+        allow create: if isOwner(uid)
+                      && isValidId(uid)
+                      && isValidId(videoId)
+                      && isValidWatchHistoryCreate(request.resource.data, uid, videoId);
+        allow update: if isOwner(uid)
+                      && isValidId(uid)
+                      && isValidId(videoId)
+                      && isValidWatchHistoryUpdate(request.resource.data, resource.data, uid, videoId);
+        allow delete: if isOwner(uid) && isValidId(uid) && isValidId(videoId);
+      }
+
+      // Followed creators (owner always readable; public only when user opts in on public_profiles)
+      match /following/{creatorKey} {
+        allow get: if isValidId(uid)
+                   && isValidId(creatorKey)
+                   && (isOwner(uid)
+                       || (exists(/databases/$(database)/documents/public_profiles/$(uid))
+                           && get(/databases/$(database)/documents/public_profiles/$(uid)).data.get('showFollowingPublic', true) == true));
+        allow list: if isValidId(uid)
+                    && request.query.limit != null
+                    && request.query.limit <= 100
+                    && (isOwner(uid)
+                        || (exists(/databases/$(database)/documents/public_profiles/$(uid))
+                            && get(/databases/$(database)/documents/public_profiles/$(uid)).data.get('showFollowingPublic', true) == true));
+        allow create: if isOwner(uid)
+                      && isValidId(uid)
+                      && isValidId(creatorKey)
+                      && isValidFollowingCreate(request.resource.data, uid, creatorKey);
+        allow update: if false;
+        allow delete: if isOwner(uid) && isValidId(uid) && isValidId(creatorKey);
+      }
+
+      // Strictly private in-app notifications
+      match /notifications/{notificationId} {
+        allow get: if isOwner(uid) && isValidId(uid) && isValidId(notificationId);
+        allow list: if isOwner(uid)
+                    && isValidId(uid)
+                    && request.query.limit != null
+                    && request.query.limit <= 100;
+        allow create: if isOwner(uid)
+                      && isValidId(uid)
+                      && isValidId(notificationId)
+                      && isValidNotificationCreate(request.resource.data, uid);
+        allow update: if isOwner(uid)
+                      && isValidId(uid)
+                      && isValidId(notificationId)
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+                      && request.resource.data.read is bool;
+        allow delete: if isOwner(uid) && isValidId(uid) && isValidId(notificationId);
+      }
+
+      // Strictly private notification and profile privacy preferences
+      match /preferences/{prefId} {
+        allow get: if isOwner(uid) && isValidId(uid) && prefId == 'settings';
+        allow list: if false;
+        allow create, update: if isOwner(uid)
+                              && isValidId(uid)
+                              && prefId == 'settings'
+                              && isValidUserPreferences(request.resource.data, uid);
+        allow delete: if false;
+      }
+    }
+
+    // Tamper-resistant creator follower edges (one doc per follower UID; no arbitrary count writes)
+    match /creator_followers/{creatorKey}/followers/{uid} {
+      allow get: if isValidId(creatorKey) && isValidId(uid) && isOwner(uid);
+      allow list: if isValidId(creatorKey)
+                  && request.query.limit != null
+                  && request.query.limit <= 10000;
+      allow create: if isOwner(uid)
+                    && isValidId(creatorKey)
+                    && isValidId(uid)
+                    && creatorKey != ('user_' + request.auth.uid)
+                    && request.resource.data.keys().hasAll(['followerUid', 'creatorKey', 'createdAt'])
+                    && request.resource.data.keys().hasOnly(['followerUid', 'creatorKey', 'createdAt'])
+                    && request.resource.data.followerUid == request.auth.uid
+                    && request.resource.data.creatorKey == creatorKey
+                    && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if isOwner(uid) && isValidId(creatorKey) && isValidId(uid);
     }
 
     // Public non-PII gamer profiles for /u/:username discovery (no email field)
@@ -378,7 +896,8 @@ service cloud.firestore {
 
       allow update: if isOwner(uid)
                     && isValidId(uid)
-                    && isValidPublicProfileUpdate(request.resource.data, resource.data, uid);
+                    && (isValidPublicProfileUpdate(request.resource.data, resource.data, uid)
+                        || isValidPublicProfilePreferencesUpdate(request.resource.data, resource.data));
 
       allow delete: if false;
     }

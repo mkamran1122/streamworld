@@ -4,6 +4,7 @@ import { Navbar } from './components/Navbar';
 import { SeoHead } from './components/SeoHead';
 import { VerificationBanner } from './components/VerificationBanner';
 import { AuthProvider } from './contexts/AuthContext';
+import { EngagementProvider } from './contexts/EngagementContext';
 import { GAME_DISCOVERY_CATEGORIES } from './data/demoCatalog';
 import { useLiveStreams } from './hooks/useLiveStreams';
 import { useVideos } from './hooks/useVideos';
@@ -67,6 +68,16 @@ const PublicProfilePage = lazy(() =>
 const AdminDashboardPage = lazy(() =>
   import('./pages/AdminDashboardPage').then((mod) => ({
     default: mod.AdminDashboardPage,
+  }))
+);
+const PersonalizedFeedPage = lazy(() =>
+  import('./pages/EngagementPages').then((mod) => ({
+    default: mod.PersonalizedFeedPage,
+  }))
+);
+const NotificationsPage = lazy(() =>
+  import('./pages/EngagementPages').then((mod) => ({
+    default: mod.NotificationsPage,
   }))
 );
 
@@ -240,8 +251,13 @@ export default function App() {
 
   return (
     <AuthProvider>
-      <div className="flex min-h-screen flex-col bg-[#090B10] text-slate-100">
-        {route.page !== 'watch' && <SeoHead route={route} />}
+      <EngagementProvider
+        liveStreams={liveState.streams}
+        videos={videosState.videos}
+        onNavigate={navigate}
+      >
+        <div className="flex min-h-screen flex-col bg-[#090B10] text-slate-100">
+          {route.page !== 'watch' && <SeoHead route={route} />}
 
         <Navbar
           currentRoute={route}
@@ -333,6 +349,8 @@ export default function App() {
 
         {route.page === 'creators' && (
           <CreatorsDirectoryPage
+            liveState={liveState}
+            videosState={videosState}
             onNavigate={navigate}
             onExploreCreator={handleExploreCreator}
           />
@@ -422,11 +440,29 @@ export default function App() {
           </Suspense>
         )}
 
+        {route.page === 'feed' && (
+          <Suspense fallback={<RouteFallback />}>
+            <PersonalizedFeedPage
+              liveState={liveState}
+              videosState={videosState}
+              onNavigate={navigate}
+              onWatch={handleWatch}
+            />
+          </Suspense>
+        )}
+
+        {route.page === 'notifications' && (
+          <Suspense fallback={<RouteFallback />}>
+            <NotificationsPage onNavigate={navigate} onWatch={handleWatch} />
+          </Suspense>
+        )}
+
         {route.page === 'notFound' && <NotFoundPage onNavigate={navigate} />}
         </main>
 
         <Footer onNavigate={navigate} />
-      </div>
+        </div>
+      </EngagementProvider>
     </AuthProvider>
   );
 }

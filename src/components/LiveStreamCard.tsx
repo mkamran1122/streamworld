@@ -1,8 +1,10 @@
 import { AlertCircle, Clock, Play, Radio, RefreshCw } from 'lucide-react';
 import type { LiveStreamRecord, PageRoute } from '../types';
+import { buildCreatorKey } from '../utils/creatorIdentity';
 import { formatRelativeTimestamp } from '../utils/format';
 import { routeToPath } from '../utils/routes';
 import { ArtworkMedia } from './ArtworkMedia';
+import { WatchlistButton } from './EngagementButtons';
 
 interface LiveStreamCardProps {
   stream: LiveStreamRecord;
@@ -17,6 +19,10 @@ export function LiveStreamCard({
 }: LiveStreamCardProps) {
   const isLiveStatus = stream.status.trim().toLowerCase() === 'live';
   const watchHref = routeToPath({ page: 'watch', id: stream.videoId });
+  const creatorKey = buildCreatorKey({
+    channelId: stream.channelId,
+    channelTitle: stream.channelTitle,
+  });
 
   return (
     <article className="group flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#10141F] transition-colors duration-200 hover:border-violet-500/40 hover:bg-[#141928]">
@@ -52,6 +58,25 @@ export function LiveStreamCard({
           {isLiveStatus && <Radio className="h-3 w-3" aria-hidden="true" />}
           {isLiveStatus ? 'LIVE' : stream.status.toUpperCase()}
         </span>
+
+        <div className="absolute top-2.5 right-2.5 z-10">
+          <WatchlistButton
+            item={{
+              videoId: stream.videoId,
+              title: stream.title,
+              channelTitle: stream.channelTitle,
+              channelId: stream.channelId,
+              creatorKey,
+              gameCategory: stream.gameCategory,
+              matchedGameSlug: stream.matchedGameSlug ?? '',
+              thumbnailUrl: stream.thumbnailUrl,
+              videoUrl: stream.videoUrl,
+              contentType: 'live',
+              publishedAtIso: stream.publishedAtIso,
+            }}
+            variant="icon"
+          />
+        </div>
       </a>
 
       {/* Card Body */}

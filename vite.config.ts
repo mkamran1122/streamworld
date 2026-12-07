@@ -512,6 +512,36 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
         [{href: '/login', label: 'Sign In'}]
       ),
     },
+    {
+      routePath: '/feed',
+      title: 'For You Feed | StreamWorld',
+      description:
+        'Your personalized gaming feed featuring favorite games, followed creators, and trending streams.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      noindex: true,
+      structuredData: [],
+      prerenderHtml: renderShellContent(
+        'For You Feed',
+        'Sign in to view your personalized gaming feed across favorite games and followed creators.',
+        [{href: '/login', label: 'Sign In'}]
+      ),
+    },
+    {
+      routePath: '/notifications',
+      title: 'Notifications | StreamWorld',
+      description:
+        'View in-app StreamWorld alerts for followed creators going live or publishing new videos.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      noindex: true,
+      structuredData: [],
+      prerenderHtml: renderShellContent(
+        'Notifications',
+        'Sign in to view your in-app StreamWorld alerts and notification settings.',
+        [{href: '/login', label: 'Sign In'}]
+      ),
+    },
   ];
 
   const notFoundPage: StaticSeoRoute = {

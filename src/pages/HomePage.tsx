@@ -10,8 +10,11 @@ import {
   Users,
 } from 'lucide-react';
 import { GAME_DISCOVERY_CATEGORIES, GENERATED_MEDIA } from '../data/demoCatalog';
+import { useAuth } from '../contexts/AuthContext';
+import { useEngagement } from '../contexts/EngagementContext';
 import type { UseLiveStreamsResult } from '../hooks/useLiveStreams';
 import type { UseVideosResult } from '../hooks/useVideos';
+import { buildPersonalizedFeed } from '../services/engagementService';
 import { discoveryService } from '../services/youtubeService';
 import type { GameCategory, GameDiscoveryCategory, GameSlug, PageRoute } from '../types';
 import { doesRecordMatchGame } from '../utils/gameMatch';
@@ -42,11 +45,25 @@ export function HomePage({
   onExploreCreator,
   onSelectGameCategory,
 }: HomePageProps) {
+  const { user } = useAuth();
+  const { favorites, following, watchHistory } = useEngagement();
   const allGames = discoveryService.getAllGames();
   const popularGames = discoveryService.getPopularGames().slice(0, 9);
   const countries = discoveryService.getAllCountries().slice(0, 8);
   const creators = discoveryService.getAllCreators();
   const allCatalogItems = discoveryService.getAllItems();
+
+  const personalizedFeed = useMemo(() => {
+    if (!user) return null;
+    return buildPersonalizedFeed({
+      allGames,
+      favorites,
+      following,
+      watchHistory,
+      liveStreams: liveState.streams,
+      videos: videosState.videos,
+    });
+  }, [allGames, favorites, following, liveState.streams, user, videosState.videos, watchHistory]);
 
   const featuredLiveStreams = useMemo(
     () => liveState.streams.slice(0, 4),
@@ -211,6 +228,45 @@ export function HomePage({
       </section>
 
       <div className="mx-auto max-w-7xl space-y-16 px-4 sm:px-6 lg:px-8">
+        {user && personalizedFeed && (
+          <section aria-labelledby="home-for-you-heading">
+            <SectionHeader
+              id="home-for-you-heading"
+              icon={<Sparkles className="h-4 w-4 text-violet-400" aria-hidden="true" />}
+              title="For You"
+              subtitle={
+                personalizedFeed.hasPersonalizedSignals
+                  ? 'Recommended streams and videos based on your favorite games and followed creators'
+                  : 'Popular picks to get started—favorite games or follow creators to customize this row'
+              }
+              actionLabel="Open Full Feed"
+              actionHref={routeToPath({ page: 'feed' })}
+              onAction={() => onNavigate({ page: 'feed' })}
+            />
+
+            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {personalizedFeed.liveFromFollowed.slice(0, 2).map((stream) => (
+                <LiveStreamCard
+                  key={`fy-live-${stream.id}`}
+                  stream={stream}
+                  onWatch={onWatch}
+                  onNavigate={onNavigate}
+                />
+              ))}
+              {personalizedFeed.recommendedVideos
+                .slice(0, Math.max(0, 4 - Math.min(2, personalizedFeed.liveFromFollowed.length)))
+                .map((video) => (
+                  <VideoCard
+                    key={`fy-vid-${video.id}`}
+                    video={video}
+                    onWatch={onWatch}
+                    onNavigate={onNavigate}
+                  />
+                ))}
+            </div>
+          </section>
+        )}
+
         {/* 2. Featured Live Gaming Streams */}
         <section aria-labelledby="featured-live-heading">
           <SectionHeader

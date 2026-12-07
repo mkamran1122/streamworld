@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Calendar,
@@ -9,6 +9,8 @@ import {
   Play,
   Radio,
 } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import { useEngagement } from '../contexts/EngagementContext';
 import type { UseLiveStreamsResult } from '../hooks/useLiveStreams';
 import type { UseVideosResult } from '../hooks/useVideos';
 import { parseFirestoreErrorMessage } from '../lib/firebase';
@@ -16,10 +18,20 @@ import { firestoreStreamsService } from '../services/firestoreStreamsService';
 import { firestoreVideosService } from '../services/firestoreVideosService';
 import { discoveryService } from '../services/youtubeService';
 import type { LiveStreamRecord, PageRoute, VideoRecord } from '../types';
+import {
+  buildCreatorKey,
+  buildCreatorTargetFromCatalogItem,
+  buildCreatorTargetFromStream,
+  buildCreatorTargetFromVideo,
+} from '../utils/creatorIdentity';
 import { formatPublicDate } from '../utils/format';
 import { doesRecordMatchGame, matchGameSlug } from '../utils/gameMatch';
 import { routeToPath } from '../utils/routes';
 import { ArtworkMedia } from '../components/ArtworkMedia';
+import {
+  FollowCreatorButton,
+  WatchlistButton,
+} from '../components/EngagementButtons';
 import {
   FirestoreErrorState,
   LiveStreamCard,
@@ -43,6 +55,9 @@ export function WatchPage({
   onNavigate,
   onWatch,
 }: WatchPageProps) {
+  const { user } = useAuth();
+  const { recordWatch } = useEngagement();
+  const recordedWatchRef = useRef<string>('');
   const [playerMode, setPlayerMode] = useState<'embed' | 'preview'>('embed');
   const [directLive, setDirectLive] = useState<LiveStreamRecord | null>(null);
   const [directVideo, setDirectVideo] = useState<VideoRecord | null>(null);
@@ -132,6 +147,86 @@ export function WatchPage({
   const resolvedVideo =
     loadedVideo?.origin === 'firestore' ? loadedVideo : directVideo;
   const resolvedLiveStream = loadedLiveStream ?? directLive;
+
+  useEffect(() => {
+    if (!user?.uid) return;
+    const isAllowedStatus = (status: string) => {
+      const normalized = status.trim().toLowerCase();
+      return !['hidden', 'unavailable', 'private', 'deleted'].includes(normalized);
+    };
+
+    const watchKey = `${user.uid}:${streamId}`;
+    if (recordedWatchRef.current === watchKey) return;
+
+    const targetVideo = resolvedVideo ?? loadedVideo;
+    if (targetVideo && isAllowedStatus(targetVideo.status)) {
+      recordedWatchRef.current = watchKey;
+      void recordWatch({
+        videoId: targetVideo.videoId,
+        title: targetVideo.title,
+        thumbnailUrl: targetVideo.thumbnailUrl,
+        channelTitle: targetVideo.channelTitle,
+        channelId: targetVideo.channelId,
+        creatorKey: buildCreatorKey({
+          channelId: targetVideo.channelId,
+          channelTitle: targetVideo.channelTitle,
+        }),
+        gameCategory: targetVideo.gameCategory,
+        matchedGameSlug: targetVideo.matchedGameSlug ?? '',
+        videoUrl: targetVideo.videoUrl,
+        contentType: 'video',
+      });
+      return;
+    }
+
+    if (resolvedLiveStream && isAllowedStatus(resolvedLiveStream.status)) {
+      recordedWatchRef.current = watchKey;
+      void recordWatch({
+        videoId: resolvedLiveStream.videoId,
+        title: resolvedLiveStream.title,
+        thumbnailUrl: resolvedLiveStream.thumbnailUrl,
+        channelTitle: resolvedLiveStream.channelTitle,
+        channelId: resolvedLiveStream.channelId,
+        creatorKey: buildCreatorKey({
+          channelId: resolvedLiveStream.channelId,
+          channelTitle: resolvedLiveStream.channelTitle,
+        }),
+        gameCategory: resolvedLiveStream.gameCategory,
+        matchedGameSlug: resolvedLiveStream.matchedGameSlug ?? '',
+        videoUrl: resolvedLiveStream.videoUrl,
+        contentType: 'live',
+      });
+      return;
+    }
+
+    if (catalogItem) {
+      recordedWatchRef.current = watchKey;
+      void recordWatch({
+        videoId: catalogItem.id,
+        title: catalogItem.title,
+        thumbnailUrl:
+          catalogItem.thumbnailUrl ||
+          `https://i.ytimg.com/vi/${encodeURIComponent(catalogItem.youtubeVideoId)}/hqdefault.jpg`,
+        channelTitle: catalogItem.channelName,
+        creatorKey: buildCreatorKey({
+          creatorId: catalogItem.creatorId,
+          channelTitle: catalogItem.channelName,
+        }),
+        gameCategory: catalogItem.gameName,
+        matchedGameSlug: catalogItem.gameSlug,
+        videoUrl: catalogItem.youtubeUrl,
+        contentType: catalogItem.isLive ? 'live' : 'video',
+      });
+    }
+  }, [
+    catalogItem,
+    loadedVideo,
+    recordWatch,
+    resolvedLiveStream,
+    resolvedVideo,
+    streamId,
+    user?.uid,
+  ]);
 
   if (
     (liveState.loading || videosState.loading || directLoading) &&
@@ -465,15 +560,37 @@ function LiveStreamWatchView({
                 </div>
               </div>
 
-              <a
-                href={stream.videoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-white/15 bg-white/[0.05] px-4 text-xs font-semibold text-white transition-colors hover:border-violet-500/50 hover:bg-violet-600/20"
-              >
-                Watch on YouTube
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <FollowCreatorButton target={buildCreatorTargetFromStream(stream)} />
+                <WatchlistButton
+                  item={{
+                    videoId: stream.videoId,
+                    title: stream.title,
+                    channelTitle: stream.channelTitle,
+                    channelId: stream.channelId,
+                    creatorKey: buildCreatorKey({
+                      channelId: stream.channelId,
+                      channelTitle: stream.channelTitle,
+                    }),
+                    gameCategory: stream.gameCategory,
+                    matchedGameSlug: stream.matchedGameSlug ?? '',
+                    thumbnailUrl: stream.thumbnailUrl,
+                    videoUrl: stream.videoUrl,
+                    contentType: 'live',
+                    publishedAtIso: stream.publishedAtIso,
+                  }}
+                  variant="labeled"
+                />
+                <a
+                  href={stream.videoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-white/15 bg-white/[0.05] px-4 text-xs font-semibold text-white transition-colors hover:border-violet-500/50 hover:bg-violet-600/20"
+                >
+                  Watch on YouTube
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-4 rounded-xl border border-white/[0.08] bg-[#10141F] p-5 sm:grid-cols-2">
@@ -767,15 +884,37 @@ function ArchivedVideoWatchView({
                 </div>
               </div>
 
-              <a
-                href={video.videoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-white/15 bg-white/[0.05] px-4 text-xs font-semibold text-white transition-colors hover:border-violet-500/50 hover:bg-violet-600/20"
-              >
-                Watch on YouTube
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <FollowCreatorButton target={buildCreatorTargetFromVideo(video)} />
+                <WatchlistButton
+                  item={{
+                    videoId: video.videoId,
+                    title: video.title,
+                    channelTitle: video.channelTitle,
+                    channelId: video.channelId,
+                    creatorKey: buildCreatorKey({
+                      channelId: video.channelId,
+                      channelTitle: video.channelTitle,
+                    }),
+                    gameCategory: video.gameCategory,
+                    matchedGameSlug: video.matchedGameSlug ?? '',
+                    thumbnailUrl: video.thumbnailUrl,
+                    videoUrl: video.videoUrl,
+                    contentType: 'video',
+                    publishedAtIso: video.publishedAtIso,
+                  }}
+                  variant="labeled"
+                />
+                <a
+                  href={video.videoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-white/15 bg-white/[0.05] px-4 text-xs font-semibold text-white transition-colors hover:border-violet-500/50 hover:bg-violet-600/20"
+                >
+                  Watch on YouTube
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              </div>
             </div>
 
             {video.description && (
@@ -1074,11 +1213,34 @@ function CatalogWatchView({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-4">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <span className="inline-flex items-center gap-1.5 font-mono text-xs text-slate-300">
                   <Clock className="h-4 w-4 text-slate-400" aria-hidden="true" />
                   {item.durationLabel}
                 </span>
+
+                <FollowCreatorButton
+                  target={buildCreatorTargetFromCatalogItem(item, creator)}
+                />
+                <WatchlistButton
+                  item={{
+                    videoId: item.id,
+                    title: item.title,
+                    channelTitle: item.channelName,
+                    creatorKey: buildCreatorKey({
+                      creatorId: item.creatorId,
+                      channelTitle: item.channelName,
+                    }),
+                    gameCategory: item.gameName,
+                    matchedGameSlug: item.gameSlug,
+                    thumbnailUrl:
+                      item.thumbnailUrl ||
+                      `https://i.ytimg.com/vi/${encodeURIComponent(item.youtubeVideoId)}/hqdefault.jpg`,
+                    videoUrl: item.youtubeUrl,
+                    contentType: item.isLive ? 'live' : 'video',
+                  }}
+                  variant="labeled"
+                />
 
                 <a
                   href={item.youtubeUrl}

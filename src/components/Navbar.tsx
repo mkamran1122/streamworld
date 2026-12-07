@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
+  Bell,
+  CheckCheck,
   ChevronDown,
   Edit3,
   LogOut,
@@ -7,12 +9,16 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Sparkles,
+  Trash2,
   Tv,
   User,
   X,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useEngagement } from '../contexts/EngagementContext';
 import type { PageRoute } from '../types';
+import { formatRelativeTimestamp } from '../utils/format';
 import { routeToPath } from '../utils/routes';
 
 interface NavbarProps {
@@ -78,17 +84,26 @@ export function Navbar({
   onSearchSubmit,
 }: NavbarProps) {
   const { user, profile, isAdmin, authLoading, signOut } = useAuth();
+  const {
+    notifications,
+    unreadCount,
+    markNotificationAsRead,
+    markAllRead,
+    removeNotification,
+  } = useEngagement();
   const [draftQuery, setDraftQuery] = useState(searchQuery);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [notifMenuOpen, setNotifMenuOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement>(null);
+  const notifContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setDraftQuery(searchQuery);
   }, [searchQuery]);
 
   useEffect(() => {
-    if (!accountMenuOpen) return;
+    if (!accountMenuOpen && !notifMenuOpen) return;
     const handleOutsideClick = (e: MouseEvent) => {
       if (
         menuContainerRef.current &&
@@ -96,10 +111,17 @@ export function Navbar({
       ) {
         setAccountMenuOpen(false);
       }
+      if (
+        notifContainerRef.current &&
+        !notifContainerRef.current.contains(e.target as Node)
+      ) {
+        setNotifMenuOpen(false);
+      }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setAccountMenuOpen(false);
+        setNotifMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutsideClick);
@@ -108,7 +130,7 @@ export function Navbar({
       document.removeEventListener('mousedown', handleOutsideClick);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [accountMenuOpen]);
+  }, [accountMenuOpen, notifMenuOpen]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -120,10 +142,12 @@ export function Navbar({
     onNavigate(route);
     setMobileOpen(false);
     setAccountMenuOpen(false);
+    setNotifMenuOpen(false);
   };
 
   const handleSignOut = async () => {
     setAccountMenuOpen(false);
+    setNotifMenuOpen(false);
     setMobileOpen(false);
     await signOut();
     onNavigate({ page: 'home' });
@@ -218,92 +242,244 @@ export function Navbar({
                 className="h-9 w-28 animate-pulse rounded-lg border border-white/[0.06] bg-[#111624]"
               />
             ) : user ? (
-              <div ref={menuContainerRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setAccountMenuOpen((prev) => !prev)}
-                  aria-expanded={accountMenuOpen}
-                  aria-haspopup="menu"
-                  className="flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-[#111624] px-2.5 text-sm font-medium text-slate-100 transition-colors hover:border-white/20 hover:bg-[#171E30]"
-                >
-                  <UserAvatarChip photoURL={avatarUrl} name={displayName} />
-                  <span className="max-w-[110px] truncate">{displayName}</span>
-                  <ChevronDown
-                    className={`h-4 w-4 text-slate-400 transition-transform ${
-                      accountMenuOpen ? 'rotate-180' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
-
-                {accountMenuOpen && (
-                  <div
-                    role="menu"
-                    aria-label="Account menu"
-                    className="absolute right-0 mt-2 w-52 rounded-xl border border-white/10 bg-[#10141F] p-1.5 shadow-xl"
+              <div className="flex items-center gap-2">
+                <div ref={notifContainerRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotifMenuOpen((prev) => !prev);
+                      setAccountMenuOpen(false);
+                    }}
+                    aria-label={
+                      unreadCount > 0
+                        ? `Notifications (${unreadCount} unread)`
+                        : 'Notifications'
+                    }
+                    aria-expanded={notifMenuOpen}
+                    aria-haspopup="menu"
+                    className="relative flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-[#111624] text-slate-200 transition-colors hover:border-white/20 hover:bg-[#171E30] hover:text-white"
                   >
-                    <a
-                      role="menuitem"
-                      href={routeToPath({ page: 'profile' })}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        handleNavClick({ page: 'profile' });
-                      }}
-                      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-white/[0.06] hover:text-white"
+                    <Bell className="h-4 w-4" aria-hidden="true" />
+                    {unreadCount > 0 && (
+                      <span className="tabular-nums absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
+                        {unreadCount > 9 ? '9+' : unreadCount}
+                      </span>
+                    )}
+                  </button>
+
+                  {notifMenuOpen && (
+                    <div
+                      role="menu"
+                      aria-label="Recent notifications"
+                      className="absolute right-0 mt-2 w-80 rounded-xl border border-white/10 bg-[#10141F] p-2 shadow-2xl"
                     >
-                      <User className="h-4 w-4 text-violet-400" aria-hidden="true" />
-                      My Profile
-                    </a>
-                    <a
-                      role="menuitem"
-                      href={routeToPath({ page: 'editProfile' })}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        handleNavClick({ page: 'editProfile' });
-                      }}
-                      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-white/[0.06] hover:text-white"
+                      <div className="flex items-center justify-between border-b border-white/[0.08] px-2.5 py-2">
+                        <span className="font-display text-xs font-bold text-white">
+                          Notifications
+                        </span>
+                        {unreadCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => void markAllRead()}
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-violet-300 hover:text-violet-200"
+                          >
+                            <CheckCheck className="h-3 w-3" aria-hidden="true" />
+                            Mark all read
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="max-h-72 space-y-1 overflow-y-auto py-1.5">
+                        {notifications.length > 0 ? (
+                          notifications.slice(0, 5).map((n) => (
+                            <div
+                              key={n.id}
+                              className={`flex items-start justify-between gap-2 rounded-lg px-2.5 py-2 ${
+                                n.read ? 'hover:bg-white/[0.04]' : 'bg-violet-600/10 hover:bg-violet-600/15'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!n.read) void markNotificationAsRead(n.id, true);
+                                  setNotifMenuOpen(false);
+                                  if (n.videoId) {
+                                    onNavigate({ page: 'watch', id: n.videoId });
+                                  } else if (n.type === 'account') {
+                                    onNavigate({ page: 'account' });
+                                  } else {
+                                    onNavigate({ page: 'notifications' });
+                                  }
+                                }}
+                                className="min-w-0 flex-1 text-left"
+                              >
+                                <p className="line-clamp-1 text-xs font-semibold text-white">
+                                  {n.title}
+                                </p>
+                                <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-300">
+                                  {n.message}
+                                </p>
+                                {n.createdAtIso && (
+                                  <p className="mt-1 text-[10px] text-slate-500">
+                                    {formatRelativeTimestamp(new Date(n.createdAtIso))}
+                                  </p>
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void removeNotification(n.id)}
+                                aria-label="Delete notification"
+                                className="shrink-0 rounded p-1 text-slate-400 hover:text-rose-300"
+                              >
+                                <Trash2 className="h-3 w-3" aria-hidden="true" />
+                              </button>
+                            </div>
+                          ))
+                        ) : (
+                          <p className="px-3 py-5 text-center text-xs text-slate-400">
+                            No notifications yet.
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="border-t border-white/[0.08] pt-1.5">
+                        <a
+                          role="menuitem"
+                          href={routeToPath({ page: 'notifications' })}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            handleNavClick({ page: 'notifications' });
+                          }}
+                          className="block rounded-lg px-3 py-2 text-center text-xs font-semibold text-violet-300 transition-colors hover:bg-white/[0.06] hover:text-white"
+                        >
+                          Open Notification Center
+                        </a>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div ref={menuContainerRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountMenuOpen((prev) => !prev);
+                      setNotifMenuOpen(false);
+                    }}
+                    aria-expanded={accountMenuOpen}
+                    aria-haspopup="menu"
+                    className="flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-[#111624] px-2.5 text-sm font-medium text-slate-100 transition-colors hover:border-white/20 hover:bg-[#171E30]"
+                  >
+                    <UserAvatarChip photoURL={avatarUrl} name={displayName} />
+                    <span className="max-w-[110px] truncate">{displayName}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 text-slate-400 transition-transform ${
+                        accountMenuOpen ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+
+                  {accountMenuOpen && (
+                    <div
+                      role="menu"
+                      aria-label="Account menu"
+                      className="absolute right-0 mt-2 w-52 rounded-xl border border-white/10 bg-[#10141F] p-1.5 shadow-xl"
                     >
-                      <Edit3 className="h-4 w-4 text-blue-400" aria-hidden="true" />
-                      Edit Profile
-                    </a>
-                    <a
-                      role="menuitem"
-                      href={routeToPath({ page: 'account' })}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        handleNavClick({ page: 'account' });
-                      }}
-                      className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-white/[0.06] hover:text-white"
-                    >
-                      <Settings className="h-4 w-4 text-slate-400" aria-hidden="true" />
-                      My Account
-                    </a>
-                    {isAdmin && (
                       <a
                         role="menuitem"
-                        href={routeToPath({ page: 'admin' })}
+                        href={routeToPath({ page: 'feed' })}
                         onClick={(e) => {
                           e.preventDefault();
-                          handleNavClick({ page: 'admin' });
+                          handleNavClick({ page: 'feed' });
                         }}
-                        className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-violet-300 transition-colors hover:bg-violet-500/15 hover:text-white"
+                        className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-white/[0.06] hover:text-white"
                       >
-                        <ShieldCheck className="h-4 w-4 text-violet-400" aria-hidden="true" />
-                        Admin Dashboard
+                        <Sparkles className="h-4 w-4 text-violet-400" aria-hidden="true" />
+                        For You Feed
                       </a>
-                    )}
-                    <div className="my-1 border-t border-white/[0.08]" />
-                    <button
-                      role="menuitem"
-                      type="button"
-                      onClick={handleSignOut}
-                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-300 transition-colors hover:bg-rose-500/10"
-                    >
-                      <LogOut className="h-4 w-4" aria-hidden="true" />
-                      Sign Out
-                    </button>
-                  </div>
-                )}
+                      <a
+                        role="menuitem"
+                        href={routeToPath({ page: 'notifications' })}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          handleNavClick({ page: 'notifications' });
+                        }}
+                        className="flex items-center justify-between gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-white/[0.06] hover:text-white"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Bell className="h-4 w-4 text-blue-400" aria-hidden="true" />
+                          Notifications
+                        </span>
+                        {unreadCount > 0 && (
+                          <span className="tabular-nums rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            {unreadCount}
+                          </span>
+                        )}
+                      </a>
+                      <a
+                        role="menuitem"
+                        href={routeToPath({ page: 'profile' })}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          handleNavClick({ page: 'profile' });
+                        }}
+                        className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-white/[0.06] hover:text-white"
+                      >
+                        <User className="h-4 w-4 text-violet-400" aria-hidden="true" />
+                        My Profile
+                      </a>
+                      <a
+                        role="menuitem"
+                        href={routeToPath({ page: 'editProfile' })}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          handleNavClick({ page: 'editProfile' });
+                        }}
+                        className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-white/[0.06] hover:text-white"
+                      >
+                        <Edit3 className="h-4 w-4 text-blue-400" aria-hidden="true" />
+                        Edit Profile
+                      </a>
+                      <a
+                        role="menuitem"
+                        href={routeToPath({ page: 'account' })}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          handleNavClick({ page: 'account' });
+                        }}
+                        className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-white/[0.06] hover:text-white"
+                      >
+                        <Settings className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                        My Account
+                      </a>
+                      {isAdmin && (
+                        <a
+                          role="menuitem"
+                          href={routeToPath({ page: 'admin' })}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            handleNavClick({ page: 'admin' });
+                          }}
+                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-violet-300 transition-colors hover:bg-violet-500/15 hover:text-white"
+                        >
+                          <ShieldCheck className="h-4 w-4 text-violet-400" aria-hidden="true" />
+                          Admin Dashboard
+                        </a>
+                      )}
+                      <div className="my-1 border-t border-white/[0.08]" />
+                      <button
+                        role="menuitem"
+                        type="button"
+                        onClick={handleSignOut}
+                        className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-300 transition-colors hover:bg-rose-500/10"
+                      >
+                        <LogOut className="h-4 w-4" aria-hidden="true" />
+                        Sign Out
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             ) : (
               <div className="flex items-center gap-2">
@@ -391,6 +567,35 @@ export function Navbar({
                     )}
                   </div>
                 </div>
+                <a
+                  href={routeToPath({ page: 'feed' })}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNavClick({ page: 'feed' });
+                  }}
+                  className="flex min-h-[44px] items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-slate-200 hover:bg-white/5"
+                >
+                  <Sparkles className="h-4 w-4 text-violet-400" />
+                  For You Feed
+                </a>
+                <a
+                  href={routeToPath({ page: 'notifications' })}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNavClick({ page: 'notifications' });
+                  }}
+                  className="flex min-h-[44px] items-center justify-between gap-2.5 rounded-lg px-3 text-sm font-medium text-slate-200 hover:bg-white/5"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Bell className="h-4 w-4 text-blue-400" />
+                    Notifications
+                  </span>
+                  {unreadCount > 0 && (
+                    <span className="tabular-nums rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      {unreadCount}
+                    </span>
+                  )}
+                </a>
                 <a
                   href={routeToPath({ page: 'profile' })}
                   onClick={(e) => {

@@ -222,6 +222,10 @@ export function mapFirestorePublicProfileDoc(
     favoriteGames: Array.isArray(data.favoriteGames)
       ? data.favoriteGames.filter((item): item is string => typeof item === 'string')
       : [],
+    showFavoriteGamesPublic:
+      typeof data.showFavoriteGamesPublic === 'boolean' ? data.showFavoriteGamesPublic : true,
+    showFollowingPublic:
+      typeof data.showFollowingPublic === 'boolean' ? data.showFollowingPublic : true,
     createdAt,
     updatedAt,
     createdAtIso: createdAt ? createdAt.toISOString() : '',

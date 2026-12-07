@@ -50,6 +50,7 @@ export const APP_CONFIG: AppRuntimeConfig = {
     users: 'users',
     publicProfiles: 'public_profiles',
     usernames: 'usernames',
+    creatorFollowers: 'creator_followers',
     adminUsers: 'admin_users',
     adminAuditLogs: 'admin_audit_logs',
   },

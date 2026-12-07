@@ -531,6 +531,28 @@ export function buildSeoMetadata(
         structuredData: [],
       };
 
+    case 'feed':
+      return {
+        title: 'For You Feed | StreamWorld',
+        description:
+          'Your personalized gaming feed featuring favorite games, followed creators, and trending streams.',
+        canonicalUrl,
+        ogType: 'website',
+        noindex: true,
+        structuredData: [],
+      };
+
+    case 'notifications':
+      return {
+        title: 'Notifications | StreamWorld',
+        description:
+          'View in-app StreamWorld alerts for followed creators going live or publishing new videos.',
+        canonicalUrl,
+        ogType: 'website',
+        noindex: true,
+        structuredData: [],
+      };
+
     case 'publicProfile':
       return {
         title: `@${route.username} — Gamer Profile | StreamWorld`,

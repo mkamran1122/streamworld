@@ -1,8 +1,10 @@
 import { Calendar, Clock, Play } from 'lucide-react';
 import type { PageRoute, VideoRecord } from '../types';
+import { buildCreatorKey } from '../utils/creatorIdentity';
 import { formatRelativeTimestamp } from '../utils/format';
 import { routeToPath } from '../utils/routes';
 import { ArtworkMedia } from './ArtworkMedia';
+import { WatchlistButton } from './EngagementButtons';
 
 interface VideoCardProps {
   video: VideoRecord;
@@ -14,6 +16,10 @@ export function VideoCard({ video, onWatch, onNavigate }: VideoCardProps) {
   const watchHref = routeToPath({ page: 'watch', id: video.videoId });
   const isCompletedStream = video.source === 'completed_livestream';
   const displayDate = video.publishedAt ?? video.actualEndTime ?? video.archivedAt;
+  const creatorKey = buildCreatorKey({
+    channelId: video.channelId,
+    channelTitle: video.channelTitle,
+  });
 
   return (
     <article className="group flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#10141F] transition-colors duration-200 hover:border-violet-500/40 hover:bg-[#141928]">
@@ -43,6 +49,25 @@ export function VideoCard({ video, onWatch, onNavigate }: VideoCardProps) {
         <span className="absolute top-3 left-3 inline-flex items-center rounded bg-slate-900/85 px-2 py-0.5 text-[11px] font-medium text-slate-200">
           {isCompletedStream ? 'STREAM REPLAY' : 'GAMING VIDEO'}
         </span>
+
+        <div className="absolute top-2.5 right-2.5 z-10">
+          <WatchlistButton
+            item={{
+              videoId: video.videoId,
+              title: video.title,
+              channelTitle: video.channelTitle,
+              channelId: video.channelId,
+              creatorKey,
+              gameCategory: video.gameCategory,
+              matchedGameSlug: video.matchedGameSlug ?? '',
+              thumbnailUrl: video.thumbnailUrl,
+              videoUrl: video.videoUrl,
+              contentType: 'video',
+              publishedAtIso: video.publishedAtIso,
+            }}
+            variant="icon"
+          />
+        </div>
 
         {video.durationLabel && (
           <span className="tabular-nums absolute right-3 bottom-3 inline-flex items-center gap-1 rounded bg-black/75 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-100">

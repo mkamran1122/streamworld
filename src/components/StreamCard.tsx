@@ -1,7 +1,9 @@
 import { Calendar, Clock, Play, Radio } from 'lucide-react';
 import type { GameSlug, PageRoute, StreamItem } from '../types';
+import { buildCreatorKey } from '../utils/creatorIdentity';
 import { routeToPath } from '../utils/routes';
 import { ArtworkMedia } from './ArtworkMedia';
+import { WatchlistButton } from './EngagementButtons';
 
 interface StreamCardProps {
   item: StreamItem;
@@ -11,6 +13,10 @@ interface StreamCardProps {
 
 export function StreamCard({ item, onWatch, onNavigate }: StreamCardProps) {
   const watchHref = routeToPath({ page: 'watch', id: item.id });
+  const creatorKey = buildCreatorKey({
+    creatorId: item.creatorId,
+    channelTitle: item.channelName,
+  });
 
   return (
     <article className="group flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#10141F] transition-colors duration-200 hover:border-violet-500/40 hover:bg-[#141928]">
@@ -49,6 +55,25 @@ export function StreamCard({ item, onWatch, onNavigate }: StreamCardProps) {
             GAMING VIDEO
           </span>
         )}
+
+        <div className="absolute top-2.5 right-2.5 z-10">
+          <WatchlistButton
+            item={{
+              videoId: item.id,
+              title: item.title,
+              channelTitle: item.channelName,
+              creatorKey,
+              gameCategory: item.gameName,
+              matchedGameSlug: item.gameSlug,
+              thumbnailUrl:
+                item.thumbnailUrl ||
+                `https://i.ytimg.com/vi/${encodeURIComponent(item.youtubeVideoId)}/hqdefault.jpg`,
+              videoUrl: item.youtubeUrl,
+              contentType: item.isLive ? 'live' : 'video',
+            }}
+            variant="icon"
+          />
+        </div>
 
         <span className="tabular-nums absolute right-3 bottom-3 inline-flex items-center gap-1 rounded bg-black/75 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-100">
           <Clock className="h-3 w-3 text-slate-300" aria-hidden="true" />

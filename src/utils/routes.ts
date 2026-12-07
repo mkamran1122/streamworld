@@ -91,6 +91,10 @@ export function parsePathnameToRoute(pathname: string): PageRoute {
       return param ? { page: 'notFound', path: cleaned } : { page: 'account' };
     case 'admin':
       return param ? { page: 'notFound', path: cleaned } : { page: 'admin' };
+    case 'feed':
+      return param ? { page: 'notFound', path: cleaned } : { page: 'feed' };
+    case 'notifications':
+      return param ? { page: 'notFound', path: cleaned } : { page: 'notifications' };
     case 'u':
       return param && /^[a-zA-Z0-9_]{3,20}$/.test(param)
         ? { page: 'publicProfile', username: param }
@@ -145,6 +149,10 @@ export function routeToPath(route: PageRoute): string {
       return '/account';
     case 'admin':
       return '/admin';
+    case 'feed':
+      return '/feed';
+    case 'notifications':
+      return '/notifications';
     case 'publicProfile':
       return `/u/${encodeURIComponent(route.username)}`;
     case 'notFound':

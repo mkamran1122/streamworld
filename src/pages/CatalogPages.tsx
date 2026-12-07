@@ -30,9 +30,17 @@ import {
   getRelatedGames,
   matchGameSlug,
 } from '../utils/gameMatch';
+import {
+  buildCreatorTargetFromStream,
+  buildCreatorTargetFromVideo,
+} from '../utils/creatorIdentity';
 import { routeToPath } from '../utils/routes';
 import { ArtworkMedia } from '../components/ArtworkMedia';
 import { CountryCard, CreatorCard, GameCard } from '../components/DirectoryCards';
+import {
+  FavoriteGameButton,
+  FollowCreatorButton,
+} from '../components/EngagementButtons';
 import { FilterBar } from '../components/FilterBar';
 import { LiveFilterBar } from '../components/LiveFilterBar';
 import {
@@ -601,18 +609,61 @@ export function CountriesDirectoryPage({ onNavigate }: CountriesDirectoryPagePro
 }
 
 interface CreatorsDirectoryPageProps {
+  liveState?: UseLiveStreamsResult;
+  videosState?: UseVideosResult;
   onNavigate: (route: PageRoute) => void;
   onExploreCreator: (name: string) => void;
 }
 
 export function CreatorsDirectoryPage({
+  liveState,
+  videosState,
   onNavigate,
   onExploreCreator,
 }: CreatorsDirectoryPageProps) {
   const creators = discoveryService.getAllCreators();
 
+  const activeChannelCreators = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        target: ReturnType<typeof buildCreatorTargetFromStream>;
+        isLive: boolean;
+        sampleVideoId: string;
+        latestGame: string;
+      }
+    >();
+
+    for (const stream of liveState?.streams ?? []) {
+      const target = buildCreatorTargetFromStream(stream);
+      if (!map.has(target.creatorKey)) {
+        map.set(target.creatorKey, {
+          target,
+          isLive: stream.status.trim().toLowerCase() === 'live',
+          sampleVideoId: stream.videoId,
+          latestGame: stream.gameCategory,
+        });
+      }
+    }
+
+    for (const video of videosState?.videos ?? []) {
+      if (video.origin !== 'firestore') continue;
+      const target = buildCreatorTargetFromVideo(video);
+      if (!map.has(target.creatorKey)) {
+        map.set(target.creatorKey, {
+          target,
+          isLive: false,
+          sampleVideoId: video.videoId,
+          latestGame: video.gameCategory,
+        });
+      }
+    }
+
+    return Array.from(map.values()).slice(0, 24);
+  }, [liveState?.streams, videosState?.videos]);
+
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl space-y-10 px-4 py-10 sm:px-6 lg:px-8">
       <div>
         <div className="flex items-center gap-2.5">
           <Users className="h-5 w-5 text-violet-400" aria-hidden="true" />
@@ -622,21 +673,80 @@ export function CreatorsDirectoryPage({
         </div>
         <p className="mt-2 max-w-2xl text-sm text-slate-400">
           Discover competitive players, creative builders, and variety streamers across
-          regions and languages.
+          regions and languages. Follow creators to track their streams in your feed.
         </p>
       </div>
 
-      <h2 className="sr-only">International Gaming Creators</h2>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {creators.map((creator) => (
-          <CreatorCard
-            key={creator.id}
-            creator={creator}
-            onNavigate={onNavigate}
-            onExploreCreator={onExploreCreator}
-          />
-        ))}
-      </div>
+      <section>
+        <h2 className="font-display text-xl font-bold text-white">
+          Featured Directory Creators
+        </h2>
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {creators.map((creator) => (
+            <CreatorCard
+              key={creator.id}
+              creator={creator}
+              onNavigate={onNavigate}
+              onExploreCreator={onExploreCreator}
+            />
+          ))}
+        </div>
+      </section>
+
+      {activeChannelCreators.length > 0 && (
+        <section className="border-t border-white/[0.08] pt-10">
+          <h2 className="font-display text-xl font-bold text-white">
+            Live &amp; Recent YouTube Gaming Channels
+          </h2>
+          <p className="mt-1 text-sm text-slate-400">
+            Active channels currently appearing in StreamWorld live broadcasts and video
+            replays
+          </p>
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {activeChannelCreators.map((entry) => (
+              <article
+                key={entry.target.creatorKey}
+                className="flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#10141F] p-4"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#161D2F] font-display text-xs font-bold text-white">
+                      {entry.target.creatorName.slice(0, 2).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="truncate font-display text-sm font-semibold text-white">
+                        {entry.target.creatorName}
+                      </h3>
+                      <p className="truncate text-xs text-slate-400">
+                        {entry.latestGame}
+                      </p>
+                    </div>
+                  </div>
+                  {entry.isLive && (
+                    <span className="shrink-0 rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                      LIVE
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-4 flex items-center gap-2 border-t border-white/[0.06] pt-3">
+                  <FollowCreatorButton target={entry.target} compact />
+                  <a
+                    href={routeToPath({ page: 'watch', id: entry.sampleVideoId })}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate({ page: 'watch', id: entry.sampleVideoId });
+                    }}
+                    className="inline-flex h-8 flex-1 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-violet-500/40 hover:bg-violet-600/15 hover:text-white"
+                  >
+                    Watch Stream
+                  </a>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
@@ -930,19 +1040,23 @@ export function IndividualGamePage({
               </span>
             </div>
 
-            <select
-              value={countryCode}
-              onChange={(e) => setCountryCode(e.target.value)}
-              aria-label="Filter game videos by country"
-              className="h-9 rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs text-slate-200 focus:border-violet-500 focus:outline-none"
-            >
-              <option value="all">All Countries</option>
-              {countries.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <FavoriteGameButton game={game} variant="labeled" />
+
+              <select
+                value={countryCode}
+                onChange={(e) => setCountryCode(e.target.value)}
+                aria-label="Filter game videos by country"
+                className="h-9 rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs text-slate-200 focus:border-violet-500 focus:outline-none"
+              >
+                <option value="all">All Countries</option>
+                {countries.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
       </div>

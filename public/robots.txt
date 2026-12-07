@@ -10,6 +10,8 @@ Disallow: /signup
 Disallow: /forgot-password
 Disallow: /profile
 Disallow: /account
+Disallow: /feed
+Disallow: /notifications
 Disallow: /__watch_shell.html
 Disallow: /__profile_shell.html
 

@@ -294,6 +294,12 @@
             "type": "string"
           }
         },
+        "showFavoriteGamesPublic": {
+          "type": "boolean"
+        },
+        "showFollowingPublic": {
+          "type": "boolean"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -341,6 +347,132 @@
         }
       },
       "required": ["uid", "username", "createdAt", "updatedAt"]
+    },
+    "FavoriteGame": {
+      "title": "FavoriteGame",
+      "description": "Authenticated user favorite game record keyed by game slug.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemType": { "type": "string", "enum": ["game"] },
+        "gameSlug": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "genre": { "type": "string", "maxLength": 80 },
+        "artworkUrl": { "type": "string", "maxLength": 500 },
+        "accentHex": { "type": "string", "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "itemId", "itemType", "gameSlug", "title", "genre", "artworkUrl", "accentHex", "createdAt"]
+    },
+    "WatchlistEntry": {
+      "title": "WatchlistEntry",
+      "description": "Authenticated user saved video or stream record keyed by YouTube video ID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "videoId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "channelTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "channelId": { "type": "string", "maxLength": 128 },
+        "creatorKey": { "type": "string", "maxLength": 128 },
+        "gameCategory": { "type": "string", "maxLength": 100 },
+        "matchedGameSlug": { "type": "string", "maxLength": 64 },
+        "thumbnailUrl": { "type": "string", "maxLength": 500 },
+        "videoUrl": { "type": "string", "maxLength": 500 },
+        "contentType": { "type": "string", "enum": ["live", "video"] },
+        "publishedAtIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "videoId", "title", "channelTitle", "channelId", "creatorKey", "gameCategory", "matchedGameSlug", "thumbnailUrl", "videoUrl", "contentType", "publishedAtIso", "createdAt"]
+    },
+    "WatchHistoryEntry": {
+      "title": "WatchHistoryEntry",
+      "description": "Private authenticated watch history record keyed by YouTube video ID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "videoId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "thumbnailUrl": { "type": "string", "maxLength": 500 },
+        "channelTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "channelId": { "type": "string", "maxLength": 128 },
+        "creatorKey": { "type": "string", "maxLength": 128 },
+        "gameCategory": { "type": "string", "maxLength": 100 },
+        "matchedGameSlug": { "type": "string", "maxLength": 64 },
+        "videoUrl": { "type": "string", "maxLength": 500 },
+        "contentType": { "type": "string", "enum": ["live", "video"] },
+        "watchedAt": { "type": "string", "format": "date-time" },
+        "viewCount": { "type": "integer" }
+      },
+      "required": ["uid", "videoId", "title", "thumbnailUrl", "channelTitle", "channelId", "creatorKey", "gameCategory", "matchedGameSlug", "videoUrl", "contentType", "watchedAt", "viewCount"]
+    },
+    "FollowingCreator": {
+      "title": "FollowingCreator",
+      "description": "Creator follow relationship record stored under the follower user document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "creatorKey": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorType": { "type": "string", "enum": ["directory", "youtube", "user"] },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "handle": { "type": "string", "maxLength": 120 },
+        "channelId": { "type": "string", "maxLength": 128 },
+        "channelUrl": { "type": "string", "maxLength": 500 },
+        "targetUid": { "type": "string", "maxLength": 128 },
+        "primaryGame": { "type": "string", "maxLength": 100 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "accentHex": { "type": "string", "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "creatorKey", "creatorType", "creatorName", "handle", "channelId", "channelUrl", "targetUid", "primaryGame", "avatarUrl", "accentHex", "createdAt"]
+    },
+    "CreatorFollowerEdge": {
+      "title": "CreatorFollowerEdge",
+      "description": "Ownership-enforced follower edge document used to compute tamper-resistant follower counts.",
+      "type": "object",
+      "properties": {
+        "followerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "creatorKey": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["followerUid", "creatorKey", "createdAt"]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "Private in-app notification for followed creator live status, new videos, or account status.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "type": { "type": "string", "enum": ["creator_live", "creator_video", "account"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "creatorKey": { "type": "string", "maxLength": 128 },
+        "creatorName": { "type": "string", "maxLength": 200 },
+        "videoId": { "type": "string", "maxLength": 128 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "type", "title", "message", "creatorKey", "creatorName", "videoId", "read", "createdAt"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Private notification and profile privacy preferences stored at users/{uid}/preferences/settings.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "notifyCreatorLive": { "type": "boolean" },
+        "notifyCreatorVideo": { "type": "boolean" },
+        "notifyAccount": { "type": "boolean" },
+        "showFavoriteGamesPublic": { "type": "boolean" },
+        "showFollowingPublic": { "type": "boolean" },
+        "processedEventKeys": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "notifyCreatorLive", "notifyCreatorVideo", "notifyAccount", "showFavoriteGamesPublic", "showFollowingPublic", "processedEventKeys", "updatedAt"]
     },
     "AdminAllowlistEntry": {
       "title": "AdminAllowlistEntry",
@@ -390,6 +522,48 @@
         "$ref": "#/entities/UserProfile"
       },
       "description": "Owner-only user profile documents containing verified account email and profile settings; readable by allowlisted admins."
+    },
+    "/users/{uid}/favorites/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/FavoriteGame"
+      },
+      "description": "Owner-only favorite games collection keyed by game slug."
+    },
+    "/users/{uid}/watchlist/{videoId}": {
+      "schema": {
+        "$ref": "#/entities/WatchlistEntry"
+      },
+      "description": "Owner-only saved videos and streams watchlist keyed by YouTube video ID."
+    },
+    "/users/{uid}/watch_history/{videoId}": {
+      "schema": {
+        "$ref": "#/entities/WatchHistoryEntry"
+      },
+      "description": "Strictly private watch history keyed by YouTube video ID."
+    },
+    "/users/{uid}/following/{creatorKey}": {
+      "schema": {
+        "$ref": "#/entities/FollowingCreator"
+      },
+      "description": "Creators followed by the user; public visibility obeys public_profiles/{uid}.showFollowingPublic."
+    },
+    "/users/{uid}/notifications/{notificationId}": {
+      "schema": {
+        "$ref": "#/entities/UserNotification"
+      },
+      "description": "Strictly private in-app user notifications."
+    },
+    "/users/{uid}/preferences/{prefId}": {
+      "schema": {
+        "$ref": "#/entities/UserPreferences"
+      },
+      "description": "Strictly private notification and profile privacy settings."
+    },
+    "/creator_followers/{creatorKey}/followers/{uid}": {
+      "schema": {
+        "$ref": "#/entities/CreatorFollowerEdge"
+      },
+      "description": "Ownership-validated follower edges used to calculate creator follower counts without allowing direct counter tampering."
     },
     "/public_profiles/{uid}": {
       "schema": {

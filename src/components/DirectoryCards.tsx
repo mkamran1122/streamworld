@@ -1,7 +1,9 @@
 import { ArrowUpRight, Globe2, User } from 'lucide-react';
 import type { CountryInfo, CreatorProfile, GameCategory, PageRoute } from '../types';
+import { buildCreatorTargetFromDirectory } from '../utils/creatorIdentity';
 import { routeToPath } from '../utils/routes';
 import { ArtworkMedia } from './ArtworkMedia';
+import { FavoriteGameButton, FollowCreatorButton } from './EngagementButtons';
 
 interface GameCardProps {
   game: GameCategory;
@@ -37,6 +39,9 @@ export function GameCard({ game, streamCount, onSelect }: GameCardProps) {
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#10141F]/90 to-transparent"
         />
+        <div className="absolute top-2.5 right-2.5 z-10">
+          <FavoriteGameButton game={game} variant="icon" />
+        </div>
       </div>
 
       <div className="flex flex-1 flex-col justify-between p-4">
@@ -129,6 +134,8 @@ export function CreatorCard({
   onNavigate,
   onExploreCreator,
 }: CreatorCardProps) {
+  const followTarget = buildCreatorTargetFromDirectory(creator);
+
   return (
     <article className="flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#10141F] p-4 transition-colors duration-200 hover:border-violet-500/35">
       <div>
@@ -170,14 +177,17 @@ export function CreatorCard({
           <span>{creator.language}</span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onExploreCreator(creator.name)}
-          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-violet-500/40 hover:bg-violet-600/15 hover:text-white"
-        >
-          <User className="h-3.5 w-3.5" aria-hidden="true" />
-          View Creator Videos
-        </button>
+        <div className="flex items-center gap-2">
+          <FollowCreatorButton target={followTarget} compact />
+          <button
+            type="button"
+            onClick={() => onExploreCreator(creator.name)}
+            className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-violet-500/40 hover:bg-violet-600/15 hover:text-white"
+          >
+            <User className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="truncate">Videos</span>
+          </button>
+        </div>
       </div>
     </article>
   );

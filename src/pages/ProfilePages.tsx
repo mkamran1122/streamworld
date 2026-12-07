@@ -1,24 +1,41 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
+  Bookmark,
   Calendar,
   CheckCircle2,
+  Clock,
   Edit3,
+  ExternalLink,
+  EyeOff,
+  Gamepad2,
   Globe2,
+  Heart,
+  History,
   Loader2,
+  Lock,
   LogOut,
   MailCheck,
   MailWarning,
+  Play,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
+  Trash2,
   User as UserIcon,
+  Users,
 } from 'lucide-react';
+import { ArtworkMedia } from '../components/ArtworkMedia';
+import { GameCard } from '../components/DirectoryCards';
+import { FollowCreatorButton } from '../components/EngagementButtons';
 import { useAuth } from '../contexts/AuthContext';
+import { useEngagement } from '../contexts/EngagementContext';
 import {
   mapAuthErrorMessage,
   requestPasswordReset,
   saveProfileChanges,
 } from '../services/authService';
+import { fetchFollowingCreators } from '../services/engagementService';
 import {
   getPublicProfileByUsername,
   isUsernameAvailable,
@@ -27,7 +44,15 @@ import {
   validatePhotoUrl,
   validateUsername,
 } from '../services/userProfileService';
-import type { PageRoute, PublicUserProfile } from '../types';
+import { discoveryService } from '../services/youtubeService';
+import type {
+  FollowedCreatorItem,
+  GameCategory,
+  PageRoute,
+  PublicUserProfile,
+} from '../types';
+import { buildCreatorTargetFromPublicProfile } from '../utils/creatorIdentity';
+import { formatPublicDate, formatRelativeTimestamp } from '../utils/format';
 import { routeToPath } from '../utils/routes';
 import { GLOBAL_COUNTRY_OPTIONS } from './AuthPages';
 
@@ -49,12 +74,13 @@ function AvatarCircle({
   size?: 'md' | 'lg';
 }) {
   const [imgError, setImgError] = useState(false);
-  const initials = displayName
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('') || 'SW';
+  const initials =
+    displayName
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('') || 'SW';
 
   const dimensions = size === 'lg' ? 'h-20 w-20 text-2xl' : 'h-12 w-12 text-base';
 
@@ -64,7 +90,7 @@ function AvatarCircle({
         src={photoURL}
         alt={`${displayName} avatar`}
         onError={() => setImgError(true)}
-        className={`${dimensions} shrink-0 rounded-xl border border-white/15 object-cover bg-[#090B10]`}
+        className={`${dimensions} shrink-0 rounded-xl border border-white/15 bg-[#090B10] object-cover`}
       />
     );
   }
@@ -129,12 +155,34 @@ function formatJoinedDate(date: Date | null): string {
   });
 }
 
+type ProfileLibraryTab = 'favorites' | 'watchlist' | 'following' | 'history' | 'privacy';
+
 export function MyProfilePage({ onNavigate }: ProfilePageProps) {
   const { user, profile, authLoading, profileLoading, emailVerified } = useAuth();
+  const {
+    favorites,
+    watchlist,
+    watchHistory,
+    following,
+    myFollowerCount,
+    preferences,
+    loading: engagementLoading,
+    actionError,
+    actionNotice,
+    clearFeedback,
+    toggleWatchlist,
+    toggleFollowCreator,
+    removeHistoryItem,
+    clearAllWatchHistory,
+    updatePreferences,
+  } = useEngagement();
+
+  const [activeTab, setActiveTab] = useState<ProfileLibraryTab>('favorites');
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   if (authLoading || (user && profileLoading && !profile)) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="h-52 animate-pulse rounded-xl border border-white/[0.08] bg-[#10141F]" />
       </div>
     );
@@ -150,8 +198,16 @@ export function MyProfilePage({ onNavigate }: ProfilePageProps) {
   const country = profile?.country || '';
   const bio = profile?.bio || '';
 
+  const tabs: Array<{ id: ProfileLibraryTab; label: string; count?: number }> = [
+    { id: 'favorites', label: 'Favorite Games', count: favorites.length },
+    { id: 'watchlist', label: 'Saved Videos', count: watchlist.length },
+    { id: 'following', label: 'Following', count: following.length },
+    { id: 'history', label: 'Recently Watched', count: watchHistory.length },
+    { id: 'privacy', label: 'Privacy' },
+  ];
+
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-4 py-12 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-5xl space-y-6 px-4 py-12 sm:px-6 lg:px-8">
       <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-6 sm:p-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
@@ -195,6 +251,17 @@ export function MyProfilePage({ onNavigate }: ProfilePageProps) {
 
           <div className="flex flex-wrap gap-2.5">
             <a
+              href={routeToPath({ page: 'feed' })}
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate({ page: 'feed' });
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/35 bg-violet-600/15 px-3.5 py-2 text-xs font-semibold text-violet-200 transition-colors hover:bg-violet-600/25"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              For You Feed
+            </a>
+            <a
               href={routeToPath({ page: 'editProfile' })}
               onClick={(e) => {
                 e.preventDefault();
@@ -219,10 +286,39 @@ export function MyProfilePage({ onNavigate }: ProfilePageProps) {
           </div>
         </div>
 
+        {/* Summary Counters */}
+        <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/[0.08] pt-5 sm:grid-cols-4">
+          <div className="rounded-lg border border-white/[0.06] bg-[#090B10]/70 px-3.5 py-2.5">
+            <p className="text-[11px] font-medium text-slate-400">Followers</p>
+            <p className="tabular-nums mt-0.5 font-display text-lg font-bold text-white">
+              {myFollowerCount}
+            </p>
+          </div>
+          <div className="rounded-lg border border-white/[0.06] bg-[#090B10]/70 px-3.5 py-2.5">
+            <p className="text-[11px] font-medium text-slate-400">Following</p>
+            <p className="tabular-nums mt-0.5 font-display text-lg font-bold text-white">
+              {following.length}
+            </p>
+          </div>
+          <div className="rounded-lg border border-white/[0.06] bg-[#090B10]/70 px-3.5 py-2.5">
+            <p className="text-[11px] font-medium text-slate-400">Favorite Games</p>
+            <p className="tabular-nums mt-0.5 font-display text-lg font-bold text-white">
+              {favorites.length}
+            </p>
+          </div>
+          <div className="rounded-lg border border-white/[0.06] bg-[#090B10]/70 px-3.5 py-2.5">
+            <p className="text-[11px] font-medium text-slate-400">Saved Videos</p>
+            <p className="tabular-nums mt-0.5 font-display text-lg font-bold text-white">
+              {watchlist.length}
+            </p>
+          </div>
+        </div>
+
         <div className="mt-6 border-t border-white/[0.08] pt-6">
           <h2 className="font-display text-sm font-semibold text-white">About</h2>
           <p className="mt-2 text-sm leading-relaxed text-slate-300">
-            {bio || 'No gamer bio added yet. Add a bio to share your favorite genres and playstyle.'}
+            {bio ||
+              'No gamer bio added yet. Add a bio to share your favorite genres and playstyle.'}
           </p>
         </div>
 
@@ -242,12 +338,602 @@ export function MyProfilePage({ onNavigate }: ProfilePageProps) {
           </div>
         )}
       </div>
+
+      {actionError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-200"
+        >
+          <span>{actionError}</span>
+          <button type="button" onClick={clearFeedback} className="underline">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {actionNotice && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-emerald-200"
+        >
+          <span>{actionNotice}</span>
+          <button type="button" onClick={clearFeedback} className="underline">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Personal Engagement & Library Tabs */}
+      <section className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5 sm:p-6">
+        <div
+          role="tablist"
+          aria-label="Gamer library sections"
+          className="flex flex-wrap gap-2 border-b border-white/[0.08] pb-4"
+        >
+          {tabs.map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                role="tab"
+                type="button"
+                aria-selected={active}
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                  active
+                    ? 'border-violet-500/60 bg-violet-600/20 text-white'
+                    : 'border-white/10 bg-[#090B10]/70 text-slate-300 hover:border-white/20 hover:text-white'
+                }`}
+              >
+                <span>{tab.label}</span>
+                {typeof tab.count === 'number' && (
+                  <span className="tabular-nums rounded bg-black/35 px-1.5 py-0.5 text-[10px] text-slate-300">
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-6">
+          {engagementLoading ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[0, 1, 2].map((idx) => (
+                <div key={idx} className="h-36 animate-pulse rounded-xl bg-white/5" />
+              ))}
+            </div>
+          ) : activeTab === 'favorites' ? (
+            favorites.length > 0 ? (
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {favorites.map((fav) => {
+                  const catalogGame = discoveryService.getGameBySlug(fav.gameSlug);
+                  if (catalogGame) {
+                    return (
+                      <GameCard
+                        key={fav.itemId}
+                        game={catalogGame}
+                        streamCount={0}
+                        onSelect={(selected) =>
+                          onNavigate({ page: 'game', slug: selected.slug })
+                        }
+                      />
+                    );
+                  }
+                  return (
+                    <a
+                      key={fav.itemId}
+                      href={routeToPath({ page: 'game', slug: fav.gameSlug })}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onNavigate({ page: 'game', slug: fav.gameSlug });
+                      }}
+                      className="rounded-xl border border-white/[0.08] bg-[#090B10] p-4 hover:border-violet-500/40"
+                    >
+                      <p className="font-display text-sm font-semibold text-white">
+                        {fav.title}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-400">{fav.genre}</p>
+                    </a>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-white/[0.06] bg-[#090B10]/60 p-8 text-center">
+                <Heart className="mx-auto h-7 w-7 text-slate-500" aria-hidden="true" />
+                <p className="mt-3 font-display text-base font-semibold text-white">
+                  No favorite games yet
+                </p>
+                <p className="mt-1 text-xs text-slate-400">
+                  Save games you follow from the Games Directory to access them quickly
+                  and personalize your feed.
+                </p>
+                <a
+                  href={routeToPath({ page: 'games' })}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate({ page: 'games' });
+                  }}
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500"
+                >
+                  <Gamepad2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Browse Games
+                </a>
+              </div>
+            )
+          ) : activeTab === 'watchlist' ? (
+            watchlist.length > 0 ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {watchlist.map((item) => (
+                  <article
+                    key={item.videoId}
+                    className="flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#090B10]"
+                  >
+                    <a
+                      href={routeToPath({ page: 'watch', id: item.videoId })}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onNavigate({ page: 'watch', id: item.videoId });
+                      }}
+                      className="relative aspect-video w-full overflow-hidden"
+                    >
+                      <ArtworkMedia
+                        src={item.thumbnailUrl || undefined}
+                        youtubeVideoId={item.videoId}
+                        alt={item.title}
+                        title={item.gameCategory}
+                        subtitle={item.channelTitle}
+                        className="h-full w-full"
+                      />
+                      <span
+                        className={`absolute top-2.5 left-2.5 rounded px-2 py-0.5 text-[10px] font-semibold text-white ${
+                          item.contentType === 'live' ? 'bg-rose-600' : 'bg-slate-900/90'
+                        }`}
+                      >
+                        {item.contentType === 'live' ? 'LIVE' : 'VIDEO'}
+                      </span>
+                    </a>
+                    <div className="flex flex-1 flex-col justify-between p-4">
+                      <div>
+                        <p className="text-xs font-medium text-violet-300">
+                          {item.gameCategory}
+                        </p>
+                        <h3 className="mt-1 line-clamp-2 font-display text-sm font-semibold text-white">
+                          <a
+                            href={routeToPath({ page: 'watch', id: item.videoId })}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              onNavigate({ page: 'watch', id: item.videoId });
+                            }}
+                            className="hover:text-violet-300"
+                          >
+                            {item.title}
+                          </a>
+                        </h3>
+                        <p className="mt-1 truncate text-xs text-slate-400">
+                          {item.channelTitle}
+                        </p>
+                      </div>
+                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
+                        <a
+                          href={routeToPath({ page: 'watch', id: item.videoId })}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            onNavigate({ page: 'watch', id: item.videoId });
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg bg-violet-600/90 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500"
+                        >
+                          <Play className="h-3 w-3 fill-current" aria-hidden="true" />
+                          Watch
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void toggleWatchlist({
+                              videoId: item.videoId,
+                              title: item.title,
+                              channelTitle: item.channelTitle,
+                              gameCategory: item.gameCategory,
+                              thumbnailUrl: item.thumbnailUrl,
+                              videoUrl: item.videoUrl,
+                              contentType: item.contentType,
+                            })
+                          }
+                          aria-label={`Remove ${item.title} from watchlist`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:border-rose-500/30 hover:text-rose-200"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-white/[0.06] bg-[#090B10]/60 p-8 text-center">
+                <Bookmark className="mx-auto h-7 w-7 text-slate-500" aria-hidden="true" />
+                <p className="mt-3 font-display text-base font-semibold text-white">
+                  Your watchlist is empty
+                </p>
+                <p className="mt-1 text-xs text-slate-400">
+                  Use the Save button on any livestream or video card to build your watch
+                  later queue.
+                </p>
+                <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+                  <a
+                    href={routeToPath({ page: 'videos' })}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate({ page: 'videos' });
+                    }}
+                    className="rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500"
+                  >
+                    Browse Videos
+                  </a>
+                  <a
+                    href={routeToPath({ page: 'live' })}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate({ page: 'live' });
+                    }}
+                    className="rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+                  >
+                    Browse Live
+                  </a>
+                </div>
+              </div>
+            )
+          ) : activeTab === 'following' ? (
+            following.length > 0 ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {following.map((creator) => {
+                  const playerHandle =
+                    creator.creatorType === 'user'
+                      ? creator.handle.replace(/^@/, '')
+                      : '';
+                  return (
+                    <article
+                      key={creator.creatorKey}
+                      className="flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#090B10] p-4"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#151B2A] font-display text-xs font-bold text-white"
+                            style={{ boxShadow: `0 0 14px ${creator.accentHex}26` }}
+                          >
+                            {creator.creatorName.slice(0, 2).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="truncate font-display text-sm font-semibold text-white">
+                              {creator.creatorName}
+                            </h3>
+                            <p className="truncate text-xs text-slate-400">
+                              {creator.handle || creator.primaryGame}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium uppercase text-slate-300">
+                          {creator.creatorType}
+                        </span>
+                      </div>
+
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
+                        {playerHandle ? (
+                          <a
+                            href={routeToPath({
+                              page: 'publicProfile',
+                              username: playerHandle,
+                            })}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              onNavigate({
+                                page: 'publicProfile',
+                                username: playerHandle,
+                              });
+                            }}
+                            className="text-xs font-medium text-violet-300 hover:text-violet-200"
+                          >
+                            View Profile
+                          </a>
+                        ) : creator.channelUrl ? (
+                          <a
+                            href={creator.channelUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-slate-300 hover:text-white"
+                          >
+                            Channel
+                            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                          </a>
+                        ) : (
+                          <span className="text-xs text-slate-400">
+                            {creator.primaryGame}
+                          </span>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => void toggleFollowCreator(creator)}
+                          className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-rose-500/30 hover:text-rose-200"
+                        >
+                          Unfollow
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-white/[0.06] bg-[#090B10]/60 p-8 text-center">
+                <Users className="mx-auto h-7 w-7 text-slate-500" aria-hidden="true" />
+                <p className="mt-3 font-display text-base font-semibold text-white">
+                  You are not following any creators yet
+                </p>
+                <p className="mt-1 text-xs text-slate-400">
+                  Follow creators from the Creators Directory, watch pages, or public
+                  player profiles.
+                </p>
+                <a
+                  href={routeToPath({ page: 'creators' })}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate({ page: 'creators' });
+                  }}
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500"
+                >
+                  <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                  Explore Creators
+                </a>
+              </div>
+            )
+          ) : activeTab === 'history' ? (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                  <Lock className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                  Watch history is strictly private to your account.
+                </p>
+                {watchHistory.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/20"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Clear Watch History
+                  </button>
+                )}
+              </div>
+
+              {watchHistory.length > 0 ? (
+                <div className="space-y-2.5">
+                  {watchHistory.map((item) => (
+                    <article
+                      key={item.videoId}
+                      className="flex flex-col justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#090B10] p-3 sm:flex-row sm:items-center"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <a
+                          href={routeToPath({ page: 'watch', id: item.videoId })}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            onNavigate({ page: 'watch', id: item.videoId });
+                          }}
+                          className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg"
+                        >
+                          <ArtworkMedia
+                            src={item.thumbnailUrl || undefined}
+                            youtubeVideoId={item.videoId}
+                            alt={item.title}
+                            title={item.gameCategory}
+                            className="h-full w-full"
+                          />
+                        </a>
+                        <div className="min-w-0">
+                          <h3 className="line-clamp-1 font-display text-sm font-semibold text-white">
+                            <a
+                              href={routeToPath({ page: 'watch', id: item.videoId })}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                onNavigate({ page: 'watch', id: item.videoId });
+                              }}
+                              className="hover:text-violet-300"
+                            >
+                              {item.title}
+                            </a>
+                          </h3>
+                          <p className="mt-0.5 truncate text-xs text-slate-400">
+                            {item.channelTitle} · {item.gameCategory}
+                          </p>
+                          <p className="tabular-nums mt-1 inline-flex items-center gap-1.5 text-[11px] text-slate-500">
+                            <Clock className="h-3 w-3" aria-hidden="true" />
+                            <span>
+                              {item.watchedAtIso
+                                ? formatRelativeTimestamp(new Date(item.watchedAtIso)) ||
+                                  formatPublicDate(new Date(item.watchedAtIso))
+                                : 'Recently'}
+                            </span>
+                            {item.viewCount > 1 && (
+                              <span>· Watched {item.viewCount} times</span>
+                            )}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
+                        <a
+                          href={routeToPath({ page: 'watch', id: item.videoId })}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            onNavigate({ page: 'watch', id: item.videoId });
+                          }}
+                          className="rounded-lg bg-violet-600/90 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500"
+                        >
+                          Watch Again
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => void removeHistoryItem(item.videoId)}
+                          aria-label={`Remove ${item.title} from watch history`}
+                          className="rounded-lg border border-white/10 bg-white/[0.04] p-1.5 text-slate-300 hover:border-rose-500/30 hover:text-rose-200"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-white/[0.06] bg-[#090B10]/60 p-8 text-center">
+                  <History className="mx-auto h-7 w-7 text-slate-500" aria-hidden="true" />
+                  <p className="mt-3 font-display text-base font-semibold text-white">
+                    No watch history recorded yet
+                  </p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    Videos and livestreams you watch while signed in will appear here.
+                  </p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-4 rounded-lg border border-white/[0.06] bg-[#090B10]/80 p-4">
+                <div>
+                  <p className="text-xs font-semibold text-white">
+                    Show Favorite Games on public profile
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    Allow visitors on /u/{username || 'username'} to see your favorite
+                    games.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={preferences.showFavoriteGamesPublic}
+                  onClick={() =>
+                    void updatePreferences({
+                      showFavoriteGamesPublic: !preferences.showFavoriteGamesPublic,
+                    })
+                  }
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                    preferences.showFavoriteGamesPublic
+                      ? 'border-violet-400/50 bg-violet-600'
+                      : 'border-white/15 bg-slate-800'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                      preferences.showFavoriteGamesPublic
+                        ? 'translate-x-6'
+                        : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between gap-4 rounded-lg border border-white/[0.06] bg-[#090B10]/80 p-4">
+                <div>
+                  <p className="text-xs font-semibold text-white">
+                    Show Following list on public profile
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    Allow visitors on /u/{username || 'username'} to see creators you
+                    follow.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={preferences.showFollowingPublic}
+                  onClick={() =>
+                    void updatePreferences({
+                      showFollowingPublic: !preferences.showFollowingPublic,
+                    })
+                  }
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                    preferences.showFollowingPublic
+                      ? 'border-violet-400/50 bg-violet-600'
+                      : 'border-white/15 bg-slate-800'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                      preferences.showFollowingPublic ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-[#090B10]/60 p-4 text-xs text-slate-400">
+                <span className="inline-flex items-center gap-1.5">
+                  <EyeOff className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                  Email address, watchlist, watch history, and notifications are always
+                  private.
+                </span>
+                <a
+                  href={routeToPath({ page: 'notifications' })}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate({ page: 'notifications' });
+                  }}
+                  className="font-semibold text-violet-300 hover:text-violet-200"
+                >
+                  Notification Preferences →
+                </a>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {confirmClearOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="clear-history-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-sm rounded-xl border border-white/10 bg-[#10141F] p-6 shadow-2xl">
+            <h2 id="clear-history-title" className="font-display text-base font-bold text-white">
+              Clear watch history?
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-slate-300">
+              This will permanently delete all {watchHistory.length} saved items from
+              your private StreamWorld watch history.
+            </p>
+            <div className="mt-5 flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setConfirmClearOpen(false)}
+                className="rounded-lg border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmClearOpen(false);
+                  void clearAllWatchHistory();
+                }}
+                className="rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-500"
+              >
+                Clear History
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 export function PublicProfilePage({ username, onNavigate }: PublicProfilePageProps) {
+  const { followerCounts, loadFollowerCount } = useEngagement();
   const [publicProfile, setPublicProfile] = useState<PublicUserProfile | null>(null);
+  const [publicFollowing, setPublicFollowing] = useState<FollowedCreatorItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
@@ -255,6 +941,7 @@ export function PublicProfilePage({ username, onNavigate }: PublicProfilePagePro
     let cancelled = false;
     setLoading(true);
     setNotFound(false);
+    setPublicFollowing([]);
 
     getPublicProfileByUsername(username)
       .then((res) => {
@@ -264,6 +951,16 @@ export function PublicProfilePage({ username, onNavigate }: PublicProfilePagePro
           setPublicProfile(null);
         } else {
           setPublicProfile(res);
+          void loadFollowerCount(`user_${res.uid}`);
+          if (res.showFollowingPublic) {
+            fetchFollowingCreators(res.uid, 30)
+              .then((items) => {
+                if (!cancelled) setPublicFollowing(items);
+              })
+              .catch(() => {
+                if (!cancelled) setPublicFollowing([]);
+              });
+          }
         }
       })
       .catch(() => {
@@ -280,7 +977,7 @@ export function PublicProfilePage({ username, onNavigate }: PublicProfilePagePro
     return () => {
       cancelled = true;
     };
-  }, [username]);
+  }, [loadFollowerCount, username]);
 
   if (loading) {
     return (
@@ -315,35 +1012,51 @@ export function PublicProfilePage({ username, onNavigate }: PublicProfilePagePro
     );
   }
 
+  const creatorTarget = buildCreatorTargetFromPublicProfile(publicProfile);
+  const followerCount = followerCounts[creatorTarget.creatorKey] ?? 0;
+  const publicFavoriteGames = publicProfile.showFavoriteGamesPublic
+    ? publicProfile.favoriteGames
+        .map((slug) => discoveryService.getGameBySlug(slug))
+        .filter((g): g is GameCategory => Boolean(g))
+    : [];
+
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-12 sm:px-6 lg:px-8">
       <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-6 sm:p-8">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-          <AvatarCircle
-            photoURL={publicProfile.photoURL}
-            displayName={publicProfile.displayName}
-            size="lg"
-          />
-          <div>
-            <h1 className="font-display text-2xl font-bold text-white sm:text-3xl">
-              {publicProfile.displayName}
-            </h1>
-            <p className="mt-1 text-sm font-medium text-violet-300">
-              @{publicProfile.username}
-            </p>
-            <div className="mt-2.5 flex flex-wrap items-center gap-4 text-xs text-slate-400">
-              {publicProfile.country && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  {publicProfile.country}
+        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+            <AvatarCircle
+              photoURL={publicProfile.photoURL}
+              displayName={publicProfile.displayName}
+              size="lg"
+            />
+            <div>
+              <h1 className="font-display text-2xl font-bold text-white sm:text-3xl">
+                {publicProfile.displayName}
+              </h1>
+              <p className="mt-1 text-sm font-medium text-violet-300">
+                @{publicProfile.username}
+              </p>
+              <div className="mt-2.5 flex flex-wrap items-center gap-4 text-xs text-slate-400">
+                <span className="tabular-nums inline-flex items-center gap-1.5 font-medium text-slate-200">
+                  <Users className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                  {followerCount} {followerCount === 1 ? 'Follower' : 'Followers'}
                 </span>
-              )}
-              <span className="inline-flex items-center gap-1.5">
-                <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                Joined {formatJoinedDate(publicProfile.createdAt)}
-              </span>
+                {publicProfile.country && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    {publicProfile.country}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1.5">
+                  <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                  Joined {formatJoinedDate(publicProfile.createdAt)}
+                </span>
+              </div>
             </div>
           </div>
+
+          <FollowCreatorButton target={creatorTarget} />
         </div>
 
         <div className="mt-6 border-t border-white/[0.08] pt-6">
@@ -353,6 +1066,102 @@ export function PublicProfilePage({ username, onNavigate }: PublicProfilePagePro
           </p>
         </div>
       </div>
+
+      {/* Public Favorite Games (only if user enables public visibility) */}
+      <section className="rounded-xl border border-white/[0.08] bg-[#10141F] p-6">
+        <div className="flex items-center gap-2">
+          <Heart className="h-4 w-4 text-rose-400" aria-hidden="true" />
+          <h2 className="font-display text-base font-bold text-white">Favorite Games</h2>
+        </div>
+
+        {!publicProfile.showFavoriteGamesPublic ? (
+          <p className="mt-3 text-xs text-slate-400">
+            This player keeps their favorite games private.
+          </p>
+        ) : publicFavoriteGames.length > 0 ? (
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {publicFavoriteGames.map((game) => (
+              <GameCard
+                key={game.id}
+                game={game}
+                streamCount={0}
+                onSelect={(selected) =>
+                  onNavigate({ page: 'game', slug: selected.slug })
+                }
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="mt-3 text-xs text-slate-400">No favorite games shared yet.</p>
+        )}
+      </section>
+
+      {/* Public Following (only if user enables public visibility) */}
+      <section className="rounded-xl border border-white/[0.08] bg-[#10141F] p-6">
+        <div className="flex items-center gap-2">
+          <Users className="h-4 w-4 text-violet-400" aria-hidden="true" />
+          <h2 className="font-display text-base font-bold text-white">Following</h2>
+        </div>
+
+        {!publicProfile.showFollowingPublic ? (
+          <p className="mt-3 text-xs text-slate-400">
+            This player keeps their following list private.
+          </p>
+        ) : publicFollowing.length > 0 ? (
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {publicFollowing.map((creator) => {
+              const targetUsername =
+                creator.creatorType === 'user'
+                  ? creator.handle.replace(/^@/, '')
+                  : '';
+              return (
+                <div
+                  key={creator.creatorKey}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-[#090B10]/80 p-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-display text-sm font-semibold text-white">
+                      {creator.creatorName}
+                    </p>
+                    <p className="truncate text-xs text-slate-400">
+                      {creator.handle || creator.primaryGame}
+                    </p>
+                  </div>
+                  {targetUsername ? (
+                    <a
+                      href={routeToPath({
+                        page: 'publicProfile',
+                        username: targetUsername,
+                      })}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onNavigate({
+                          page: 'publicProfile',
+                          username: targetUsername,
+                        });
+                      }}
+                      className="shrink-0 text-xs font-medium text-violet-300 hover:text-violet-200"
+                    >
+                      Profile
+                    </a>
+                  ) : creator.channelUrl ? (
+                    <a
+                      href={creator.channelUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="shrink-0 text-xs font-medium text-slate-300 hover:text-white"
+                    >
+                      Channel
+                    </a>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="mt-3 text-xs text-slate-400">Not following any creators yet.</p>
+        )}
+      </section>
     </div>
   );
 }

@@ -75,6 +75,8 @@ export type PageRoute =
   | { page: 'editProfile' }
   | { page: 'account' }
   | { page: 'admin' }
+  | { page: 'feed' }
+  | { page: 'notifications' }
   | { page: 'publicProfile'; username: string }
   | { page: 'notFound'; path: string };
 
@@ -282,6 +284,7 @@ export interface FirestoreCollectionPaths {
   users: string;
   publicProfiles: string;
   usernames: string;
+  creatorFollowers: string;
   adminUsers: string;
   adminAuditLogs: string;
 }
@@ -296,6 +299,8 @@ export interface FirestoreUserDoc {
   bio?: string;
   country?: string;
   favoriteGames?: string[];
+  showFavoriteGamesPublic?: boolean;
+  showFollowingPublic?: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
   emailVerified?: boolean;
@@ -327,6 +332,8 @@ export interface PublicUserProfile {
   bio: string;
   country: string;
   favoriteGames: string[];
+  showFavoriteGamesPublic: boolean;
+  showFollowingPublic: boolean;
   createdAt: Date | null;
   updatedAt: Date | null;
   createdAtIso: string;
@@ -418,4 +425,121 @@ export interface AdminVideoItem {
   source: string;
   publishedAtIso: string;
   archivedAtIso: string;
+}
+
+export type CreatorEntityType = 'directory' | 'youtube' | 'user';
+
+export interface CreatorFollowTarget {
+  creatorKey: string;
+  creatorType: CreatorEntityType;
+  creatorName: string;
+  handle: string;
+  channelId: string;
+  channelUrl: string;
+  targetUid: string;
+  primaryGame: string;
+  avatarUrl: string;
+  accentHex: string;
+}
+
+export interface FollowedCreatorItem extends CreatorFollowTarget {
+  uid: string;
+  createdAtIso: string;
+}
+
+export interface FavoriteGameItem {
+  uid: string;
+  itemId: string;
+  itemType: 'game';
+  gameSlug: GameSlug;
+  title: string;
+  genre: string;
+  artworkUrl: string;
+  accentHex: string;
+  createdAtIso: string;
+}
+
+export interface WatchlistEntryInput {
+  videoId: string;
+  title: string;
+  channelTitle: string;
+  channelId?: string;
+  creatorKey?: string;
+  gameCategory: string;
+  matchedGameSlug?: string;
+  thumbnailUrl: string;
+  videoUrl: string;
+  contentType: 'live' | 'video';
+  publishedAtIso?: string;
+}
+
+export interface WatchlistItem {
+  uid: string;
+  videoId: string;
+  title: string;
+  channelTitle: string;
+  channelId: string;
+  creatorKey: string;
+  gameCategory: string;
+  matchedGameSlug: string;
+  thumbnailUrl: string;
+  videoUrl: string;
+  contentType: 'live' | 'video';
+  publishedAtIso: string;
+  createdAtIso: string;
+}
+
+export interface WatchHistoryInput {
+  videoId: string;
+  title: string;
+  thumbnailUrl: string;
+  channelTitle: string;
+  channelId?: string;
+  creatorKey?: string;
+  gameCategory: string;
+  matchedGameSlug?: string;
+  videoUrl: string;
+  contentType: 'live' | 'video';
+}
+
+export interface WatchHistoryItem {
+  uid: string;
+  videoId: string;
+  title: string;
+  thumbnailUrl: string;
+  channelTitle: string;
+  channelId: string;
+  creatorKey: string;
+  gameCategory: string;
+  matchedGameSlug: string;
+  videoUrl: string;
+  contentType: 'live' | 'video';
+  watchedAtIso: string;
+  viewCount: number;
+}
+
+export type UserNotificationType = 'creator_live' | 'creator_video' | 'account';
+
+export interface UserNotificationItem {
+  id: string;
+  uid: string;
+  type: UserNotificationType;
+  title: string;
+  message: string;
+  creatorKey: string;
+  creatorName: string;
+  videoId: string;
+  read: boolean;
+  createdAtIso: string;
+}
+
+export interface UserPreferences {
+  uid: string;
+  notifyCreatorLive: boolean;
+  notifyCreatorVideo: boolean;
+  notifyAccount: boolean;
+  showFavoriteGamesPublic: boolean;
+  showFollowingPublic: boolean;
+  processedEventKeys: string[];
+  updatedAtIso: string;
 }
