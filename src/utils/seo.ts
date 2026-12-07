@@ -521,6 +521,16 @@ export function buildSeoMetadata(
         structuredData: [],
       };
 
+    case 'admin':
+      return {
+        title: 'Admin Dashboard | StreamWorld',
+        description: 'StreamWorld platform administration.',
+        canonicalUrl,
+        ogType: 'website',
+        noindex: true,
+        structuredData: [],
+      };
+
     case 'publicProfile':
       return {
         title: `@${route.username} — Gamer Profile | StreamWorld`,

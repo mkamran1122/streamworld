@@ -498,6 +498,20 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
         [{href: '/profile', label: 'My Profile'}]
       ),
     },
+    {
+      routePath: '/admin',
+      title: 'Admin Dashboard | StreamWorld',
+      description: 'StreamWorld platform administration.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      noindex: true,
+      structuredData: [],
+      prerenderHtml: renderShellContent(
+        'Admin Dashboard',
+        'Administrator authentication required.',
+        [{href: '/login', label: 'Sign In'}]
+      ),
+    },
   ];
 
   const notFoundPage: StaticSeoRoute = {

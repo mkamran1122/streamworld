@@ -74,6 +74,7 @@ export type PageRoute =
   | { page: 'profile' }
   | { page: 'editProfile' }
   | { page: 'account' }
+  | { page: 'admin' }
   | { page: 'publicProfile'; username: string }
   | { page: 'notFound'; path: string };
 
@@ -281,6 +282,8 @@ export interface FirestoreCollectionPaths {
   users: string;
   publicProfiles: string;
   usernames: string;
+  adminUsers: string;
+  adminAuditLogs: string;
 }
 
 export interface FirestoreUserDoc {
@@ -350,4 +353,69 @@ export interface RegisterWithEmailInput {
   password: string;
   username: string;
   country?: string;
+}
+
+export type AdminRole = 'super_admin' | 'admin' | null;
+
+export interface AdminDashboardStats {
+  totalUsers: number;
+  activeLiveStreams: number;
+  endedStreams: number;
+  hiddenStreams: number;
+  publishedVideos: number;
+  hiddenVideos: number;
+}
+
+export interface AdminAuditEntry {
+  id: string;
+  actorEmail: string;
+  actorRole: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  details: string;
+  createdAtIso: string;
+}
+
+export interface AdminUserItem {
+  uid: string;
+  email: string;
+  username: string;
+  displayName: string;
+  photoURL: string;
+  country: string;
+  bio: string;
+  emailVerified: boolean;
+  role: 'super_admin' | 'admin' | 'user';
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export type AdminStreamStatus = 'live' | 'ended' | 'hidden' | 'unavailable';
+export type AdminVideoStatus = 'published' | 'hidden';
+
+export interface AdminStreamItem {
+  id: string;
+  videoId: string;
+  title: string;
+  channelTitle: string;
+  gameCategory: string;
+  thumbnailUrl: string;
+  status: string;
+  discoveredAtIso: string;
+  publishedAtIso: string;
+  actualEndTimeIso: string;
+}
+
+export interface AdminVideoItem {
+  id: string;
+  videoId: string;
+  title: string;
+  channelTitle: string;
+  gameCategory: string;
+  thumbnailUrl: string;
+  status: string;
+  source: string;
+  publishedAtIso: string;
+  archivedAtIso: string;
 }

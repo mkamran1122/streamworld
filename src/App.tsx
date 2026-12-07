@@ -64,6 +64,11 @@ const AccountPage = lazy(() =>
 const PublicProfilePage = lazy(() =>
   import('./pages/ProfilePages').then((mod) => ({ default: mod.PublicProfilePage }))
 );
+const AdminDashboardPage = lazy(() =>
+  import('./pages/AdminDashboardPage').then((mod) => ({
+    default: mod.AdminDashboardPage,
+  }))
+);
 
 const INITIAL_FILTERS: StreamFilterState = {
   searchQuery: '',
@@ -408,6 +413,12 @@ export default function App() {
         {route.page === 'publicProfile' && (
           <Suspense fallback={<RouteFallback />}>
             <PublicProfilePage username={route.username} onNavigate={navigate} />
+          </Suspense>
+        )}
+
+        {route.page === 'admin' && (
+          <Suspense fallback={<RouteFallback />}>
+            <AdminDashboardPage onNavigate={navigate} />
           </Suspense>
         )}
 

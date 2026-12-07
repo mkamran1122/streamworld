@@ -35,7 +35,14 @@ export const DEFAULT_FIRESTORE_LIMIT = 50;
 
 export function isActiveLiveStatus(status: string | undefined): boolean {
   const normalized = (status ?? '').trim().toLowerCase();
-  return normalized !== 'ended' && normalized !== 'unavailable' && normalized !== 'private' && normalized !== 'deleted';
+  return (
+    normalized !== 'ended' &&
+    normalized !== 'unavailable' &&
+    normalized !== 'private' &&
+    normalized !== 'deleted' &&
+    normalized !== 'hidden' &&
+    normalized !== 'moderated'
+  );
 }
 
 export function mapFirestoreDocToLiveStream(

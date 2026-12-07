@@ -16,6 +16,97 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
+    function isVerifiedSignedIn() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string;
+    }
+
+    function isSuperAdmin() {
+      return isVerifiedSignedIn()
+        && request.auth.token.email.lower() == 'muhammadkamran4122@gmail.com'
+        && exists(/databases/$(database)/documents/admin_users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.role == 'super_admin'
+        && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.active == true
+        && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.email is string
+        && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.email.lower() == 'muhammadkamran4122@gmail.com';
+    }
+
+    function isDelegatedAdmin() {
+      return isVerifiedSignedIn()
+        && exists(/databases/$(database)/documents/admin_users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.role == 'admin'
+        && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.active == true
+        && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.email is string
+        && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.email.lower() == request.auth.token.email.lower();
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || isDelegatedAdmin();
+    }
+
+    function isValidAdminStreamModeration(incoming, existing) {
+      return request.resource.data.diff(existing).affectedKeys().hasOnly([
+          'status',
+          'moderatedAt',
+          'moderatedBy'
+        ])
+        && incoming.status in ['live', 'ended', 'hidden', 'unavailable']
+        && incoming.moderatedAt == request.time
+        && incoming.moderatedBy == request.auth.uid;
+    }
+
+    function isValidAdminVideoModeration(incoming, existing) {
+      return request.resource.data.diff(existing).affectedKeys().hasOnly([
+          'status',
+          'moderatedAt',
+          'moderatedBy'
+        ])
+        && incoming.status in ['published', 'hidden']
+        && incoming.moderatedAt == request.time
+        && incoming.moderatedBy == request.auth.uid;
+    }
+
+    function isValidAdminAuditLogCreate(data) {
+      return data.keys().hasAll([
+          'actorUid',
+          'actorEmail',
+          'actorRole',
+          'action',
+          'targetType',
+          'targetId',
+          'details',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'actorUid',
+          'actorEmail',
+          'actorRole',
+          'action',
+          'targetType',
+          'targetId',
+          'details',
+          'createdAt'
+        ])
+        && data.actorUid == request.auth.uid
+        && data.actorEmail is string
+        && data.actorEmail.lower() == request.auth.token.email.lower()
+        && data.actorRole in ['super_admin', 'admin']
+        && ((data.actorRole == 'super_admin' && isSuperAdmin())
+            || (data.actorRole == 'admin' && isDelegatedAdmin()))
+        && data.action is string
+        && data.action.size() >= 1
+        && data.action.size() <= 80
+        && data.targetType in ['live_stream', 'video', 'system']
+        && data.targetId is string
+        && data.targetId.size() >= 1
+        && data.targetId.size() <= 128
+        && data.details is string
+        && data.details.size() >= 1
+        && data.details.size() <= 400
+        && data.createdAt == request.time;
+    }
+
     function isValidId(id) {
       return id is string
         && id.size() <= 128
@@ -222,33 +313,45 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/usernames/$(incoming.usernameLower)).data.uid == uid;
     }
 
-    // Public read-only access for discovered livestreams
+    // Public read-only access for discovered livestreams; admins may moderate status fields only
     match /live_streams/{videoId} {
       allow get: if isValidId(videoId);
 
       allow list: if request.query.limit != null
-                  && request.query.limit <= 50;
+                  && (request.query.limit <= 50
+                      || (isAdmin() && request.query.limit <= 1000));
 
-      allow create, update, delete: if false;
+      allow create, delete: if false;
+
+      allow update: if isAdmin()
+                    && isValidId(videoId)
+                    && isValidAdminStreamModeration(request.resource.data, resource.data);
     }
 
-    // Public read-only access for published gaming videos
+    // Public read-only access for published gaming videos; admins may read and moderate status fields only
     match /videos/{videoId} {
       allow get: if isValidId(videoId)
-                 && (resource == null
+                 && (isAdmin()
+                     || resource == null
                      || resource.data.status == 'published');
 
       allow list: if request.query.limit != null
-                  && request.query.limit <= 50
-                  && resource.data.status == 'published';
+                  && ((request.query.limit <= 50 && resource.data.status == 'published')
+                      || (isAdmin() && request.query.limit <= 1000));
 
-      allow create, update, delete: if false;
+      allow create, delete: if false;
+
+      allow update: if isAdmin()
+                    && isValidId(videoId)
+                    && isValidAdminVideoModeration(request.resource.data, resource.data);
     }
 
-    // Private owner-only user profile documents (contains email PII)
+    // Private owner-only user profile documents (admins may read/list bounded pages)
     match /users/{uid} {
-      allow get: if isOwner(uid) && isValidId(uid);
-      allow list: if false;
+      allow get: if (isOwner(uid) || isAdmin()) && isValidId(uid);
+      allow list: if isAdmin()
+                  && request.query.limit != null
+                  && request.query.limit <= 1000;
 
       allow create: if isOwner(uid)
                     && isValidId(uid)
@@ -315,6 +418,27 @@ service cloud.firestore {
                     && resource.data.uid == request.auth.uid
                     && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
                     && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.usernameLower != usernameLower;
+    }
+
+    // Protected admin allowlist: signed-in users can verify their own UID only; zero client writes
+    match /admin_users/{uid} {
+      allow get: if (isOwner(uid) || isSuperAdmin()) && isValidId(uid);
+      allow list: if isSuperAdmin()
+                  && request.query.limit != null
+                  && request.query.limit <= 50;
+      allow create, update, delete: if false;
+    }
+
+    // Admin audit trail: readable and append-only for verified admins
+    match /admin_audit_logs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin()
+                  && request.query.limit != null
+                  && request.query.limit <= 50;
+      allow create: if isAdmin()
+                    && isValidId(logId)
+                    && isValidAdminAuditLogCreate(request.resource.data);
+      allow update, delete: if false;
     }
   }
 }

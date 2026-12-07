@@ -341,6 +341,35 @@
         }
       },
       "required": ["uid", "username", "createdAt", "updatedAt"]
+    },
+    "AdminAllowlistEntry": {
+      "title": "AdminAllowlistEntry",
+      "description": "Protected Firestore allowlist document created manually in Firebase Console keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["super_admin", "admin"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "active"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Append-only administrative moderation log written and read by allowlisted admins under Firestore rules.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "action": { "type": "string" },
+        "targetType": { "type": "string" },
+        "targetId": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "actorRole", "action", "targetType", "targetId", "details", "createdAt"]
     }
   },
   "firestore": {
@@ -348,19 +377,19 @@
       "schema": {
         "$ref": "#/entities/LiveStream"
       },
-      "description": "Read-only public catalog of discovered gaming livestreams written exclusively by Google Apps Script."
+      "description": "Public catalog of discovered gaming livestreams written by Google Apps Script; status moderation protected by Firestore rules."
     },
     "/videos/{videoId}": {
       "schema": {
         "$ref": "#/entities/Video"
       },
-      "description": "Read-only public catalog of archived livestreams and published gaming videos written exclusively by Google Apps Script."
+      "description": "Public catalog of archived livestreams and published gaming videos written by Google Apps Script; status moderation protected by Firestore rules."
     },
     "/users/{uid}": {
       "schema": {
         "$ref": "#/entities/UserProfile"
       },
-      "description": "Owner-only user profile documents containing verified account email and profile settings."
+      "description": "Owner-only user profile documents containing verified account email and profile settings; readable by allowlisted admins."
     },
     "/public_profiles/{uid}": {
       "schema": {
@@ -373,6 +402,18 @@
         "$ref": "#/entities/UsernameReservation"
       },
       "description": "Transaction-enforced lowercase username uniqueness reservations."
+    },
+    "/admin_users/{uid}": {
+      "schema": {
+        "$ref": "#/entities/AdminAllowlistEntry"
+      },
+      "description": "Read-only client allowlist managed manually in Firebase Console; client writes are completely blocked."
+    },
+    "/admin_audit_logs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/AdminAuditLog"
+      },
+      "description": "Append-only administrative audit trail readable and creatable only by verified allowlisted admins."
     }
   }
 }
