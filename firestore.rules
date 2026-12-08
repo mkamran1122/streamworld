@@ -29,7 +29,7 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.role == 'super_admin'
         && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.active == true
         && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.email is string
-        && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.email.lower() == 'muhammadkamran4122@gmail.com';
+        && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.email.trim().lower() == 'muhammadkamran4122@gmail.com';
     }
 
     function isDelegatedAdmin() {
@@ -38,7 +38,7 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.role == 'admin'
         && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.active == true
         && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.email is string
-        && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.email.lower() == request.auth.token.email.lower();
+        && get(/databases/$(database)/documents/admin_users/$(request.auth.uid)).data.email.trim().lower() == request.auth.token.email.trim().lower();
     }
 
     function isAdmin() {
@@ -1787,7 +1787,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    function isValidBotConfigAdminWrite(data) {
+    function hasValidBotConfigCoreFields(data) {
       return data.keys().hasAll([
           'masterEnabled',
           'paused',
@@ -1795,25 +1795,6 @@ service cloud.firestore {
           'dailyPostLimit',
           'dailyReplyLimit',
           'maxBotRepliesPerThread',
-          'updatedAt',
-          'updatedBy'
-        ])
-        && data.keys().hasOnly([
-          'masterEnabled',
-          'paused',
-          'bots',
-          'dailyPostLimit',
-          'dailyReplyLimit',
-          'maxBotRepliesPerThread',
-          'lastTopicFetchAt',
-          'lastTopicFetchStatus',
-          'lastRunDate',
-          'topicsCollectedToday',
-          'postsCreatedToday',
-          'repliesCreatedToday',
-          'urlFetchCallsToday',
-          'lastErrorMessage',
-          'lastQuotaStatus',
           'updatedAt',
           'updatedBy'
         ])
@@ -1839,13 +1820,53 @@ service cloud.firestore {
         && data.updatedBy == request.auth.uid;
     }
 
+    function isValidBotConfigAdminCreate(data) {
+      return hasValidBotConfigCoreFields(data)
+        && data.keys().hasOnly([
+          'masterEnabled',
+          'paused',
+          'bots',
+          'dailyPostLimit',
+          'dailyReplyLimit',
+          'maxBotRepliesPerThread',
+          'lastTopicFetchAt',
+          'lastTopicFetchStatus',
+          'lastRunDate',
+          'topicsCollectedToday',
+          'postsCreatedToday',
+          'repliesCreatedToday',
+          'urlFetchCallsToday',
+          'lastErrorMessage',
+          'lastQuotaStatus',
+          'updatedAt',
+          'updatedBy'
+        ]);
+    }
+
+    function isValidBotConfigAdminUpdate(incoming, existing) {
+      return hasValidBotConfigCoreFields(incoming)
+        && request.resource.data.diff(existing).affectedKeys().hasOnly([
+          'masterEnabled',
+          'paused',
+          'bots',
+          'dailyPostLimit',
+          'dailyReplyLimit',
+          'maxBotRepliesPerThread',
+          'updatedAt',
+          'updatedBy'
+        ]);
+    }
+
     // Community Bot Config: strictly Super Admin readable/writable; automated stats updated via Google Apps Script IAM OAuth
     match /community_bot_config/{configId} {
       allow get: if isSuperAdmin() && configId == 'settings';
       allow list: if false;
-      allow create, update: if isSuperAdmin()
-                            && configId == 'settings'
-                            && isValidBotConfigAdminWrite(request.resource.data);
+      allow create: if isSuperAdmin()
+                    && configId == 'settings'
+                    && isValidBotConfigAdminCreate(request.resource.data);
+      allow update: if isSuperAdmin()
+                    && configId == 'settings'
+                    && isValidBotConfigAdminUpdate(request.resource.data, resource.data);
       allow delete: if false;
     }
 

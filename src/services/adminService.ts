@@ -89,7 +89,21 @@ function toIsoString(value: unknown): string {
 }
 
 export function mapAdminServiceError(error: unknown): string {
-  return parseFirestoreErrorMessage(error);
+  const baseMessage = parseFirestoreErrorMessage(error);
+  if (error instanceof Error) {
+    try {
+      const parsed = JSON.parse(error.message) as {
+        operationType?: string;
+        path?: string | null;
+      };
+      if (parsed.operationType && parsed.path) {
+        return `${baseMessage} (operation: ${parsed.operationType}, path: ${parsed.path})`;
+      }
+    } catch {
+      // Plain error message
+    }
+  }
+  return baseMessage;
 }
 
 /**
@@ -1158,11 +1172,17 @@ export async function saveCommunityBotConfig(params: {
   const docRef = doc(db, col, COMMUNITY_BOT_CONFIG_DOC_ID);
   const path = `${col}/${COMMUNITY_BOT_CONFIG_DOC_ID}`;
 
-  const dailyPostLimit = Math.min(12, Math.max(1, Math.round(params.dailyPostLimit)));
-  const dailyReplyLimit = Math.min(12, Math.max(0, Math.round(params.dailyReplyLimit)));
+  const rawPostLimit = Number.isFinite(params.dailyPostLimit) ? params.dailyPostLimit : 4;
+  const rawReplyLimit = Number.isFinite(params.dailyReplyLimit) ? params.dailyReplyLimit : 4;
+  const rawMaxThreadReplies = Number.isFinite(params.maxBotRepliesPerThread)
+    ? params.maxBotRepliesPerThread
+    : 3;
+
+  const dailyPostLimit = Math.min(12, Math.max(1, Math.round(rawPostLimit)));
+  const dailyReplyLimit = Math.min(12, Math.max(0, Math.round(rawReplyLimit)));
   const maxBotRepliesPerThread = Math.min(
     3,
-    Math.max(1, Math.round(params.maxBotRepliesPerThread))
+    Math.max(1, Math.round(rawMaxThreadReplies))
   );
   const cleanBots: Record<BotPersonaId, boolean> = {
     gamepulse: Boolean(params.bots.gamepulse),
@@ -1171,22 +1191,33 @@ export async function saveCommunityBotConfig(params: {
     mobilearena: Boolean(params.bots.mobilearena),
   };
 
+  let existingExists = false;
   try {
     const existingSnap = await getDoc(docRef);
-    const settingsFields = {
-      masterEnabled: Boolean(params.masterEnabled),
-      paused: Boolean(params.paused),
-      bots: cleanBots,
-      dailyPostLimit,
-      dailyReplyLimit,
-      maxBotRepliesPerThread,
-      updatedAt: serverTimestamp(),
-      updatedBy: params.actorUid,
-    };
+    existingExists = existingSnap.exists();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
 
-    if (existingSnap.exists()) {
+  const settingsFields = {
+    masterEnabled: Boolean(params.masterEnabled),
+    paused: Boolean(params.paused),
+    bots: cleanBots,
+    dailyPostLimit,
+    dailyReplyLimit,
+    maxBotRepliesPerThread,
+    updatedAt: serverTimestamp(),
+    updatedBy: params.actorUid,
+  };
+
+  if (existingExists) {
+    try {
       await updateDoc(docRef, settingsFields);
-    } else {
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  } else {
+    try {
       await setDoc(docRef, {
         ...settingsFields,
         lastTopicFetchAt: null,
@@ -1199,20 +1230,24 @@ export async function saveCommunityBotConfig(params: {
         lastErrorMessage: '',
         lastQuotaStatus: 'ok',
       });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
     }
+  }
 
-    const enabledList = (Object.keys(cleanBots) as BotPersonaId[])
-      .filter((key) => cleanBots[key])
-      .join(', ');
-    const details = sanitizePlainText(
-      `Updated community bots (master: ${params.masterEnabled ? 'on' : 'off'}, paused: ${params.paused ? 'yes' : 'no'}, active: [${enabledList || 'none'}], limits: ${dailyPostLimit} posts / ${dailyReplyLimit} replies / ${maxBotRepliesPerThread} per thread).`,
-      400,
-      false
-    );
+  const enabledList = (Object.keys(cleanBots) as BotPersonaId[])
+    .filter((key) => cleanBots[key])
+    .join(', ');
+  const details = sanitizePlainText(
+    `Updated community bots (master: ${params.masterEnabled ? 'on' : 'off'}, paused: ${params.paused ? 'yes' : 'no'}, active: [${enabledList || 'none'}], limits: ${dailyPostLimit} posts / ${dailyReplyLimit} replies / ${maxBotRepliesPerThread} per thread).`,
+    400,
+    false
+  );
 
+  try {
     await addDoc(collection(db, auditCol), {
       actorUid: params.actorUid,
-      actorEmail: params.actorEmail,
+      actorEmail: params.actorEmail.trim(),
       actorRole: params.actorRole,
       action: 'update_community_bot_config',
       targetType: 'community_bot_config',
@@ -1220,11 +1255,11 @@ export async function saveCommunityBotConfig(params: {
       details,
       createdAt: serverTimestamp(),
     });
-
-    return await fetchCommunityBotConfig();
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    handleFirestoreError(error, OperationType.CREATE, auditCol);
   }
+
+  return await fetchCommunityBotConfig();
 }
 
 export async function fetchAdminCommunityBotTopics(
