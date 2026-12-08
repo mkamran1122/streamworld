@@ -77,6 +77,8 @@ export type PageRoute =
   | { page: 'admin' }
   | { page: 'feed' }
   | { page: 'notifications' }
+  | { page: 'community' }
+  | { page: 'communityPost'; postId: string }
   | { page: 'publicProfile'; username: string }
   | { page: 'notFound'; path: string };
 
@@ -287,6 +289,9 @@ export interface FirestoreCollectionPaths {
   creatorFollowers: string;
   adminUsers: string;
   adminAuditLogs: string;
+  communityPosts: string;
+  gameReviews: string;
+  contentReports: string;
 }
 
 export interface FirestoreUserDoc {
@@ -541,5 +546,138 @@ export interface UserPreferences {
   showFavoriteGamesPublic: boolean;
   showFollowingPublic: boolean;
   processedEventKeys: string[];
+  updatedAtIso: string;
+}
+
+// ---------------------------------------------------------------------------
+// Phase 4: Gaming Community, Comments, Reactions, Reviews & Moderation
+// ---------------------------------------------------------------------------
+
+export type CommunityCategory =
+  | 'General Gaming'
+  | 'PC Gaming'
+  | 'PlayStation'
+  | 'Xbox'
+  | 'Mobile Gaming'
+  | 'Esports'
+  | 'Gaming News'
+  | 'Game Help & Guides'
+  | 'Looking for Teammates';
+
+export type CommunityContentStatus = 'published' | 'hidden' | 'removed';
+
+export type CommunitySortOption = 'latest' | 'trending';
+
+export interface CommunityPostItem {
+  id: string;
+  postId: string;
+  authorUid: string;
+  authorUsername: string;
+  authorDisplayName: string;
+  authorAvatarUrl: string;
+  title: string;
+  body: string;
+  category: CommunityCategory;
+  gameSlug: string;
+  gameName: string;
+  status: CommunityContentStatus;
+  moderationReason: string;
+  moderatedBy: string;
+  moderatedAtIso: string;
+  likeCount: number;
+  commentCount: number;
+  engagementScore: number;
+  createdAtIso: string;
+  updatedAtIso: string;
+  editedAtIso: string;
+  createdAtMs: number;
+}
+
+export interface CommunityCommentItem {
+  id: string;
+  commentId: string;
+  postId: string;
+  parentCommentId: string;
+  authorUid: string;
+  authorUsername: string;
+  authorDisplayName: string;
+  authorAvatarUrl: string;
+  body: string;
+  status: CommunityContentStatus;
+  moderationReason: string;
+  moderatedBy: string;
+  moderatedAtIso: string;
+  likeCount: number;
+  createdAtIso: string;
+  updatedAtIso: string;
+  editedAtIso: string;
+  createdAtMs: number;
+}
+
+export type GameReviewSortOption = 'newest' | 'helpful';
+
+export interface GameReviewItem {
+  id: string;
+  reviewId: string;
+  gameSlug: string;
+  gameName: string;
+  authorUid: string;
+  authorUsername: string;
+  authorDisplayName: string;
+  authorAvatarUrl: string;
+  rating: number;
+  title: string;
+  body: string;
+  helpfulCount: number;
+  status: CommunityContentStatus;
+  moderationReason: string;
+  moderatedBy: string;
+  moderatedAtIso: string;
+  createdAtIso: string;
+  updatedAtIso: string;
+  editedAtIso: string;
+  createdAtMs: number;
+}
+
+export interface GameReviewSummary {
+  averageRating: number;
+  totalCount: number;
+}
+
+export type ContentReportTargetType = 'post' | 'comment' | 'review';
+
+export type ContentReportReason =
+  | 'spam'
+  | 'harassment'
+  | 'hate_or_abuse'
+  | 'inappropriate'
+  | 'misleading'
+  | 'other';
+
+export type ContentReportStatus =
+  | 'open'
+  | 'under_review'
+  | 'resolved_hidden'
+  | 'resolved_removed'
+  | 'dismissed';
+
+export interface ContentReportItem {
+  id: string;
+  reportId: string;
+  targetType: ContentReportTargetType;
+  targetId: string;
+  parentId: string;
+  targetAuthorUid: string;
+  targetAuthorName: string;
+  targetPreview: string;
+  reporterUid: string;
+  reporterUsername: string;
+  reason: ContentReportReason;
+  details: string;
+  status: ContentReportStatus;
+  resolutionNote: string;
+  reviewedBy: string;
+  reviewedAtIso: string;
+  createdAtIso: string;
   updatedAtIso: string;
 }

@@ -65,6 +65,8 @@ export function parsePathnameToRoute(pathname: string): PageRoute {
       return param ? { page: 'notFound', path: cleaned } : { page: 'creators' };
     case 'explore':
       return param ? { page: 'notFound', path: cleaned } : { page: 'explore' };
+    case 'community':
+      return param ? { page: 'communityPost', postId: param } : { page: 'community' };
     case 'watch':
       return param ? { page: 'watch', id: param } : { page: 'notFound', path: cleaned };
     case 'about':
@@ -125,6 +127,10 @@ export function routeToPath(route: PageRoute): string {
       return '/creators';
     case 'explore':
       return '/explore';
+    case 'community':
+      return '/community';
+    case 'communityPost':
+      return `/community/${encodeURIComponent(route.postId)}`;
     case 'watch':
       return `/watch/${encodeURIComponent(route.id)}`;
     case 'about':

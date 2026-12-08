@@ -53,5 +53,8 @@ export const APP_CONFIG: AppRuntimeConfig = {
     creatorFollowers: 'creator_followers',
     adminUsers: 'admin_users',
     adminAuditLogs: 'admin_audit_logs',
+    communityPosts: 'community_posts',
+    gameReviews: 'game_reviews',
+    contentReports: 'content_reports',
   },
 };

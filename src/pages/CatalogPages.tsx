@@ -6,9 +6,11 @@ import {
   Film,
   Gamepad2,
   Globe2,
+  MessageSquare,
   Radio,
   RefreshCw,
   Search,
+  Star,
   Users,
 } from 'lucide-react';
 import { GAME_DISCOVERY_CATEGORIES } from '../data/demoCatalog';
@@ -19,6 +21,7 @@ import { firestoreVideosService } from '../services/firestoreVideosService';
 import { discoveryService } from '../services/youtubeService';
 import type {
   GameDiscoveryCategory,
+  GameReviewSummary,
   GameSlug,
   LiveStreamFilterState,
   PageRoute,
@@ -42,6 +45,7 @@ import {
   FollowCreatorButton,
 } from '../components/EngagementButtons';
 import { FilterBar } from '../components/FilterBar';
+import { GameReviewsSection } from '../components/GameReviewsSection';
 import { LiveFilterBar } from '../components/LiveFilterBar';
 import {
   FirestoreErrorState,
@@ -931,6 +935,10 @@ export function IndividualGamePage({
   const game = discoveryService.getGameBySlug(slug);
   const countries = discoveryService.getAllCountries();
   const [countryCode, setCountryCode] = useState('all');
+  const [reviewSummary, setReviewSummary] = useState<GameReviewSummary>({
+    averageRating: 0,
+    totalCount: 0,
+  });
 
   if (!game) {
     return (
@@ -1028,7 +1036,7 @@ export function IndividualGamePage({
           </div>
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.06] pt-4">
-            <div className="tabular-nums flex items-center gap-4 text-xs text-slate-400">
+            <div className="tabular-nums flex flex-wrap items-center gap-4 text-xs text-slate-400">
               <span>
                 {liveStreamsForGame.length}{' '}
                 {liveStreamsForGame.length === 1 ? 'live stream' : 'live streams'}
@@ -1038,10 +1046,36 @@ export function IndividualGamePage({
                 {videosForGame.length}{' '}
                 {videosForGame.length === 1 ? 'gaming video' : 'gaming videos'}
               </span>
+              {reviewSummary.totalCount > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1 font-medium text-amber-300">
+                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
+                    {reviewSummary.averageRating.toFixed(1)} ({reviewSummary.totalCount})
+                  </span>
+                </>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
               <FavoriteGameButton game={game} variant="labeled" />
+
+              <a
+                href={`/community?game=${encodeURIComponent(game.slug)}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  window.history.pushState(
+                    null,
+                    '',
+                    `/community?game=${encodeURIComponent(game.slug)}`
+                  );
+                  onNavigate({ page: 'community' });
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs font-medium text-slate-200 transition-colors hover:border-violet-500/40 hover:text-white"
+              >
+                <MessageSquare className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
+                Discuss
+              </a>
 
               <select
                 value={countryCode}
@@ -1125,6 +1159,13 @@ export function IndividualGamePage({
           </p>
         )}
       </section>
+
+      {/* Player Reviews & Ratings */}
+      <GameReviewsSection
+        game={game}
+        onNavigate={onNavigate}
+        onSummaryChange={setReviewSummary}
+      />
 
       {/* Related Games */}
       {relatedGames.length > 0 && (

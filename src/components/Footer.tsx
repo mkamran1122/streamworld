@@ -59,6 +59,9 @@ export function Footer({ onNavigate }: FooterProps) {
                 <a {...linkProps({ page: 'games' })}>Games Directory</a>
               </li>
               <li>
+                <a {...linkProps({ page: 'community' })}>Community Hub</a>
+              </li>
+              <li>
                 <a {...linkProps({ page: 'countries' })}>Browse by Country</a>
               </li>
               <li>

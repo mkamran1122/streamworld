@@ -79,6 +79,7 @@ function renderShellContent(
     {href: '/live', label: 'Live Streams'},
     {href: '/videos', label: 'Trending Videos'},
     {href: '/games', label: 'Games'},
+    {href: '/community', label: 'Community'},
     {href: '/explore', label: 'Explore'},
   ]
     .map((l) => `<a href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a>`)
@@ -211,6 +212,30 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
         'Games Directory',
         'Browse all 40 popular global games across Action & Adventure, Battle Royale, FPS, MOBA, RPG, Sports, Survival, and Mobile Gaming.',
         gameLinks
+      ),
+    },
+    {
+      routePath: '/community',
+      title: 'Gaming Community Hub — Discussions & Reviews | StreamWorld',
+      description:
+        'Join gaming discussions, read player game reviews, share guides, and talk esports across 40 popular titles on the StreamWorld Community Hub.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      structuredData: [
+        buildBreadcrumbJsonLd(siteOrigin, [
+          {name: 'Home', path: '/'},
+          {name: 'Community', path: '/community'},
+        ]),
+      ],
+      prerenderHtml: renderShellContent(
+        'Gaming Community Hub',
+        'Discuss patches, esports tournaments, game strategies, setups, and player reviews across 40 global gaming titles.',
+        [
+          {href: '/games', label: 'Browse All 40 Games'},
+          {href: '/live', label: 'Live Streams'},
+          {href: '/videos', label: 'Trending Videos'},
+          ...gameLinks.slice(0, 8),
+        ]
       ),
     },
     {
@@ -726,6 +751,29 @@ export default defineConfig(() => {
             fs.writeFileSync(
               path.join(distDir, '__profile_shell.html'),
               injectRouteMeta(baseHtml, profileShellRoute, rawSiteUrl),
+              'utf-8'
+            );
+
+            const communityShellRoute: StaticSeoRoute = {
+              routePath: '/community',
+              title: 'Community Discussion Thread | StreamWorld',
+              description:
+                'Read player replies, share feedback, and join the gaming discussion on StreamWorld Community.',
+              ogImage: DEFAULT_HERO_IMAGE,
+              ogImageAlt: DEFAULT_HERO_ALT,
+              structuredData: [],
+              prerenderHtml: renderShellContent(
+                'Community Discussion Thread',
+                'Loading community discussion and replies on StreamWorld.',
+                [
+                  {href: '/community', label: 'Back to Community Hub'},
+                  {href: '/games', label: 'Browse All 40 Games'},
+                ]
+              ),
+            };
+            fs.writeFileSync(
+              path.join(distDir, '__community_shell.html'),
+              injectRouteMeta(baseHtml, communityShellRoute, rawSiteUrl),
               'utf-8'
             );
 

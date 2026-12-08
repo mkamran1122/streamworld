@@ -80,6 +80,16 @@ const NotificationsPage = lazy(() =>
     default: mod.NotificationsPage,
   }))
 );
+const CommunityHubPage = lazy(() =>
+  import('./pages/CommunityPages').then((mod) => ({
+    default: mod.CommunityHubPage,
+  }))
+);
+const CommunityPostDetailPage = lazy(() =>
+  import('./pages/CommunityPages').then((mod) => ({
+    default: mod.CommunityPostDetailPage,
+  }))
+);
 
 const INITIAL_FILTERS: StreamFilterState = {
   searchQuery: '',
@@ -454,6 +464,18 @@ export default function App() {
         {route.page === 'notifications' && (
           <Suspense fallback={<RouteFallback />}>
             <NotificationsPage onNavigate={navigate} onWatch={handleWatch} />
+          </Suspense>
+        )}
+
+        {route.page === 'community' && (
+          <Suspense fallback={<RouteFallback />}>
+            <CommunityHubPage onNavigate={navigate} />
+          </Suspense>
+        )}
+
+        {route.page === 'communityPost' && (
+          <Suspense fallback={<RouteFallback />}>
+            <CommunityPostDetailPage postId={route.postId} onNavigate={navigate} />
           </Suspense>
         )}
 

@@ -6,29 +6,42 @@ import {
   Eye,
   EyeOff,
   Film,
+  Flag,
   Info,
   KeyRound,
   LayoutDashboard,
   Loader2,
   MailCheck,
   MailWarning,
+  MessageSquare,
   Radio,
   RefreshCw,
   Search,
   Shield,
   ShieldAlert,
   ShieldCheck,
+  Star,
+  Trash2,
   Users,
   X,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import {
   AUTHORIZED_INITIAL_SUPER_ADMIN_EMAIL,
+  fetchAdminCommunityComments,
+  fetchAdminCommunityPosts,
+  fetchAdminContentReports,
   fetchAdminDashboardOverview,
+  fetchAdminGameReviews,
   fetchAdminStreams,
   fetchAdminUsers,
   fetchAdminVideos,
+  fetchOpenContentReportsCount,
   mapAdminServiceError,
+  moderateCommunityComment,
+  moderateCommunityPost,
+  moderateGameReview,
+  resolveContentReport,
   updateAdminStreamStatus,
   updateAdminVideoStatus,
 } from '../services/adminService';
@@ -40,12 +53,20 @@ import type {
   AdminUserItem,
   AdminVideoItem,
   AdminVideoStatus,
+  CommunityCommentItem,
+  CommunityContentStatus,
+  CommunityPostItem,
+  ContentReportItem,
+  ContentReportStatus,
+  GameSlug,
+  GameReviewItem,
   PageRoute,
 } from '../types';
 import { routeToPath } from '../utils/routes';
 
-type AdminSection = 'overview' | 'users' | 'content';
+type AdminSection = 'overview' | 'users' | 'content' | 'community';
 type ContentTab = 'live' | 'ended' | 'videos' | 'hidden';
+type CommunityAdminTab = 'reports' | 'posts' | 'comments' | 'reviews';
 
 interface AdminDashboardPageProps {
   onNavigate: (route: PageRoute) => void;
@@ -56,7 +77,9 @@ interface ConfirmActionState {
   description: string;
   confirmLabel: string;
   tone: 'danger' | 'primary';
-  onConfirm: () => Promise<void>;
+  reasonLabel?: string;
+  reasonPlaceholder?: string;
+  onConfirm: (reason: string) => Promise<void>;
 }
 
 function formatDateTime(iso: string): string {
@@ -116,16 +139,23 @@ function StatusBadge({ status }: { status: string }) {
       </span>
     );
   }
-  if (normalized === 'hidden' || normalized === 'unavailable') {
+  if (normalized === 'hidden' || normalized === 'unavailable' || normalized === 'removed' || normalized === 'resolved_removed' || normalized === 'resolved_hidden') {
     return (
       <span className="inline-flex items-center rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-semibold text-rose-300 capitalize">
+        {normalized.replace(/_/g, ' ')}
+      </span>
+    );
+  }
+  if (normalized === 'dismissed') {
+    return (
+      <span className="inline-flex items-center rounded-md border border-white/15 bg-white/[0.05] px-2 py-0.5 text-[11px] font-semibold text-slate-300 capitalize">
         {normalized}
       </span>
     );
   }
   return (
     <span className="inline-flex items-center rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-200 capitalize">
-      {normalized}
+      {normalized.replace(/_/g, ' ')}
     </span>
   );
 }
@@ -141,12 +171,16 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
     refreshAdminRole,
   } = useAuth();
 
+  const isSuperAdmin = role === 'super_admin';
+
   const [section, setSection] = useState<AdminSection>('overview');
   const [contentTab, setContentTab] = useState<ContentTab>('live');
+  const [communityTab, setCommunityTab] = useState<CommunityAdminTab>('reports');
   const [checkingRole, setCheckingRole] = useState(false);
 
   // Overview state
   const [stats, setStats] = useState<AdminDashboardStats | null>(null);
+  const [openReportsCount, setOpenReportsCount] = useState<number>(0);
   const [recentActivity, setRecentActivity] = useState<AdminAuditEntry[]>([]);
   const [overviewLoading, setOverviewLoading] = useState(false);
   const [overviewError, setOverviewError] = useState<string | null>(null);
@@ -165,25 +199,45 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
   const [contentLoading, setContentLoading] = useState(false);
   const [contentError, setContentError] = useState<string | null>(null);
 
+  // Phase 4 Super Admin Community & Reports state
+  const [communitySearch, setCommunitySearch] = useState('');
+  const [communityStatusFilter, setCommunityStatusFilter] = useState<
+    CommunityContentStatus | 'all'
+  >('all');
+  const [reportStatusFilter, setReportStatusFilter] = useState<
+    ContentReportStatus | 'resolved' | 'all'
+  >('open');
+  const [communityPosts, setCommunityPosts] = useState<CommunityPostItem[]>([]);
+  const [communityComments, setCommunityComments] = useState<CommunityCommentItem[]>([]);
+  const [gameReviews, setGameReviews] = useState<GameReviewItem[]>([]);
+  const [contentReports, setContentReports] = useState<ContentReportItem[]>([]);
+  const [communityLoading, setCommunityLoading] = useState(false);
+  const [communityError, setCommunityError] = useState<string | null>(null);
+
   // Shared feedback & confirmation dialog
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmActionState | null>(null);
+  const [confirmReason, setConfirmReason] = useState('');
   const [confirmBusy, setConfirmBusy] = useState(false);
 
   const loadOverview = useCallback(async () => {
     setOverviewLoading(true);
     setOverviewError(null);
     try {
-      const data = await fetchAdminDashboardOverview();
+      const [data, openReports] = await Promise.all([
+        fetchAdminDashboardOverview(),
+        isSuperAdmin ? fetchOpenContentReportsCount() : Promise.resolve(0),
+      ]);
       setStats(data.stats);
       setRecentActivity(data.recentActivity);
+      setOpenReportsCount(openReports);
     } catch (err) {
       setOverviewError(mapAdminServiceError(err));
     } finally {
       setOverviewLoading(false);
     }
-  }, []);
+  }, [isSuperAdmin]);
 
   const loadUsers = useCallback(async (searchTerm = '') => {
     setUsersLoading(true);
@@ -233,6 +287,51 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
     []
   );
 
+  const loadCommunityModeration = useCallback(
+    async (
+      tab: CommunityAdminTab,
+      searchTerm = '',
+      statusFilter: CommunityContentStatus | 'all' = 'all',
+      repStatusFilter: ContentReportStatus | 'resolved' | 'all' = 'open'
+    ) => {
+      if (!isSuperAdmin) return;
+      setCommunityLoading(true);
+      setCommunityError(null);
+      try {
+        if (tab === 'reports') {
+          const list = await fetchAdminContentReports({ statusFilter: repStatusFilter });
+          setContentReports(list);
+          if (repStatusFilter === 'open') {
+            setOpenReportsCount(list.length);
+          }
+        } else if (tab === 'posts') {
+          const list = await fetchAdminCommunityPosts({
+            statusFilter,
+            search: searchTerm,
+          });
+          setCommunityPosts(list);
+        } else if (tab === 'comments') {
+          const list = await fetchAdminCommunityComments({
+            statusFilter,
+            search: searchTerm,
+          });
+          setCommunityComments(list);
+        } else {
+          const list = await fetchAdminGameReviews({
+            statusFilter,
+            search: searchTerm,
+          });
+          setGameReviews(list);
+        }
+      } catch (err) {
+        setCommunityError(mapAdminServiceError(err));
+      } finally {
+        setCommunityLoading(false);
+      }
+    },
+    [isSuperAdmin]
+  );
+
   useEffect(() => {
     if (!isAdmin) return;
     if (section === 'overview') {
@@ -241,14 +340,27 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
       void loadUsers(userSearch);
     } else if (section === 'content') {
       void loadContent(contentTab, contentSearch);
+    } else if (section === 'community' && isSuperAdmin) {
+      void loadCommunityModeration(
+        communityTab,
+        communitySearch,
+        communityStatusFilter,
+        reportStatusFilter
+      );
     }
   }, [
+    communitySearch,
+    communityStatusFilter,
+    communityTab,
     contentSearch,
     contentTab,
     isAdmin,
+    isSuperAdmin,
+    loadCommunityModeration,
     loadContent,
     loadOverview,
     loadUsers,
+    reportStatusFilter,
     section,
     userSearch,
   ]);
@@ -268,14 +380,20 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
     }
   };
 
+  const openConfirmModal = (next: ConfirmActionState) => {
+    setConfirmReason('');
+    setConfirmState(next);
+  };
+
   const handleConfirmExecute = async () => {
     if (!confirmState) return;
     setConfirmBusy(true);
     setActionError(null);
     setActionSuccess(null);
     try {
-      await confirmState.onConfirm();
+      await confirmState.onConfirm(confirmReason.trim());
       setConfirmState(null);
+      setConfirmReason('');
     } catch (err) {
       setActionError(mapAdminServiceError(err));
       setConfirmState(null);
@@ -286,7 +404,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
 
   const requestStreamModeration = (stream: AdminStreamItem, nextStatus: AdminStreamStatus) => {
     if (!user || !role) return;
-    setConfirmState({
+    openConfirmModal({
       title: `Update Stream Status to "${nextStatus}"`,
       description: `Change status of "${stream.title}" (${stream.videoId}) from "${stream.status}" to "${nextStatus}"? Apps Script metadata remains preserved.`,
       confirmLabel: `Set ${nextStatus}`,
@@ -308,7 +426,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
 
   const requestVideoModeration = (video: AdminVideoItem, nextStatus: AdminVideoStatus) => {
     if (!user || !role) return;
-    setConfirmState({
+    openConfirmModal({
       title: nextStatus === 'hidden' ? 'Hide Published Video' : 'Restore Video to Published',
       description:
         nextStatus === 'hidden'
@@ -327,6 +445,173 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
         });
         setActionSuccess(`Video "${video.title}" updated to "${nextStatus}".`);
         await loadContent(contentTab, contentSearch);
+      },
+    });
+  };
+
+  const requestCommunityPostModeration = (
+    post: CommunityPostItem,
+    nextStatus: CommunityContentStatus
+  ) => {
+    if (!user || !role || !isSuperAdmin) return;
+    openConfirmModal({
+      title:
+        nextStatus === 'published'
+          ? 'Restore Community Discussion'
+          : `${nextStatus === 'hidden' ? 'Hide' : 'Remove'} Community Discussion`,
+      description: `Set discussion "${post.title}" by @${post.authorUsername} to "${nextStatus}"?`,
+      confirmLabel:
+        nextStatus === 'published'
+          ? 'Restore Post'
+          : nextStatus === 'hidden'
+            ? 'Hide Post'
+            : 'Remove Post',
+      tone: nextStatus === 'published' ? 'primary' : 'danger',
+      reasonLabel: 'Moderation note (optional)',
+      reasonPlaceholder: 'Reason for moderation audit log...',
+      onConfirm: async (reason) => {
+        await moderateCommunityPost({
+          postId: post.postId,
+          status: nextStatus,
+          reason,
+          actorUid: user.uid,
+          actorEmail: user.email ?? '',
+          actorRole: role,
+          postTitle: post.title,
+        });
+        setActionSuccess(`Discussion "${post.title}" marked "${nextStatus}".`);
+        await loadCommunityModeration(
+          communityTab,
+          communitySearch,
+          communityStatusFilter,
+          reportStatusFilter
+        );
+      },
+    });
+  };
+
+  const requestCommentModeration = (
+    comment: CommunityCommentItem,
+    nextStatus: CommunityContentStatus
+  ) => {
+    if (!user || !role || !isSuperAdmin) return;
+    openConfirmModal({
+      title:
+        nextStatus === 'published'
+          ? 'Restore Comment'
+          : `${nextStatus === 'hidden' ? 'Hide' : 'Remove'} Comment`,
+      description: `Set comment by @${comment.authorUsername} to "${nextStatus}"? Parent post comment counters will adjust automatically.`,
+      confirmLabel:
+        nextStatus === 'published'
+          ? 'Restore Comment'
+          : nextStatus === 'hidden'
+            ? 'Hide Comment'
+            : 'Remove Comment',
+      tone: nextStatus === 'published' ? 'primary' : 'danger',
+      reasonLabel: 'Moderation note (optional)',
+      reasonPlaceholder: 'Reason for moderation audit log...',
+      onConfirm: async (reason) => {
+        await moderateCommunityComment({
+          postId: comment.postId,
+          commentId: comment.commentId,
+          currentStatus: comment.status,
+          nextStatus,
+          reason,
+          actorUid: user.uid,
+          actorEmail: user.email ?? '',
+          actorRole: role,
+        });
+        setActionSuccess(`Comment updated to "${nextStatus}".`);
+        await loadCommunityModeration(
+          communityTab,
+          communitySearch,
+          communityStatusFilter,
+          reportStatusFilter
+        );
+      },
+    });
+  };
+
+  const requestReviewModeration = (
+    review: GameReviewItem,
+    nextStatus: CommunityContentStatus
+  ) => {
+    if (!user || !role || !isSuperAdmin) return;
+    openConfirmModal({
+      title:
+        nextStatus === 'published'
+          ? 'Restore Game Review'
+          : `${nextStatus === 'hidden' ? 'Hide' : 'Remove'} Game Review`,
+      description: `Set ${review.gameName} review by @${review.authorUsername} to "${nextStatus}"?`,
+      confirmLabel:
+        nextStatus === 'published'
+          ? 'Restore Review'
+          : nextStatus === 'hidden'
+            ? 'Hide Review'
+            : 'Remove Review',
+      tone: nextStatus === 'published' ? 'primary' : 'danger',
+      reasonLabel: 'Moderation note (optional)',
+      reasonPlaceholder: 'Reason for moderation audit log...',
+      onConfirm: async (reason) => {
+        await moderateGameReview({
+          reviewId: review.reviewId,
+          status: nextStatus,
+          reason,
+          actorUid: user.uid,
+          actorEmail: user.email ?? '',
+          actorRole: role,
+          gameName: review.gameName,
+        });
+        setActionSuccess(`Review for ${review.gameName} marked "${nextStatus}".`);
+        await loadCommunityModeration(
+          communityTab,
+          communitySearch,
+          communityStatusFilter,
+          reportStatusFilter
+        );
+      },
+    });
+  };
+
+  const requestReportResolution = (
+    report: ContentReportItem,
+    nextReportStatus: ContentReportStatus,
+    targetModerationStatus?: CommunityContentStatus
+  ) => {
+    if (!user || !role || !isSuperAdmin) return;
+    const actionText =
+      nextReportStatus === 'resolved_hidden'
+        ? 'Hide Content & Resolve'
+        : nextReportStatus === 'resolved_removed'
+          ? 'Remove Content & Resolve'
+          : nextReportStatus === 'under_review'
+            ? 'Mark Under Review'
+            : 'Dismiss Report';
+
+    openConfirmModal({
+      title: actionText,
+      description: `${actionText} for reported ${report.targetType} by ${report.targetAuthorName || 'member'} (reason: ${report.reason.replace(/_/g, ' ')})?`,
+      confirmLabel: actionText,
+      tone: targetModerationStatus ? 'danger' : 'primary',
+      reasonLabel: 'Resolution note (optional)',
+      reasonPlaceholder: 'Moderator decision summary...',
+      onConfirm: async (reason) => {
+        await resolveContentReport({
+          report,
+          nextReportStatus,
+          targetModerationStatus,
+          resolutionNote: reason,
+          actorUid: user.uid,
+          actorEmail: user.email ?? '',
+          actorRole: role,
+        });
+        setActionSuccess(`Report resolved as "${nextReportStatus.replace(/_/g, ' ')}".`);
+        await loadCommunityModeration(
+          communityTab,
+          communitySearch,
+          communityStatusFilter,
+          reportStatusFilter
+        );
       },
     });
   };
@@ -580,7 +865,19 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
             { id: 'overview', label: 'Overview', icon: LayoutDashboard },
             { id: 'users', label: 'Users', icon: Users },
             { id: 'content', label: 'Streams & Videos', icon: Radio },
-          ] as const
+            ...(isSuperAdmin
+              ? [
+                  {
+                    id: 'community' as const,
+                    label:
+                      openReportsCount > 0
+                        ? `Community (${openReportsCount})`
+                        : 'Community & Reports',
+                    icon: Flag,
+                  },
+                ]
+              : []),
+          ] as Array<{ id: AdminSection; label: string; icon: typeof LayoutDashboard }>
         ).map((item) => {
           const Icon = item.icon;
           const active = section === item.id;
@@ -629,31 +926,56 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                   desc: 'Moderation & visibility',
                   icon: Radio,
                 },
-              ] as const
+                ...(isSuperAdmin
+                  ? [
+                      {
+                        id: 'community' as const,
+                        label: 'Community & Reports',
+                        desc: 'Posts, comments, reviews & flags',
+                        icon: Flag,
+                        badge: openReportsCount,
+                      },
+                    ]
+                  : []),
+              ] as Array<{
+                id: AdminSection;
+                label: string;
+                desc: string;
+                icon: typeof LayoutDashboard;
+                badge?: number;
+              }>
             ).map((item) => {
               const Icon = item.icon;
               const active = section === item.id;
+              const badge = item.badge ?? 0;
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => setSection(item.id)}
-                  className={`flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left transition-colors ${
+                  className={`flex w-full items-start justify-between gap-2 rounded-lg px-3 py-2.5 text-left transition-colors ${
                     active
                       ? 'bg-violet-600/20 text-white ring-1 ring-violet-500/40'
                       : 'text-slate-300 hover:bg-white/[0.04] hover:text-white'
                   }`}
                 >
-                  <Icon
-                    className={`mt-0.5 h-4 w-4 shrink-0 ${
-                      active ? 'text-violet-400' : 'text-slate-400'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <p className="text-sm font-semibold">{item.label}</p>
-                    <p className="text-[11px] text-slate-400">{item.desc}</p>
+                  <div className="flex items-start gap-3">
+                    <Icon
+                      className={`mt-0.5 h-4 w-4 shrink-0 ${
+                        active ? 'text-violet-400' : 'text-slate-400'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <p className="text-sm font-semibold">{item.label}</p>
+                      <p className="text-[11px] text-slate-400">{item.desc}</p>
+                    </div>
                   </div>
+                  {badge > 0 && (
+                    <span className="tabular-nums rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      {badge}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -750,6 +1072,22 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     <span>Review Published Videos</span>
                     <Film className="h-4 w-4 text-blue-400" />
                   </button>
+                  {isSuperAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCommunityTab('reports');
+                        setSection('community');
+                      }}
+                      className="flex items-center justify-between rounded-lg border border-white/10 bg-[#090B10] px-4 py-3 text-left text-xs font-semibold text-slate-200 transition-colors hover:border-rose-500/40 hover:text-white sm:col-span-3"
+                    >
+                      <span>
+                        Review Community Reports Queue
+                        {openReportsCount > 0 ? ` (${openReportsCount} open)` : ''}
+                      </span>
+                      <Flag className="h-4 w-4 text-rose-400" />
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -1177,6 +1515,554 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
               )}
             </div>
           )}
+
+          {section === 'community' && isSuperAdmin && (
+            <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5">
+              <div className="flex flex-col justify-between gap-3 border-b border-white/[0.08] pb-4 sm:flex-row sm:items-center">
+                <div>
+                  <h2 className="font-display text-lg font-semibold text-white">
+                    Community &amp; Safety Moderation
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Super Admin moderation queue for reported content, discussions,
+                    comments, and game reviews.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {communityTab !== 'reports' ? (
+                    <>
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                        <input
+                          type="search"
+                          value={communitySearch}
+                          onChange={(e) => setCommunitySearch(e.target.value)}
+                          placeholder="Search content or @user..."
+                          className="h-9 w-52 rounded-lg border border-white/10 bg-[#090B10] pr-3 pl-9 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
+                        />
+                      </div>
+                      <select
+                        value={communityStatusFilter}
+                        onChange={(e) =>
+                          setCommunityStatusFilter(
+                            e.target.value as CommunityContentStatus | 'all'
+                          )
+                        }
+                        aria-label="Filter community content status"
+                        className="h-9 rounded-lg border border-white/10 bg-[#090B10] px-2.5 text-xs text-slate-200 focus:border-violet-500 focus:outline-none"
+                      >
+                        <option value="all">All Statuses</option>
+                        <option value="published">Published</option>
+                        <option value="hidden">Hidden</option>
+                        <option value="removed">Removed</option>
+                      </select>
+                    </>
+                  ) : (
+                    <select
+                      value={reportStatusFilter}
+                      onChange={(e) =>
+                        setReportStatusFilter(
+                          e.target.value as ContentReportStatus | 'resolved' | 'all'
+                        )
+                      }
+                      aria-label="Filter report queue status"
+                      className="h-9 rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs text-slate-200 focus:border-violet-500 focus:outline-none"
+                    >
+                      <option value="open">Open Reports</option>
+                      <option value="under_review">Under Review</option>
+                      <option value="resolved">Resolved / Dismissed</option>
+                      <option value="all">All Reports</option>
+                    </select>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void loadCommunityModeration(
+                        communityTab,
+                        communitySearch,
+                        communityStatusFilter,
+                        reportStatusFilter
+                      )
+                    }
+                    disabled={communityLoading}
+                    aria-label="Refresh community moderation"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[#090B10] text-slate-300 hover:bg-white/[0.06]"
+                  >
+                    <RefreshCw
+                      className={`h-4 w-4 ${communityLoading ? 'animate-spin' : ''}`}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                {(
+                  [
+                    {
+                      id: 'reports',
+                      label:
+                        openReportsCount > 0
+                          ? `Report Queue (${openReportsCount})`
+                          : 'Report Queue',
+                    },
+                    { id: 'posts', label: 'Discussions' },
+                    { id: 'comments', label: 'Comments' },
+                    { id: 'reviews', label: 'Game Reviews' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setCommunityTab(tab.id)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      communityTab === tab.id
+                        ? 'bg-violet-600 text-white'
+                        : 'border border-white/10 bg-[#090B10] text-slate-300 hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              {communityError && (
+                <div className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+                  {communityError}
+                </div>
+              )}
+
+              {communityLoading ? (
+                <div className="mt-4 space-y-2.5">
+                  {[1, 2, 3].map((idx) => (
+                    <div
+                      key={idx}
+                      className="h-20 animate-pulse rounded-lg bg-white/[0.04]"
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="mt-4 space-y-3">
+                  {communityTab === 'reports' &&
+                    (contentReports.length > 0 ? (
+                      contentReports.map((report) => (
+                        <div
+                          key={report.id}
+                          className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-4"
+                        >
+                          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                            <div className="min-w-0 space-y-1.5">
+                              <div className="flex flex-wrap items-center gap-2 text-xs">
+                                <StatusBadge status={report.status} />
+                                <span className="rounded bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium uppercase text-slate-300">
+                                  {report.targetType}
+                                </span>
+                                <span className="font-semibold text-rose-300">
+                                  Reason: {report.reason.replace(/_/g, ' ')}
+                                </span>
+                              </div>
+                              <p className="text-xs font-semibold text-white">
+                                Target preview: &ldquo;{report.targetPreview || '—'}&rdquo;
+                              </p>
+                              <p className="text-[11px] text-slate-400">
+                                Reported by @{report.reporterUsername || report.reporterUid}{' '}
+                                · Author: {report.targetAuthorName || report.targetAuthorUid} ·{' '}
+                                {formatDateTime(report.createdAtIso)}
+                              </p>
+                              {report.details && (
+                                <p className="rounded border border-white/[0.06] bg-[#10141F] p-2 text-xs text-slate-300">
+                                  {report.details}
+                                </p>
+                              )}
+                              {report.resolutionNote && (
+                                <p className="text-[11px] text-emerald-300">
+                                  Resolution note: {report.resolutionNote}
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="flex shrink-0 flex-wrap gap-2">
+                              {report.targetType === 'post' && (
+                                <a
+                                  href={routeToPath({
+                                    page: 'communityPost',
+                                    postId: report.targetId,
+                                  })}
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    onNavigate({
+                                      page: 'communityPost',
+                                      postId: report.targetId,
+                                    });
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/[0.08]"
+                                >
+                                  <Eye className="h-3 w-3" />
+                                  View
+                                </a>
+                              )}
+                              {report.targetType === 'comment' && report.parentId && (
+                                <a
+                                  href={routeToPath({
+                                    page: 'communityPost',
+                                    postId: report.parentId,
+                                  })}
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    onNavigate({
+                                      page: 'communityPost',
+                                      postId: report.parentId,
+                                    });
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/[0.08]"
+                                >
+                                  <Eye className="h-3 w-3" />
+                                  Thread
+                                </a>
+                              )}
+                              {report.targetType === 'review' && report.parentId && (
+                                <a
+                                  href={routeToPath({
+                                    page: 'game',
+                                    slug: report.parentId as GameSlug,
+                                  })}
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    onNavigate({
+                                      page: 'game',
+                                      slug: report.parentId as GameSlug,
+                                    });
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/[0.08]"
+                                >
+                                  <Eye className="h-3 w-3" />
+                                  Game Page
+                                </a>
+                              )}
+                              {report.status === 'open' && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    requestReportResolution(report, 'under_review')
+                                  }
+                                  className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-200 hover:bg-amber-500/20"
+                                >
+                                  Reviewing
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  requestReportResolution(
+                                    report,
+                                    'resolved_hidden',
+                                    'hidden'
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-medium text-rose-200 hover:bg-rose-500/20"
+                              >
+                                <EyeOff className="h-3 w-3" />
+                                Hide Target
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  requestReportResolution(
+                                    report,
+                                    'resolved_removed',
+                                    'removed'
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 rounded-md border border-rose-500/40 bg-rose-600/20 px-2.5 py-1.5 text-[11px] font-medium text-rose-100 hover:bg-rose-600/30"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                                Remove Target
+                              </button>
+                              {report.status !== 'dismissed' && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    requestReportResolution(report, 'dismissed')
+                                  }
+                                  className="rounded-md border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/[0.08]"
+                                >
+                                  Dismiss
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="py-8 text-center text-xs text-slate-400">
+                        No reports match this status filter.
+                      </p>
+                    ))}
+
+                  {communityTab === 'posts' &&
+                    (communityPosts.length > 0 ? (
+                      communityPosts.map((post) => (
+                        <div
+                          key={post.postId}
+                          className="flex flex-col justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5 sm:flex-row sm:items-center"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <StatusBadge status={post.status} />
+                              <span className="text-[11px] font-medium text-violet-300">
+                                {post.category}
+                              </span>
+                              {post.gameName && (
+                                <span className="text-[11px] text-slate-400">
+                                  · {post.gameName}
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-1 truncate text-xs font-semibold text-white">
+                              {post.title}
+                            </p>
+                            <p className="text-[11px] text-slate-400">
+                              @{post.authorUsername} · {post.likeCount} likes ·{' '}
+                              {post.commentCount} comments ·{' '}
+                              {formatShortDate(post.createdAtIso)}
+                            </p>
+                          </div>
+
+                          <div className="flex shrink-0 flex-wrap items-center gap-2">
+                            <a
+                              href={routeToPath({
+                                page: 'communityPost',
+                                postId: post.postId,
+                              })}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                onNavigate({
+                                  page: 'communityPost',
+                                  postId: post.postId,
+                                });
+                              }}
+                              className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/[0.08]"
+                            >
+                              <MessageSquare className="h-3 w-3" />
+                              Open
+                            </a>
+                            {post.status !== 'hidden' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  requestCommunityPostModeration(post, 'hidden')
+                                }
+                                className="rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-medium text-rose-200 hover:bg-rose-500/20"
+                              >
+                                Hide
+                              </button>
+                            )}
+                            {post.status !== 'removed' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  requestCommunityPostModeration(post, 'removed')
+                                }
+                                className="rounded-md border border-rose-500/40 bg-rose-600/20 px-2.5 py-1.5 text-[11px] font-medium text-rose-100 hover:bg-rose-600/30"
+                              >
+                                Remove
+                              </button>
+                            )}
+                            {post.status !== 'published' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  requestCommunityPostModeration(post, 'published')
+                                }
+                                className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/20"
+                              >
+                                Restore
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="py-8 text-center text-xs text-slate-400">
+                        No community discussions matched your filter.
+                      </p>
+                    ))}
+
+                  {communityTab === 'comments' &&
+                    (communityComments.length > 0 ? (
+                      communityComments.map((comment) => (
+                        <div
+                          key={`${comment.postId}-${comment.commentId}`}
+                          className="flex flex-col justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5 sm:flex-row sm:items-center"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <StatusBadge status={comment.status} />
+                              <span className="text-[11px] text-slate-400">
+                                @{comment.authorUsername} · Post {comment.postId}
+                              </span>
+                            </div>
+                            <p className="mt-1 line-clamp-2 text-xs text-slate-200">
+                              {comment.body}
+                            </p>
+                          </div>
+
+                          <div className="flex shrink-0 flex-wrap items-center gap-2">
+                            {comment.postId && (
+                              <a
+                                href={routeToPath({
+                                  page: 'communityPost',
+                                  postId: comment.postId,
+                                })}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  onNavigate({
+                                    page: 'communityPost',
+                                    postId: comment.postId,
+                                  });
+                                }}
+                                className="rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/[0.08]"
+                              >
+                                Thread
+                              </a>
+                            )}
+                            {comment.status !== 'hidden' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  requestCommentModeration(comment, 'hidden')
+                                }
+                                className="rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-medium text-rose-200 hover:bg-rose-500/20"
+                              >
+                                Hide
+                              </button>
+                            )}
+                            {comment.status !== 'removed' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  requestCommentModeration(comment, 'removed')
+                                }
+                                className="rounded-md border border-rose-500/40 bg-rose-600/20 px-2.5 py-1.5 text-[11px] font-medium text-rose-100 hover:bg-rose-600/30"
+                              >
+                                Remove
+                              </button>
+                            )}
+                            {comment.status !== 'published' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  requestCommentModeration(comment, 'published')
+                                }
+                                className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/20"
+                              >
+                                Restore
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="py-8 text-center text-xs text-slate-400">
+                        No comments matched your filter.
+                      </p>
+                    ))}
+
+                  {communityTab === 'reviews' &&
+                    (gameReviews.length > 0 ? (
+                      gameReviews.map((review) => (
+                        <div
+                          key={review.reviewId}
+                          className="flex flex-col justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5 sm:flex-row sm:items-center"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <StatusBadge status={review.status} />
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300">
+                                <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                                {review.rating}/5
+                              </span>
+                              <span className="text-[11px] font-medium text-violet-300">
+                                {review.gameName}
+                              </span>
+                            </div>
+                            <p className="mt-1 truncate text-xs font-semibold text-white">
+                              {review.title || '(No headline)'}
+                            </p>
+                            <p className="mt-0.5 line-clamp-2 text-xs text-slate-300">
+                              {review.body}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-slate-400">
+                              @{review.authorUsername} · {review.helpfulCount} helpful ·{' '}
+                              {formatShortDate(review.createdAtIso)}
+                            </p>
+                          </div>
+
+                          <div className="flex shrink-0 flex-wrap items-center gap-2">
+                            {review.gameSlug && (
+                              <a
+                                href={routeToPath({
+                                  page: 'game',
+                                  slug: review.gameSlug as GameSlug,
+                                })}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  onNavigate({
+                                    page: 'game',
+                                    slug: review.gameSlug as GameSlug,
+                                  });
+                                }}
+                                className="rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/[0.08]"
+                              >
+                                Game Page
+                              </a>
+                            )}
+                            {review.status !== 'hidden' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  requestReviewModeration(review, 'hidden')
+                                }
+                                className="rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-medium text-rose-200 hover:bg-rose-500/20"
+                              >
+                                Hide
+                              </button>
+                            )}
+                            {review.status !== 'removed' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  requestReviewModeration(review, 'removed')
+                                }
+                                className="rounded-md border border-rose-500/40 bg-rose-600/20 px-2.5 py-1.5 text-[11px] font-medium text-rose-100 hover:bg-rose-600/30"
+                              >
+                                Remove
+                              </button>
+                            )}
+                            {review.status !== 'published' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  requestReviewModeration(review, 'published')
+                                }
+                                className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/20"
+                              >
+                                Restore
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="py-8 text-center text-xs text-slate-400">
+                        No game reviews matched your filter.
+                      </p>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
         </section>
       </div>
 
@@ -1259,11 +2145,33 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
             <p className="mt-2 text-xs leading-relaxed text-slate-300">
               {confirmState.description}
             </p>
+            {confirmState.reasonLabel && (
+              <div className="mt-4">
+                <label
+                  htmlFor="admin-moderation-reason"
+                  className="block text-xs font-semibold text-slate-200"
+                >
+                  {confirmState.reasonLabel}
+                </label>
+                <input
+                  id="admin-moderation-reason"
+                  type="text"
+                  maxLength={300}
+                  value={confirmReason}
+                  onChange={(e) => setConfirmReason(e.target.value)}
+                  placeholder={confirmState.reasonPlaceholder ?? 'Reason...'}
+                  className="mt-1.5 h-9 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
+                />
+              </div>
+            )}
             <div className="mt-6 flex justify-end gap-2.5">
               <button
                 type="button"
                 disabled={confirmBusy}
-                onClick={() => setConfirmState(null)}
+                onClick={() => {
+                  setConfirmState(null);
+                  setConfirmReason('');
+                }}
                 className="rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
               >
                 Cancel

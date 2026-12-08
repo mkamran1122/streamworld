@@ -34,6 +34,11 @@ const NAV_ITEMS: Array<{ label: string; route: PageRoute; matchPages: string[] }
   { label: 'Trending', route: { page: 'videos' }, matchPages: ['videos', 'trending'] },
   { label: 'Games', route: { page: 'games' }, matchPages: ['games', 'game'] },
   {
+    label: 'Community',
+    route: { page: 'community' },
+    matchPages: ['community', 'communityPost'],
+  },
+  {
     label: 'Explore',
     route: { page: 'explore' },
     matchPages: ['explore', 'countries', 'country', 'creators'],

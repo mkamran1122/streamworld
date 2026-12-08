@@ -1,0 +1,2243 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  CornerDownRight,
+  Edit3,
+  Flame,
+  Flag,
+  Gamepad2,
+  Heart,
+  Loader2,
+  MessageSquare,
+  Plus,
+  RefreshCw,
+  Search,
+  Send,
+  Sparkles,
+  Trash2,
+  User as UserIcon,
+  X,
+} from 'lucide-react';
+import {
+  ReportContentModal,
+  type ReportTargetPayload,
+} from '../components/ReportContentModal';
+import { useAuth } from '../contexts/AuthContext';
+import { useEngagement } from '../contexts/EngagementContext';
+import {
+  COMMENT_BODY_MAX_LENGTH,
+  COMMUNITY_CATEGORIES,
+  createPostComment,
+  createCommunityPost,
+  deletePostComment,
+  deleteCommunityPost,
+  fetchCommunityPostById,
+  fetchCommunityPostsPage,
+  fetchPostCommentsPage,
+  fetchUserCommentReactions,
+  fetchUserPostReactions,
+  mapCommunityServiceError,
+  POST_BODY_MAX_LENGTH,
+  POST_TITLE_MAX_LENGTH,
+  toggleCommentLike,
+  togglePostLike,
+  updatePostComment,
+  updateCommunityPost,
+} from '../services/communityService';
+import { discoveryService } from '../services/youtubeService';
+import type {
+  CommunityCategory,
+  CommunityCommentItem,
+  CommunityPostItem,
+  CommunitySortOption,
+  PageRoute,
+} from '../types';
+import { formatPublicDate, formatRelativeTimestamp } from '../utils/format';
+import { routeToPath } from '../utils/routes';
+
+interface CommunityHubPageProps {
+  onNavigate: (route: PageRoute) => void;
+}
+
+interface CommunityPostDetailPageProps {
+  postId: string;
+  onNavigate: (route: PageRoute) => void;
+}
+
+interface PostFormState {
+  mode: 'create' | 'edit';
+  postId?: string;
+  title: string;
+  body: string;
+  category: CommunityCategory;
+  gameSlug: string;
+}
+
+function AuthorAvatar({
+  avatarUrl,
+  displayName,
+  size = 'md',
+}: {
+  avatarUrl?: string;
+  displayName: string;
+  size?: 'sm' | 'md';
+}) {
+  const [imgError, setImgError] = useState(false);
+  const initials =
+    displayName
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('') || 'SW';
+  const dim = size === 'sm' ? 'h-7 w-7 text-[11px]' : 'h-9 w-9 text-xs';
+
+  if (avatarUrl && !imgError) {
+    return (
+      <img
+        src={avatarUrl}
+        alt={`${displayName} avatar`}
+        onError={() => setImgError(true)}
+        className={`${dim} shrink-0 rounded-full border border-white/15 bg-[#090B10] object-cover`}
+      />
+    );
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      className={`${dim} flex shrink-0 items-center justify-center rounded-full border border-violet-500/30 bg-gradient-to-br from-violet-600/30 to-blue-600/30 font-display font-bold text-white`}
+    >
+      {initials}
+    </span>
+  );
+}
+
+function formatPostTimestamp(iso: string): string {
+  if (!iso) return 'Just now';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Recently';
+  return formatRelativeTimestamp(date) || formatPublicDate(date);
+}
+
+interface DeleteConfirmState {
+  title: string;
+  description: string;
+  onConfirm: () => Promise<void>;
+}
+
+function readCommunityFiltersFromSearch(): {
+  category: CommunityCategory | 'all';
+  gameSlug: string;
+  authorUid: string;
+  authorName: string;
+} {
+  if (typeof window === 'undefined') {
+    return { category: 'all', gameSlug: 'all', authorUid: '', authorName: '' };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const rawCategory = params.get('category') ?? 'all';
+  const validCategory = COMMUNITY_CATEGORIES.includes(rawCategory as CommunityCategory)
+    ? (rawCategory as CommunityCategory)
+    : 'all';
+  const rawGame = params.get('game') ?? 'all';
+  const validGame =
+    rawGame !== 'all' && discoveryService.getGameBySlug(rawGame) ? rawGame : 'all';
+
+  return {
+    category: validCategory,
+    gameSlug: validGame,
+    authorUid: (params.get('author') ?? '').trim(),
+    authorName: (params.get('authorName') ?? '').trim(),
+  };
+}
+
+export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
+  const { user, profile } = useAuth();
+  const { requireAuthPrompt } = useEngagement();
+  const games = useMemo(() => discoveryService.getAllGames(), []);
+
+  const initialQuery = useMemo(() => readCommunityFiltersFromSearch(), []);
+  const [sort, setSort] = useState<CommunitySortOption>('latest');
+  const [category, setCategory] = useState<CommunityCategory | 'all'>(
+    initialQuery.category
+  );
+  const [gameSlug, setGameSlug] = useState<string>(initialQuery.gameSlug);
+  const [authorUid, setAuthorUid] = useState<string>(initialQuery.authorUid);
+  const [authorName, setAuthorName] = useState<string>(initialQuery.authorName);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const [posts, setPosts] = useState<CommunityPostItem[]>([]);
+  const [likedPostIds, setLikedPostIds] = useState<Set<string>>(new Set());
+  const [cursor, setCursor] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [postForm, setPostForm] = useState<PostFormState | null>(null);
+  const [formSubmitting, setFormSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [reportTarget, setReportTarget] = useState<ReportTargetPayload | null>(null);
+
+  const syncUrlParams = useCallback(
+    (next: {
+      category?: CommunityCategory | 'all';
+      gameSlug?: string;
+      authorUid?: string;
+      authorName?: string;
+    }) => {
+      if (typeof window === 'undefined') return;
+      const params = new URLSearchParams();
+      if (next.category && next.category !== 'all') {
+        params.set('category', next.category);
+      }
+      if (next.gameSlug && next.gameSlug !== 'all') {
+        params.set('game', next.gameSlug);
+      }
+      if (next.authorUid) {
+        params.set('author', next.authorUid);
+        if (next.authorName) params.set('authorName', next.authorName);
+      }
+      const qs = params.toString();
+      const target = qs ? `/community?${qs}` : '/community';
+      const current = `${window.location.pathname}${window.location.search}`;
+      if (current !== target) {
+        window.history.replaceState(null, '', target);
+      }
+    },
+    []
+  );
+
+  const loadPosts = useCallback(
+    async (append = false) => {
+      if (append) {
+        setLoadingMore(true);
+      } else {
+        setLoading(true);
+        setError(null);
+      }
+
+      try {
+        const res = await fetchCommunityPostsPage({
+          sort,
+          category,
+          gameSlug,
+          authorUid: authorUid || undefined,
+          cursor: append ? cursor : null,
+          pageSize: 12,
+        });
+
+        const nextItems = append ? [...posts, ...res.items] : res.items;
+        setPosts(nextItems);
+        setCursor(res.lastDoc);
+        setHasMore(res.hasMore);
+
+        if (user?.uid && res.items.length > 0) {
+          const reacted = await fetchUserPostReactions(
+            user.uid,
+            res.items.map((p) => p.postId)
+          );
+          setLikedPostIds((prev) => {
+            const merged = append ? new Set(prev) : new Set<string>();
+            reacted.forEach((id) => merged.add(id));
+            return merged;
+          });
+        } else if (!append) {
+          setLikedPostIds(new Set());
+        }
+      } catch (err) {
+        setError(mapCommunityServiceError(err));
+      } finally {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    },
+    [authorUid, category, cursor, gameSlug, posts, sort, user?.uid]
+  );
+
+  useEffect(() => {
+    void loadPosts(false);
+    // Intentionally reset pagination when filter/sort/user changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sort, category, gameSlug, authorUid, user?.uid]);
+
+  const visiblePosts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return posts.filter((post) => {
+      // When gameSlug + category are both selected, Firestore filters gameSlug; enforce category here too
+      if (category !== 'all' && post.category !== category) {
+        return false;
+      }
+      if (gameSlug !== 'all' && post.gameSlug !== gameSlug) {
+        return false;
+      }
+      if (!q) return true;
+      return `${post.title} ${post.body} ${post.authorDisplayName} ${post.authorUsername} ${post.gameName} ${post.category}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [category, gameSlug, posts, searchQuery]);
+
+  const handleOpenCreateModal = () => {
+    if (!user) {
+      requireAuthPrompt('create a community discussion');
+      return;
+    }
+    setFormError(null);
+    setPostForm({
+      mode: 'create',
+      title: '',
+      body: '',
+      category: category === 'all' ? 'General Gaming' : category,
+      gameSlug: gameSlug === 'all' ? '' : gameSlug,
+    });
+  };
+
+  const handleOpenEditModal = (post: CommunityPostItem) => {
+    setFormError(null);
+    setPostForm({
+      mode: 'edit',
+      postId: post.postId,
+      title: post.title,
+      body: post.body,
+      category: post.category,
+      gameSlug: post.gameSlug,
+    });
+  };
+
+  const handleSubmitPostForm = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user || !postForm) return;
+
+    setFormSubmitting(true);
+    setFormError(null);
+
+    const matchedGame = postForm.gameSlug
+      ? discoveryService.getGameBySlug(postForm.gameSlug)
+      : undefined;
+
+    try {
+      if (postForm.mode === 'create') {
+        const created = await createCommunityPost({
+          user,
+          profile,
+          title: postForm.title,
+          body: postForm.body,
+          category: postForm.category,
+          gameSlug: matchedGame?.slug ?? '',
+          gameName: matchedGame?.name ?? '',
+        });
+        setPosts((prev) => [created, ...prev]);
+        setNotice('Discussion published to the Community Hub.');
+      } else if (postForm.postId) {
+        const updated = await updateCommunityPost({
+          postId: postForm.postId,
+          authorUid: user.uid,
+          title: postForm.title,
+          body: postForm.body,
+          category: postForm.category,
+          gameSlug: matchedGame?.slug ?? '',
+          gameName: matchedGame?.name ?? '',
+        });
+        setPosts((prev) =>
+          prev.map((p) =>
+            p.postId === postForm.postId
+              ? {
+                  ...p,
+                  ...updated,
+                }
+              : p
+          )
+        );
+        setNotice('Discussion updated.');
+      }
+      setPostForm(null);
+    } catch (err) {
+      setFormError(mapCommunityServiceError(err));
+    } finally {
+      setFormSubmitting(false);
+    }
+  };
+
+  const handleToggleLike = async (post: CommunityPostItem) => {
+    if (!user) {
+      requireAuthPrompt('like community discussions');
+      return;
+    }
+
+    const wasLiked = likedPostIds.has(post.postId);
+    const delta = wasLiked ? -1 : 1;
+
+    setLikedPostIds((prev) => {
+      const next = new Set(prev);
+      if (wasLiked) next.delete(post.postId);
+      else next.add(post.postId);
+      return next;
+    });
+    setPosts((prev) =>
+      prev.map((item) =>
+        item.postId === post.postId
+          ? {
+              ...item,
+              likeCount: Math.max(0, item.likeCount + delta),
+              engagementScore: Math.max(0, item.engagementScore + delta),
+            }
+          : item
+      )
+    );
+
+    try {
+      const result = await togglePostLike({ postId: post.postId, uid: user.uid });
+      setPosts((prev) =>
+        prev.map((item) =>
+          item.postId === post.postId
+            ? {
+                ...item,
+                likeCount: result.likeCount,
+                engagementScore: result.engagementScore,
+              }
+            : item
+        )
+      );
+    } catch (err) {
+      setLikedPostIds((prev) => {
+        const rollback = new Set(prev);
+        if (wasLiked) rollback.add(post.postId);
+        else rollback.delete(post.postId);
+        return rollback;
+      });
+      setPosts((prev) =>
+        prev.map((item) =>
+          item.postId === post.postId
+            ? {
+                ...item,
+                likeCount: post.likeCount,
+                engagementScore: post.engagementScore,
+              }
+            : item
+        )
+      );
+      setError(mapCommunityServiceError(err));
+    }
+  };
+
+  const handleRequestDeletePost = (post: CommunityPostItem) => {
+    setDeleteConfirm({
+      title: 'Delete discussion?',
+      description: `Permanently delete "${post.title}"? This action cannot be undone.`,
+      onConfirm: async () => {
+        await deleteCommunityPost(post.postId);
+        setPosts((prev) => prev.filter((item) => item.postId !== post.postId));
+        setNotice('Discussion deleted.');
+      },
+    });
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
+      {/* Header */}
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <MessageSquare className="h-5 w-5 text-violet-400" aria-hidden="true" />
+            <h1 className="font-display text-3xl font-bold tracking-tight text-white">
+              Community Hub
+            </h1>
+          </div>
+          <p className="mt-2 max-w-2xl text-sm text-slate-400">
+            Discuss favorite games, share strategies, find teammates, and follow player
+            conversations across StreamWorld.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => void loadPosts(false)}
+            disabled={loading}
+            aria-label="Refresh discussions"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-[#10141F] px-3.5 text-xs font-semibold text-slate-200 transition-colors hover:border-violet-500/40 hover:text-white disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            Refresh
+          </button>
+          <button
+            type="button"
+            onClick={handleOpenCreateModal}
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-4 text-xs font-semibold text-white transition-opacity hover:opacity-95"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Create Discussion
+          </button>
+        </div>
+      </div>
+
+      {/* Filters Bar */}
+      <div className="space-y-4 rounded-xl border border-white/[0.08] bg-[#10141F] p-4 sm:p-5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          {/* Sort Tabs */}
+          <div className="flex items-center gap-2" role="group" aria-label="Sort discussions">
+            <button
+              type="button"
+              onClick={() => setSort('latest')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                sort === 'latest'
+                  ? 'bg-violet-600 text-white'
+                  : 'border border-white/10 bg-[#090B10] text-slate-300 hover:text-white'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              Latest Discussions
+            </button>
+            <button
+              type="button"
+              onClick={() => setSort('trending')}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                sort === 'trending'
+                  ? 'bg-violet-600 text-white'
+                  : 'border border-white/10 bg-[#090B10] text-slate-300 hover:text-white'
+              }`}
+            >
+              <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+              Trending
+            </button>
+          </div>
+
+          {/* Search & Game Filter */}
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <div className="relative flex-1 sm:w-64">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search discussions..."
+                aria-label="Search community discussions"
+                className="h-9 w-full rounded-lg border border-white/10 bg-[#090B10] pr-3 pl-9 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
+              />
+            </div>
+
+            <select
+              value={gameSlug}
+              onChange={(e) => {
+                const nextSlug = e.target.value;
+                setGameSlug(nextSlug);
+                syncUrlParams({ category, gameSlug: nextSlug, authorUid, authorName });
+              }}
+              aria-label="Filter discussions by game"
+              className="h-9 rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs text-slate-200 focus:border-violet-500 focus:outline-none"
+            >
+              <option value="all">All 40 Games</option>
+              {games.map((g) => (
+                <option key={g.slug} value={g.slug}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Category Filter Tabs */}
+        <div
+          className="flex flex-wrap gap-2 border-t border-white/[0.06] pt-3"
+          role="group"
+          aria-label="Filter discussions by category"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setCategory('all');
+              syncUrlParams({ category: 'all', gameSlug, authorUid, authorName });
+            }}
+            className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+              category === 'all'
+                ? 'border-violet-500/60 bg-violet-600/20 text-white'
+                : 'border-white/10 bg-[#090B10] text-slate-300 hover:border-white/20 hover:text-white'
+            }`}
+          >
+            All Topics
+          </button>
+          {COMMUNITY_CATEGORIES.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => {
+                setCategory(cat);
+                syncUrlParams({ category: cat, gameSlug, authorUid, authorName });
+              }}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                category === cat
+                  ? 'border-violet-500/60 bg-violet-600/20 text-white'
+                  : 'border-white/10 bg-[#090B10] text-slate-300 hover:border-white/20 hover:text-white'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        {authorUid && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-xs text-violet-200">
+            <span>
+              Filtering discussions by creator:{' '}
+              <strong>{authorName || authorUid}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthorUid('');
+                setAuthorName('');
+                syncUrlParams({ category, gameSlug, authorUid: '', authorName: '' });
+              }}
+              className="font-semibold underline hover:text-white"
+            >
+              Clear creator filter
+            </button>
+          </div>
+        )}
+      </div>
+
+      {notice && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-emerald-200"
+        >
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+            {notice}
+          </span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="Dismiss notice"
+            className="underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-200"
+        >
+          <span className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+            {error}
+          </span>
+          <button
+            type="button"
+            onClick={() => void loadPosts(false)}
+            className="rounded border border-rose-400/30 px-2.5 py-1 font-semibold hover:bg-rose-500/20"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* Discussions List */}
+      {loading ? (
+        <div className="space-y-4">
+          {[0, 1, 2, 3].map((idx) => (
+            <div
+              key={idx}
+              className="h-40 animate-pulse rounded-xl border border-white/[0.08] bg-[#10141F]"
+            />
+          ))}
+        </div>
+      ) : visiblePosts.length > 0 ? (
+        <div className="space-y-4">
+          <h2 className="sr-only">Community Discussions</h2>
+          {visiblePosts.map((post) => {
+            const isAuthor = Boolean(user?.uid && post.authorUid === user.uid);
+            const liked = likedPostIds.has(post.postId);
+
+            return (
+              <article
+                key={post.id}
+                className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5 transition-colors hover:border-white/15"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <AuthorAvatar
+                      avatarUrl={post.authorAvatarUrl}
+                      displayName={post.authorDisplayName}
+                    />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <a
+                          href={routeToPath({
+                            page: 'publicProfile',
+                            username: post.authorUsername,
+                          })}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            onNavigate({
+                              page: 'publicProfile',
+                              username: post.authorUsername,
+                            });
+                          }}
+                          className="font-semibold text-white hover:text-violet-300"
+                        >
+                          {post.authorDisplayName}
+                        </a>
+                        <span className="text-slate-400">@{post.authorUsername}</span>
+                        <span aria-hidden="true" className="text-slate-600">
+                          ·
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthorUid(post.authorUid);
+                            setAuthorName(post.authorDisplayName);
+                            syncUrlParams({
+                              category,
+                              gameSlug,
+                              authorUid: post.authorUid,
+                              authorName: post.authorDisplayName,
+                            });
+                          }}
+                          className="text-slate-400 hover:text-violet-300"
+                        >
+                          Filter posts
+                        </button>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-slate-400">
+                        {post.category}
+                        {post.gameName ? ` · ${post.gameName}` : ''} ·{' '}
+                        {formatPostTimestamp(post.createdAtIso)}
+                        {post.editedAtIso ? ' (edited)' : ''}
+                      </p>
+                    </div>
+                  </div>
+
+                  {post.gameSlug && (
+                    <a
+                      href={routeToPath({
+                        page: 'game',
+                        slug: post.gameSlug as CommunityPostItem['gameSlug'] &
+                          never,
+                      })}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        const matched = discoveryService.getGameBySlug(post.gameSlug);
+                        if (matched) {
+                          onNavigate({ page: 'game', slug: matched.slug });
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#090B10] px-2.5 py-1 text-[11px] font-medium text-violet-300 hover:border-violet-500/40 hover:text-white"
+                    >
+                      <Gamepad2 className="h-3 w-3" aria-hidden="true" />
+                      {post.gameName || post.gameSlug}
+                    </a>
+                  )}
+                </div>
+
+                <h3 className="mt-4 font-display text-lg font-bold text-white">
+                  <a
+                    href={routeToPath({ page: 'communityPost', postId: post.postId })}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate({ page: 'communityPost', postId: post.postId });
+                    }}
+                    className="transition-colors hover:text-violet-300"
+                  >
+                    {post.title}
+                  </a>
+                </h3>
+
+                <p className="mt-2 line-clamp-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-300">
+                  {post.body}
+                </p>
+
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-3.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleLike(post)}
+                      aria-pressed={liked}
+                      className={`tabular-nums inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        liked
+                          ? 'border-rose-500/40 bg-rose-500/15 text-rose-200'
+                          : 'border-white/10 bg-[#090B10] text-slate-300 hover:border-white/20 hover:text-white'
+                      }`}
+                    >
+                      <Heart
+                        className={`h-3.5 w-3.5 ${liked ? 'fill-current' : ''}`}
+                        aria-hidden="true"
+                      />
+                      <span>{post.likeCount}</span>
+                    </button>
+
+                    <a
+                      href={routeToPath({ page: 'communityPost', postId: post.postId })}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onNavigate({ page: 'communityPost', postId: post.postId });
+                      }}
+                      className="tabular-nums inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#090B10] px-3 py-1.5 text-xs font-semibold text-slate-300 transition-colors hover:border-violet-500/40 hover:text-white"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        {post.commentCount}{' '}
+                        {post.commentCount === 1 ? 'Comment' : 'Comments'}
+                      </span>
+                    </a>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {isAuthor ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditModal(post)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/[0.08]"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRequestDeletePost(post)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-medium text-rose-200 hover:bg-rose-500/20"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          Delete
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!user) {
+                            requireAuthPrompt('report community discussions');
+                            return;
+                          }
+                          setReportTarget({
+                            targetType: 'post',
+                            targetId: post.postId,
+                            targetAuthorUid: post.authorUid,
+                            targetAuthorName: post.authorDisplayName,
+                            targetPreview: post.title,
+                          });
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:border-rose-500/30 hover:text-rose-200"
+                      >
+                        <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                        Report
+                      </button>
+                    )}
+                    <a
+                      href={routeToPath({ page: 'communityPost', postId: post.postId })}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onNavigate({ page: 'communityPost', postId: post.postId });
+                      }}
+                      className="rounded-lg bg-violet-600/90 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500"
+                    >
+                      Open Discussion
+                    </a>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+
+          {hasMore && (
+            <div className="flex justify-center pt-4">
+              <button
+                type="button"
+                onClick={() => void loadPosts(true)}
+                disabled={loadingMore}
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/15 bg-[#10141F] px-5 text-xs font-semibold text-white transition-colors hover:border-violet-500/50 disabled:opacity-50"
+              >
+                {loadingMore && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {loadingMore ? 'Loading more...' : 'Load More Discussions'}
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-10 text-center">
+          <MessageSquare className="mx-auto h-9 w-9 text-slate-500" aria-hidden="true" />
+          <h2 className="mt-4 font-display text-lg font-bold text-white">
+            No discussions found yet
+          </h2>
+          <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-400">
+            {searchQuery || category !== 'all' || gameSlug !== 'all' || authorUid
+              ? 'No published discussions match the active filters. Try resetting your filters or starting a new topic.'
+              : 'Start the first conversation in StreamWorld Community! Share tips, match recaps, or team requests.'}
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+            {(searchQuery || category !== 'all' || gameSlug !== 'all' || authorUid) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCategory('all');
+                  setGameSlug('all');
+                  setAuthorUid('');
+                  setAuthorName('');
+                  setSearchQuery('');
+                  syncUrlParams({});
+                }}
+                className="rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+              >
+                Reset Filters
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleOpenCreateModal}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Create Discussion
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Create / Edit Discussion Modal */}
+      {postForm && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="discussion-form-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl border border-white/15 bg-[#10141F] p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-white/[0.08] pb-4">
+              <div>
+                <h2
+                  id="discussion-form-title"
+                  className="font-display text-lg font-bold text-white"
+                >
+                  {postForm.mode === 'create'
+                    ? 'Start a Community Discussion'
+                    : 'Edit Discussion'}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-400">
+                  Posts are published publicly under your StreamWorld gamer profile.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPostForm(null)}
+                aria-label="Close discussion editor"
+                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitPostForm} className="mt-4 space-y-4">
+              {formError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                  <span>{formError}</span>
+                </div>
+              )}
+
+              <div>
+                <div className="flex items-center justify-between text-xs">
+                  <label htmlFor="post-title" className="font-semibold text-slate-200">
+                    Title
+                  </label>
+                  <span className="tabular-nums text-[11px] text-slate-500">
+                    {postForm.title.length}/{POST_TITLE_MAX_LENGTH}
+                  </span>
+                </div>
+                <input
+                  id="post-title"
+                  type="text"
+                  required
+                  minLength={3}
+                  maxLength={POST_TITLE_MAX_LENGTH}
+                  value={postForm.title}
+                  onChange={(e) =>
+                    setPostForm((prev) =>
+                      prev ? { ...prev, title: e.target.value } : prev
+                    )
+                  }
+                  placeholder="e.g. Best loadouts for ranked play right now"
+                  className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-sm text-white placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="post-category"
+                    className="block text-xs font-semibold text-slate-200"
+                  >
+                    Category
+                  </label>
+                  <select
+                    id="post-category"
+                    value={postForm.category}
+                    onChange={(e) =>
+                      setPostForm((prev) =>
+                        prev
+                          ? { ...prev, category: e.target.value as CommunityCategory }
+                          : prev
+                      )
+                    }
+                    className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs text-slate-100 focus:border-violet-500 focus:outline-none"
+                  >
+                    {COMMUNITY_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="post-game"
+                    className="block text-xs font-semibold text-slate-200"
+                  >
+                    Related Game (optional)
+                  </label>
+                  <select
+                    id="post-game"
+                    value={postForm.gameSlug}
+                    onChange={(e) =>
+                      setPostForm((prev) =>
+                        prev ? { ...prev, gameSlug: e.target.value } : prev
+                      )
+                    }
+                    className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs text-slate-100 focus:border-violet-500 focus:outline-none"
+                  >
+                    <option value="">None / General</option>
+                    {games.map((g) => (
+                      <option key={g.slug} value={g.slug}>
+                        {g.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between text-xs">
+                  <label htmlFor="post-body" className="font-semibold text-slate-200">
+                    Discussion Details
+                  </label>
+                  <span className="tabular-nums text-[11px] text-slate-500">
+                    {postForm.body.length}/{POST_BODY_MAX_LENGTH}
+                  </span>
+                </div>
+                <textarea
+                  id="post-body"
+                  required
+                  rows={6}
+                  maxLength={POST_BODY_MAX_LENGTH}
+                  value={postForm.body}
+                  onChange={(e) =>
+                    setPostForm((prev) =>
+                      prev ? { ...prev, body: e.target.value } : prev
+                    )
+                  }
+                  placeholder="Share your thoughts, tactics, or questions with the community..."
+                  className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2.5 border-t border-white/[0.08] pt-4">
+                <button
+                  type="button"
+                  disabled={formSubmitting}
+                  onClick={() => setPostForm(null)}
+                  className="rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={formSubmitting}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-5 py-2 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-50"
+                >
+                  {formSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {postForm.mode === 'create' ? 'Publish Discussion' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteConfirm && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-post-confirm-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-sm rounded-xl border border-white/15 bg-[#10141F] p-6 shadow-2xl">
+            <h2
+              id="delete-post-confirm-title"
+              className="font-display text-base font-bold text-white"
+            >
+              {deleteConfirm.title}
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-slate-300">
+              {deleteConfirm.description}
+            </p>
+            <div className="mt-5 flex justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={() => setDeleteConfirm(null)}
+                className="rounded-lg border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={async () => {
+                  setDeleteBusy(true);
+                  try {
+                    await deleteConfirm.onConfirm();
+                    setDeleteConfirm(null);
+                  } catch (err) {
+                    setError(mapCommunityServiceError(err));
+                    setDeleteConfirm(null);
+                  } finally {
+                    setDeleteBusy(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
+              >
+                {deleteBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ReportContentModal
+        target={reportTarget}
+        onClose={() => setReportTarget(null)}
+        onSubmitted={() => setNotice('Report submitted to StreamWorld moderation.')}
+      />
+    </div>
+  );
+}
+
+export function CommunityPostDetailPage({
+  postId,
+  onNavigate,
+}: CommunityPostDetailPageProps) {
+  const { user, profile } = useAuth();
+  const { requireAuthPrompt } = useEngagement();
+  const games = useMemo(() => discoveryService.getAllGames(), []);
+
+  const [post, setPost] = useState<CommunityPostItem | null>(null);
+  const [postLiked, setPostLiked] = useState(false);
+  const [comments, setComments] = useState<CommunityCommentItem[]>([]);
+  const [likedCommentIds, setLikedCommentIds] = useState<Set<string>>(new Set());
+  const [commentsCursor, setCommentsCursor] =
+    useState<QueryDocumentSnapshot<DocumentData> | null>(null);
+  const [hasMoreComments, setHasMoreComments] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadingMoreComments, setLoadingMoreComments] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Post edit modal
+  const [editPostOpen, setEditPostOpen] = useState(false);
+  const [editPostTitle, setEditPostTitle] = useState('');
+  const [editPostBody, setEditPostBody] = useState('');
+  const [editPostCategory, setEditPostCategory] =
+    useState<CommunityCategory>('General Gaming');
+  const [editPostGameSlug, setEditPostGameSlug] = useState('');
+  const [savingPost, setSavingPost] = useState(false);
+
+  // Comment & reply composers
+  const [newCommentBody, setNewCommentBody] = useState('');
+  const [postingComment, setPostingComment] = useState(false);
+  const [replyingToId, setReplyingToId] = useState<string | null>(null);
+  const [replyBody, setReplyBody] = useState('');
+  const [postingReply, setPostingReply] = useState(false);
+
+  // Comment edit inline
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editingCommentBody, setEditingCommentBody] = useState('');
+  const [savingCommentEdit, setSavingCommentEdit] = useState(false);
+
+  const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [reportTarget, setReportTarget] = useState<ReportTargetPayload | null>(null);
+
+  const loadThread = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const loadedPost = await fetchCommunityPostById(postId);
+      setPost(loadedPost);
+      if (!loadedPost) {
+        setComments([]);
+        setPostLiked(false);
+        return;
+      }
+
+      if (typeof document !== 'undefined') {
+        document.title = `${loadedPost.title} | StreamWorld Community`;
+      }
+
+      const commentsPage = await fetchPostCommentsPage({ postId, pageSize: 25 });
+      setComments(commentsPage.items);
+      setCommentsCursor(commentsPage.lastDoc);
+      setHasMoreComments(commentsPage.hasMore);
+
+      if (user?.uid) {
+        const [postReacted, commentReacted] = await Promise.all([
+          fetchUserPostReactions(user.uid, [postId]),
+          fetchUserCommentReactions(
+            postId,
+            user.uid,
+            commentsPage.items.map((c) => c.commentId)
+          ),
+        ]);
+        setPostLiked(postReacted.has(postId));
+        setLikedCommentIds(commentReacted);
+      } else {
+        setPostLiked(false);
+        setLikedCommentIds(new Set());
+      }
+    } catch (err) {
+      setError(mapCommunityServiceError(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [postId, user?.uid]);
+
+  useEffect(() => {
+    void loadThread();
+  }, [loadThread]);
+
+  const handleLoadMoreComments = async () => {
+    if (!post || !hasMoreComments || loadingMoreComments) return;
+    setLoadingMoreComments(true);
+    try {
+      const next = await fetchPostCommentsPage({
+        postId: post.postId,
+        cursor: commentsCursor,
+        pageSize: 25,
+      });
+      setComments((prev) => [...prev, ...next.items]);
+      setCommentsCursor(next.lastDoc);
+      setHasMoreComments(next.hasMore);
+
+      if (user?.uid && next.items.length > 0) {
+        const reacted = await fetchUserCommentReactions(
+          post.postId,
+          user.uid,
+          next.items.map((c) => c.commentId)
+        );
+        setLikedCommentIds((prev) => {
+          const merged = new Set(prev);
+          reacted.forEach((id) => merged.add(id));
+          return merged;
+        });
+      }
+    } catch (err) {
+      setError(mapCommunityServiceError(err));
+    } finally {
+      setLoadingMoreComments(false);
+    }
+  };
+
+  const handleTogglePostLike = async () => {
+    if (!post) return;
+    if (!user) {
+      requireAuthPrompt('like community discussions');
+      return;
+    }
+
+    const wasLiked = postLiked;
+    const delta = wasLiked ? -1 : 1;
+    setPostLiked(!wasLiked);
+    setPost((prev) =>
+      prev
+        ? {
+            ...prev,
+            likeCount: Math.max(0, prev.likeCount + delta),
+            engagementScore: Math.max(0, prev.engagementScore + delta),
+          }
+        : prev
+    );
+
+    try {
+      const result = await togglePostLike({ postId: post.postId, uid: user.uid });
+      setPostLiked(result.liked);
+      setPost((prev) =>
+        prev
+          ? {
+              ...prev,
+              likeCount: result.likeCount,
+              engagementScore: result.engagementScore,
+            }
+          : prev
+      );
+    } catch (err) {
+      setPostLiked(wasLiked);
+      setPost((prev) =>
+        prev
+          ? {
+              ...prev,
+              likeCount: post.likeCount,
+              engagementScore: post.engagementScore,
+            }
+          : prev
+      );
+      setError(mapCommunityServiceError(err));
+    }
+  };
+
+  const handleSavePostEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user || !post) return;
+    setSavingPost(true);
+    setError(null);
+    const matchedGame = editPostGameSlug
+      ? discoveryService.getGameBySlug(editPostGameSlug)
+      : undefined;
+
+    try {
+      const updated = await updateCommunityPost({
+        postId: post.postId,
+        authorUid: user.uid,
+        title: editPostTitle,
+        body: editPostBody,
+        category: editPostCategory,
+        gameSlug: matchedGame?.slug ?? '',
+        gameName: matchedGame?.name ?? '',
+      });
+      setPost((prev) => (prev ? { ...prev, ...updated } : prev));
+      setEditPostOpen(false);
+      setNotice('Discussion updated.');
+    } catch (err) {
+      setError(mapCommunityServiceError(err));
+    } finally {
+      setSavingPost(false);
+    }
+  };
+
+  const handleCreateComment = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!post) return;
+    if (!user) {
+      requireAuthPrompt('comment on community discussions');
+      return;
+    }
+
+    setPostingComment(true);
+    setError(null);
+    try {
+      const result = await createPostComment({
+        postId: post.postId,
+        user,
+        profile,
+        body: newCommentBody,
+      });
+      setComments((prev) => [...prev, result.comment]);
+      setPost((prev) =>
+        prev ? { ...prev, commentCount: result.nextCommentCount } : prev
+      );
+      setNewCommentBody('');
+    } catch (err) {
+      setError(mapCommunityServiceError(err));
+    } finally {
+      setPostingComment(false);
+    }
+  };
+
+  const handleCreateReply = async (e: FormEvent, parentId: string) => {
+    e.preventDefault();
+    if (!post) return;
+    if (!user) {
+      requireAuthPrompt('reply to comments');
+      return;
+    }
+
+    setPostingReply(true);
+    setError(null);
+    try {
+      const result = await createPostComment({
+        postId: post.postId,
+        parentCommentId: parentId,
+        user,
+        profile,
+        body: replyBody,
+      });
+      setComments((prev) => [...prev, result.comment]);
+      setPost((prev) =>
+        prev ? { ...prev, commentCount: result.nextCommentCount } : prev
+      );
+      setReplyBody('');
+      setReplyingToId(null);
+    } catch (err) {
+      setError(mapCommunityServiceError(err));
+    } finally {
+      setPostingReply(false);
+    }
+  };
+
+  const handleSaveCommentEdit = async (e: FormEvent, commentId: string) => {
+    e.preventDefault();
+    if (!post || !user) return;
+    setSavingCommentEdit(true);
+    setError(null);
+    try {
+      const updated = await updatePostComment({
+        postId: post.postId,
+        commentId,
+        body: editingCommentBody,
+      });
+      setComments((prev) =>
+        prev.map((c) => (c.commentId === commentId ? { ...c, ...updated } : c))
+      );
+      setEditingCommentId(null);
+      setEditingCommentBody('');
+    } catch (err) {
+      setError(mapCommunityServiceError(err));
+    } finally {
+      setSavingCommentEdit(false);
+    }
+  };
+
+  const handleToggleCommentLike = async (comment: CommunityCommentItem) => {
+    if (!post) return;
+    if (!user) {
+      requireAuthPrompt('like comments');
+      return;
+    }
+
+    const wasLiked = likedCommentIds.has(comment.commentId);
+    const delta = wasLiked ? -1 : 1;
+
+    setLikedCommentIds((prev) => {
+      const next = new Set(prev);
+      if (wasLiked) next.delete(comment.commentId);
+      else next.add(comment.commentId);
+      return next;
+    });
+    setComments((prev) =>
+      prev.map((c) =>
+        c.commentId === comment.commentId
+          ? { ...c, likeCount: Math.max(0, c.likeCount + delta) }
+          : c
+      )
+    );
+
+    try {
+      const res = await toggleCommentLike({
+        postId: post.postId,
+        commentId: comment.commentId,
+        uid: user.uid,
+      });
+      setComments((prev) =>
+        prev.map((c) =>
+          c.commentId === comment.commentId ? { ...c, likeCount: res.likeCount } : c
+        )
+      );
+    } catch (err) {
+      setLikedCommentIds((prev) => {
+        const rollback = new Set(prev);
+        if (wasLiked) rollback.add(comment.commentId);
+        else rollback.delete(comment.commentId);
+        return rollback;
+      });
+      setComments((prev) =>
+        prev.map((c) =>
+          c.commentId === comment.commentId ? { ...c, likeCount: comment.likeCount } : c
+        )
+      );
+      setError(mapCommunityServiceError(err));
+    }
+  };
+
+  const { topLevelComments, repliesByParentId, orphanReplies } = useMemo(() => {
+    const tops: CommunityCommentItem[] = [];
+    const topIds = new Set<string>();
+    const map = new Map<string, CommunityCommentItem[]>();
+    const orphans: CommunityCommentItem[] = [];
+
+    for (const c of comments) {
+      if (!c.parentCommentId) {
+        tops.push(c);
+        topIds.add(c.commentId);
+      }
+    }
+
+    for (const c of comments) {
+      if (c.parentCommentId) {
+        if (topIds.has(c.parentCommentId)) {
+          const arr = map.get(c.parentCommentId) ?? [];
+          arr.push(c);
+          map.set(c.parentCommentId, arr);
+        } else {
+          orphans.push(c);
+        }
+      }
+    }
+
+    return { topLevelComments: tops, repliesByParentId: map, orphanReplies: orphans };
+  }, [comments]);
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-4xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
+        <div className="h-56 animate-pulse rounded-xl border border-white/[0.08] bg-[#10141F]" />
+        <div className="h-44 animate-pulse rounded-xl border border-white/[0.08] bg-[#10141F]" />
+      </div>
+    );
+  }
+
+  if (!post) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-16 text-center sm:px-6">
+        <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-8">
+          <MessageSquare className="mx-auto h-9 w-9 text-slate-500" aria-hidden="true" />
+          <h1 className="mt-4 font-display text-2xl font-bold text-white">
+            Discussion unavailable
+          </h1>
+          <p className="mt-2 text-sm text-slate-400">
+            This community discussion may have been deleted or removed by moderation.
+          </p>
+          <a
+            href={routeToPath({ page: 'community' })}
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate({ page: 'community' });
+            }}
+            className="mt-6 inline-block rounded-lg bg-violet-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-violet-500"
+          >
+            Back to Community Hub
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  const isPostAuthor = Boolean(user?.uid && post.authorUid === user.uid);
+
+  const renderCommentCard = (comment: CommunityCommentItem, isReply = false) => {
+    const isCommentAuthor = Boolean(user?.uid && comment.authorUid === user.uid);
+    const liked = likedCommentIds.has(comment.commentId);
+    const isEditing = editingCommentId === comment.commentId;
+
+    return (
+      <article
+        key={comment.commentId}
+        className={`rounded-xl border border-white/[0.07] p-4 ${
+          isReply ? 'ml-6 bg-[#090B10]/90 sm:ml-10' : 'bg-[#090B10]/60'
+        }`}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <AuthorAvatar
+              avatarUrl={comment.authorAvatarUrl}
+              displayName={comment.authorDisplayName}
+              size="sm"
+            />
+            <div>
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <a
+                  href={routeToPath({
+                    page: 'publicProfile',
+                    username: comment.authorUsername,
+                  })}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate({
+                      page: 'publicProfile',
+                      username: comment.authorUsername,
+                    });
+                  }}
+                  className="font-semibold text-white hover:text-violet-300"
+                >
+                  {comment.authorDisplayName}
+                </a>
+                <span className="text-slate-400">@{comment.authorUsername}</span>
+                <span aria-hidden="true" className="text-slate-600">
+                  ·
+                </span>
+                <span className="text-[11px] text-slate-400">
+                  {formatPostTimestamp(comment.createdAtIso)}
+                  {comment.editedAtIso ? ' (edited)' : ''}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {isEditing ? (
+          <form
+            onSubmit={(e) => void handleSaveCommentEdit(e, comment.commentId)}
+            className="mt-3 space-y-2.5"
+          >
+            <textarea
+              rows={3}
+              required
+              maxLength={COMMENT_BODY_MAX_LENGTH}
+              value={editingCommentBody}
+              onChange={(e) => setEditingCommentBody(e.target.value)}
+              className="w-full rounded-lg border border-white/10 bg-[#10141F] px-3 py-2 text-xs text-slate-100 focus:border-violet-500 focus:outline-none"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingCommentId(null)}
+                className="rounded-lg border border-white/15 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/[0.06]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingCommentEdit}
+                className="inline-flex items-center gap-1 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+              >
+                {savingCommentEdit && <Loader2 className="h-3 w-3 animate-spin" />}
+                Save
+              </button>
+            </div>
+          </form>
+        ) : (
+          <p className="mt-2.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200">
+            {comment.body}
+          </p>
+        )}
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleToggleCommentLike(comment)}
+            aria-pressed={liked}
+            className={`tabular-nums inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+              liked
+                ? 'border-rose-500/40 bg-rose-500/15 text-rose-200'
+                : 'border-white/10 bg-[#10141F] text-slate-300 hover:text-white'
+            }`}
+          >
+            <Heart
+              className={`h-3 w-3 ${liked ? 'fill-current' : ''}`}
+              aria-hidden="true"
+            />
+            <span>{comment.likeCount}</span>
+          </button>
+
+          {!isReply && (
+            <button
+              type="button"
+              onClick={() => {
+                if (!user) {
+                  requireAuthPrompt('reply to comments');
+                  return;
+                }
+                setReplyBody('');
+                setReplyingToId((prev) =>
+                  prev === comment.commentId ? null : comment.commentId
+                );
+              }}
+              className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#10141F] px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:text-white"
+            >
+              <CornerDownRight className="h-3 w-3" aria-hidden="true" />
+              Reply
+            </button>
+          )}
+
+          {isCommentAuthor ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingCommentId(comment.commentId);
+                  setEditingCommentBody(comment.body);
+                }}
+                className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-[11px] text-slate-300 hover:text-white"
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setDeleteConfirm({
+                    title: 'Delete comment?',
+                    description: 'Permanently delete your comment from this discussion?',
+                    onConfirm: async () => {
+                      const nextCount = await deletePostComment({
+                        postId: post.postId,
+                        commentId: comment.commentId,
+                      });
+                      setComments((prev) =>
+                        prev.filter((c) => c.commentId !== comment.commentId)
+                      );
+                      setPost((prev) =>
+                        prev ? { ...prev, commentCount: nextCount } : prev
+                      );
+                    },
+                  })
+                }
+                className="rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-1 text-[11px] text-rose-200 hover:bg-rose-500/20"
+              >
+                Delete
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                if (!user) {
+                  requireAuthPrompt('report comments');
+                  return;
+                }
+                setReportTarget({
+                  targetType: 'comment',
+                  targetId: comment.commentId,
+                  parentId: post.postId,
+                  targetAuthorUid: comment.authorUid,
+                  targetAuthorName: comment.authorDisplayName,
+                  targetPreview: comment.body,
+                });
+              }}
+              className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-[11px] text-slate-300 hover:border-rose-500/30 hover:text-rose-200"
+            >
+              <Flag className="h-3 w-3" aria-hidden="true" />
+              Report
+            </button>
+          )}
+        </div>
+
+        {!isReply && replyingToId === comment.commentId && (
+          <form
+            onSubmit={(e) => void handleCreateReply(e, comment.commentId)}
+            className="mt-3 space-y-2 border-t border-white/[0.06] pt-3"
+          >
+            <textarea
+              rows={2}
+              required
+              maxLength={COMMENT_BODY_MAX_LENGTH}
+              value={replyBody}
+              onChange={(e) => setReplyBody(e.target.value)}
+              placeholder={`Reply to ${comment.authorDisplayName}...`}
+              className="w-full rounded-lg border border-white/10 bg-[#10141F] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setReplyingToId(null)}
+                className="rounded-lg border border-white/15 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/[0.06]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={postingReply}
+                className="inline-flex items-center gap-1 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+              >
+                {postingReply && <Loader2 className="h-3 w-3 animate-spin" />}
+                Post Reply
+              </button>
+            </div>
+          </form>
+        )}
+      </article>
+    );
+  };
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
+      <a
+        href={routeToPath({ page: 'community' })}
+        onClick={(e) => {
+          e.preventDefault();
+          onNavigate({ page: 'community' });
+        }}
+        className="inline-flex items-center gap-2 text-sm font-medium text-slate-400 transition-colors hover:text-white"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        Back to Community Hub
+      </a>
+
+      {notice && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-emerald-200"
+        >
+          <span>{notice}</span>
+          <button type="button" onClick={() => setNotice(null)} className="underline">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-200"
+        >
+          <span>{error}</span>
+          <button type="button" onClick={() => setError(null)} className="underline">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Full Discussion Article */}
+      <article className="rounded-xl border border-white/[0.08] bg-[#10141F] p-6 sm:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <AuthorAvatar
+              avatarUrl={post.authorAvatarUrl}
+              displayName={post.authorDisplayName}
+            />
+            <div>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <a
+                  href={routeToPath({
+                    page: 'publicProfile',
+                    username: post.authorUsername,
+                  })}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate({
+                      page: 'publicProfile',
+                      username: post.authorUsername,
+                    });
+                  }}
+                  className="font-semibold text-white hover:text-violet-300"
+                >
+                  {post.authorDisplayName}
+                </a>
+                <span className="text-slate-400">@{post.authorUsername}</span>
+              </div>
+              <p className="mt-0.5 text-[11px] text-slate-400">
+                {post.category} · {formatPostTimestamp(post.createdAtIso)}
+                {post.editedAtIso ? ' (edited)' : ''}
+              </p>
+            </div>
+          </div>
+
+          {post.gameSlug && (
+            <a
+              href={routeToPath({
+                page: 'game',
+                slug: post.gameSlug as CommunityPostItem['gameSlug'] & never,
+              })}
+              onClick={(e) => {
+                e.preventDefault();
+                const matched = discoveryService.getGameBySlug(post.gameSlug);
+                if (matched) onNavigate({ page: 'game', slug: matched.slug });
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#090B10] px-3 py-1.5 text-xs font-medium text-violet-300 hover:border-violet-500/40 hover:text-white"
+            >
+              <Gamepad2 className="h-3.5 w-3.5" aria-hidden="true" />
+              {post.gameName || post.gameSlug}
+            </a>
+          )}
+        </div>
+
+        <h1 className="mt-5 font-display text-2xl font-bold text-white sm:text-3xl">
+          {post.title}
+        </h1>
+
+        <div className="mt-4 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200">
+          {post.body}
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void handleTogglePostLike()}
+              aria-pressed={postLiked}
+              className={`tabular-nums inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                postLiked
+                  ? 'border-rose-500/40 bg-rose-500/15 text-rose-200'
+                  : 'border-white/10 bg-[#090B10] text-slate-300 hover:text-white'
+              }`}
+            >
+              <Heart
+                className={`h-4 w-4 ${postLiked ? 'fill-current' : ''}`}
+                aria-hidden="true"
+              />
+              <span>
+                {post.likeCount} {post.likeCount === 1 ? 'Like' : 'Likes'}
+              </span>
+            </button>
+
+            <span className="tabular-nums inline-flex items-center gap-1.5 text-xs text-slate-400">
+              <MessageSquare className="h-4 w-4" aria-hidden="true" />
+              {post.commentCount} {post.commentCount === 1 ? 'Comment' : 'Comments'}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {isPostAuthor ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditPostTitle(post.title);
+                    setEditPostBody(post.body);
+                    setEditPostCategory(post.category);
+                    setEditPostGameSlug(post.gameSlug);
+                    setEditPostOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+                >
+                  <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDeleteConfirm({
+                      title: 'Delete discussion?',
+                      description: `Permanently delete "${post.title}"? This action cannot be undone.`,
+                      onConfirm: async () => {
+                        await deleteCommunityPost(post.postId);
+                        onNavigate({ page: 'community' });
+                      },
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/20"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Delete
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!user) {
+                    requireAuthPrompt('report community discussions');
+                    return;
+                  }
+                  setReportTarget({
+                    targetType: 'post',
+                    targetId: post.postId,
+                    targetAuthorUid: post.authorUid,
+                    targetAuthorName: post.authorDisplayName,
+                    targetPreview: post.title,
+                  });
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-slate-300 hover:border-rose-500/30 hover:text-rose-200"
+              >
+                <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                Report
+              </button>
+            )}
+          </div>
+        </div>
+      </article>
+
+      {/* Comments & 1-Level Replies */}
+      <section className="rounded-xl border border-white/[0.08] bg-[#10141F] p-6">
+        <h2 className="font-display text-lg font-bold text-white">
+          Comments ({post.commentCount})
+        </h2>
+
+        {user ? (
+          <form onSubmit={handleCreateComment} className="mt-4 space-y-2.5">
+            <div className="flex items-center justify-between text-xs text-slate-400">
+              <label htmlFor="new-comment-body" className="font-medium text-slate-300">
+                Add a comment
+              </label>
+              <span className="tabular-nums text-[11px]">
+                {newCommentBody.length}/{COMMENT_BODY_MAX_LENGTH}
+              </span>
+            </div>
+            <textarea
+              id="new-comment-body"
+              rows={3}
+              required
+              maxLength={COMMENT_BODY_MAX_LENGTH}
+              value={newCommentBody}
+              onChange={(e) => setNewCommentBody(e.target.value)}
+              placeholder="Share your thoughts on this discussion..."
+              className="w-full rounded-lg border border-white/10 bg-[#090B10] px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
+            />
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={postingComment || !newCommentBody.trim()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+              >
+                {postingComment ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                Post Comment
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-[#090B10]/70 p-4 text-xs text-slate-300">
+            <span className="inline-flex items-center gap-2">
+              <UserIcon className="h-4 w-4 text-violet-400" aria-hidden="true" />
+              Sign in to comment, reply, or react to this discussion.
+            </span>
+            <button
+              type="button"
+              onClick={() => requireAuthPrompt('comment on discussions')}
+              className="rounded-lg bg-violet-600 px-3.5 py-1.5 font-semibold text-white hover:bg-violet-500"
+            >
+              Sign In
+            </button>
+          </div>
+        )}
+
+        <div className="mt-6 space-y-3">
+          {topLevelComments.length === 0 && orphanReplies.length === 0 ? (
+            <p className="py-4 text-center text-xs text-slate-400">
+              No comments yet. Be the first player to join the conversation.
+            </p>
+          ) : (
+            <>
+              {topLevelComments.map((comment) => {
+                const replies = repliesByParentId.get(comment.commentId) ?? [];
+                return (
+                  <div key={comment.commentId} className="space-y-2.5">
+                    {renderCommentCard(comment, false)}
+                    {replies.map((reply) => renderCommentCard(reply, true))}
+                  </div>
+                );
+              })}
+              {orphanReplies.map((reply) => renderCommentCard(reply, true))}
+            </>
+          )}
+
+          {hasMoreComments && (
+            <div className="flex justify-center pt-3">
+              <button
+                type="button"
+                onClick={() => void handleLoadMoreComments()}
+                disabled={loadingMoreComments}
+                className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#090B10] px-4 py-2 text-xs font-semibold text-slate-200 hover:border-violet-500/40 disabled:opacity-50"
+              >
+                {loadingMoreComments && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Load More Comments
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Edit Post Modal */}
+      {editPostOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-thread-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl border border-white/15 bg-[#10141F] p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
+              <h2
+                id="edit-thread-title"
+                className="font-display text-lg font-bold text-white"
+              >
+                Edit Discussion
+              </h2>
+              <button
+                type="button"
+                onClick={() => setEditPostOpen(false)}
+                aria-label="Close edit modal"
+                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSavePostEdit} className="mt-4 space-y-4">
+              <div>
+                <label
+                  htmlFor="edit-post-title"
+                  className="block text-xs font-semibold text-slate-200"
+                >
+                  Title
+                </label>
+                <input
+                  id="edit-post-title"
+                  type="text"
+                  required
+                  minLength={3}
+                  maxLength={POST_TITLE_MAX_LENGTH}
+                  value={editPostTitle}
+                  onChange={(e) => setEditPostTitle(e.target.value)}
+                  className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-sm text-white focus:border-violet-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="edit-post-category"
+                    className="block text-xs font-semibold text-slate-200"
+                  >
+                    Category
+                  </label>
+                  <select
+                    id="edit-post-category"
+                    value={editPostCategory}
+                    onChange={(e) =>
+                      setEditPostCategory(e.target.value as CommunityCategory)
+                    }
+                    className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs text-slate-100 focus:border-violet-500 focus:outline-none"
+                  >
+                    {COMMUNITY_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="edit-post-game"
+                    className="block text-xs font-semibold text-slate-200"
+                  >
+                    Related Game
+                  </label>
+                  <select
+                    id="edit-post-game"
+                    value={editPostGameSlug}
+                    onChange={(e) => setEditPostGameSlug(e.target.value)}
+                    className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs text-slate-100 focus:border-violet-500 focus:outline-none"
+                  >
+                    <option value="">None / General</option>
+                    {games.map((g) => (
+                      <option key={g.slug} value={g.slug}>
+                        {g.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="edit-post-body"
+                  className="block text-xs font-semibold text-slate-200"
+                >
+                  Discussion Details
+                </label>
+                <textarea
+                  id="edit-post-body"
+                  rows={6}
+                  required
+                  maxLength={POST_BODY_MAX_LENGTH}
+                  value={editPostBody}
+                  onChange={(e) => setEditPostBody(e.target.value)}
+                  className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 py-2.5 text-sm text-slate-100 focus:border-violet-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2.5 border-t border-white/[0.08] pt-4">
+                <button
+                  type="button"
+                  onClick={() => setEditPostOpen(false)}
+                  className="rounded-lg border border-white/15 px-4 py-2 text-xs font-semibold text-slate-200"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingPost}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                >
+                  {savingPost && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteConfirm && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-confirm-detail-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-sm rounded-xl border border-white/15 bg-[#10141F] p-6 shadow-2xl">
+            <h2
+              id="delete-confirm-detail-title"
+              className="font-display text-base font-bold text-white"
+            >
+              {deleteConfirm.title}
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-slate-300">
+              {deleteConfirm.description}
+            </p>
+            <div className="mt-5 flex justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={() => setDeleteConfirm(null)}
+                className="rounded-lg border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={async () => {
+                  setDeleteBusy(true);
+                  try {
+                    await deleteConfirm.onConfirm();
+                    setDeleteConfirm(null);
+                  } catch (err) {
+                    setError(mapCommunityServiceError(err));
+                    setDeleteConfirm(null);
+                  } finally {
+                    setDeleteBusy(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
+              >
+                {deleteBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ReportContentModal
+        target={reportTarget}
+        onClose={() => setReportTarget(null)}
+        onSubmitted={() => setNotice('Report submitted to StreamWorld moderation.')}
+      />
+    </div>
+  );
+}

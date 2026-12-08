@@ -57,6 +57,10 @@
       {
         "source": "/u/**",
         "destination": "/__profile_shell.html"
+      },
+      {
+        "source": "/community/**",
+        "destination": "/__community_shell.html"
       }
     ],
     "headers": [

@@ -17,6 +17,7 @@ import {
   LogOut,
   MailCheck,
   MailWarning,
+  MessageSquare,
   Play,
   RefreshCw,
   ShieldCheck,
@@ -35,6 +36,7 @@ import {
   requestPasswordReset,
   saveProfileChanges,
 } from '../services/authService';
+import { fetchCreatorCommunityPosts } from '../services/communityService';
 import { fetchFollowingCreators } from '../services/engagementService';
 import {
   getPublicProfileByUsername,
@@ -46,6 +48,7 @@ import {
 } from '../services/userProfileService';
 import { discoveryService } from '../services/youtubeService';
 import type {
+  CommunityPostItem,
   FollowedCreatorItem,
   GameCategory,
   PageRoute,
@@ -934,6 +937,7 @@ export function PublicProfilePage({ username, onNavigate }: PublicProfilePagePro
   const { followerCounts, loadFollowerCount } = useEngagement();
   const [publicProfile, setPublicProfile] = useState<PublicUserProfile | null>(null);
   const [publicFollowing, setPublicFollowing] = useState<FollowedCreatorItem[]>([]);
+  const [creatorPosts, setCreatorPosts] = useState<CommunityPostItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
@@ -942,6 +946,7 @@ export function PublicProfilePage({ username, onNavigate }: PublicProfilePagePro
     setLoading(true);
     setNotFound(false);
     setPublicFollowing([]);
+    setCreatorPosts([]);
 
     getPublicProfileByUsername(username)
       .then((res) => {
@@ -952,6 +957,13 @@ export function PublicProfilePage({ username, onNavigate }: PublicProfilePagePro
         } else {
           setPublicProfile(res);
           void loadFollowerCount(`user_${res.uid}`);
+          fetchCreatorCommunityPosts(res.uid, 6)
+            .then((posts) => {
+              if (!cancelled) setCreatorPosts(posts);
+            })
+            .catch(() => {
+              if (!cancelled) setCreatorPosts([]);
+            });
           if (res.showFollowingPublic) {
             fetchFollowingCreators(res.uid, 30)
               .then((items) => {
@@ -1160,6 +1172,68 @@ export function PublicProfilePage({ username, onNavigate }: PublicProfilePagePro
           </div>
         ) : (
           <p className="mt-3 text-xs text-slate-400">Not following any creators yet.</p>
+        )}
+      </section>
+
+      {/* Public Community Discussions */}
+      <section className="rounded-xl border border-white/[0.08] bg-[#10141F] p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <MessageSquare className="h-4 w-4 text-violet-400" aria-hidden="true" />
+            <h2 className="font-display text-base font-bold text-white">
+              Community Discussions
+            </h2>
+          </div>
+
+          <a
+            href={`/community?author=${encodeURIComponent(publicProfile.uid)}&authorName=${encodeURIComponent(publicProfile.displayName)}`}
+            onClick={(e) => {
+              e.preventDefault();
+              window.history.pushState(
+                null,
+                '',
+                `/community?author=${encodeURIComponent(publicProfile.uid)}&authorName=${encodeURIComponent(publicProfile.displayName)}`
+              );
+              onNavigate({ page: 'community' });
+            }}
+            className="text-xs font-medium text-violet-300 hover:text-violet-200"
+          >
+            View in Community →
+          </a>
+        </div>
+
+        {creatorPosts.length > 0 ? (
+          <div className="mt-4 space-y-3">
+            {creatorPosts.map((post) => (
+              <a
+                key={post.postId}
+                href={routeToPath({ page: 'communityPost', postId: post.postId })}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate({ page: 'communityPost', postId: post.postId });
+                }}
+                className="block rounded-lg border border-white/[0.06] bg-[#090B10]/80 p-3.5 transition-colors hover:border-violet-500/40"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-display text-sm font-semibold text-white">
+                    {post.title}
+                  </p>
+                  <span className="text-[11px] text-slate-400">
+                    {post.category}
+                    {post.gameName ? ` · ${post.gameName}` : ''}
+                  </span>
+                </div>
+                <p className="mt-1 line-clamp-2 text-xs text-slate-400">{post.body}</p>
+                <p className="tabular-nums mt-2 text-[11px] text-slate-500">
+                  {post.likeCount} likes · {post.commentCount} comments
+                </p>
+              </a>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-3 text-xs text-slate-400">
+            No community discussions published yet.
+          </p>
         )}
       </section>
     </div>

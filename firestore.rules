@@ -97,10 +97,18 @@ service cloud.firestore {
         && data.action is string
         && data.action.size() >= 1
         && data.action.size() <= 80
-        && data.targetType in ['live_stream', 'video', 'system']
+        && data.targetType in [
+          'live_stream',
+          'video',
+          'system',
+          'community_post',
+          'community_comment',
+          'game_review',
+          'content_report'
+        ]
         && data.targetId is string
         && data.targetId.size() >= 1
-        && data.targetId.size() <= 128
+        && data.targetId.size() <= 180
         && data.details is string
         && data.details.size() >= 1
         && data.details.size() <= 400
@@ -712,6 +720,572 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    // -------------------------------------------------------------------------
+    // Phase 4: Community Discussions, Comments, Reactions, Reviews & Reports
+    // -------------------------------------------------------------------------
+
+    function isValidCommunityId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 220
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCommunityCategory(category) {
+      return category in [
+        'General Gaming',
+        'PC Gaming',
+        'PlayStation',
+        'Xbox',
+        'Mobile Gaming',
+        'Esports',
+        'Gaming News',
+        'Game Help & Guides',
+        'Looking for Teammates'
+      ];
+    }
+
+    function isValidCommunityPostCreate(data, postId) {
+      return data.keys().hasAll([
+          'postId',
+          'authorUid',
+          'authorUsername',
+          'authorDisplayName',
+          'authorAvatarUrl',
+          'title',
+          'body',
+          'category',
+          'gameSlug',
+          'gameName',
+          'status',
+          'moderationReason',
+          'moderatedBy',
+          'moderatedAt',
+          'likeCount',
+          'commentCount',
+          'engagementScore',
+          'lastCommentSyncId',
+          'createdAt',
+          'updatedAt',
+          'editedAt'
+        ])
+        && data.keys().hasOnly([
+          'postId',
+          'authorUid',
+          'authorUsername',
+          'authorDisplayName',
+          'authorAvatarUrl',
+          'title',
+          'body',
+          'category',
+          'gameSlug',
+          'gameName',
+          'status',
+          'moderationReason',
+          'moderatedBy',
+          'moderatedAt',
+          'likeCount',
+          'commentCount',
+          'engagementScore',
+          'lastCommentSyncId',
+          'createdAt',
+          'updatedAt',
+          'editedAt'
+        ])
+        && data.postId == postId
+        && data.authorUid == request.auth.uid
+        && data.authorUsername is string
+        && data.authorUsername.size() >= 1
+        && data.authorUsername.size() <= 30
+        && data.authorDisplayName is string
+        && data.authorDisplayName.size() >= 1
+        && data.authorDisplayName.size() <= 50
+        && isValidPhotoUrl(data.authorAvatarUrl)
+        && data.title is string
+        && data.title.size() >= 3
+        && data.title.size() <= 120
+        && data.body is string
+        && data.body.size() >= 1
+        && data.body.size() <= 5000
+        && isValidCommunityCategory(data.category)
+        && data.gameSlug is string
+        && data.gameSlug.size() <= 64
+        && data.gameName is string
+        && data.gameName.size() <= 120
+        && data.status == 'published'
+        && data.moderationReason == ''
+        && data.moderatedBy == ''
+        && data.moderatedAt == null
+        && data.likeCount == 0
+        && data.commentCount == 0
+        && data.engagementScore == 0
+        && data.lastCommentSyncId == ''
+        && data.createdAt == request.time
+        && data.updatedAt == request.time
+        && data.editedAt == null;
+    }
+
+    function isValidCommunityPostAuthorEdit(incoming, existing) {
+      return existing.authorUid == request.auth.uid
+        && existing.status == 'published'
+        && request.resource.data.diff(existing).affectedKeys().hasOnly([
+          'title',
+          'body',
+          'category',
+          'gameSlug',
+          'gameName',
+          'updatedAt',
+          'editedAt'
+        ])
+        && incoming.title is string
+        && incoming.title.size() >= 3
+        && incoming.title.size() <= 120
+        && incoming.body is string
+        && incoming.body.size() >= 1
+        && incoming.body.size() <= 5000
+        && isValidCommunityCategory(incoming.category)
+        && incoming.gameSlug is string
+        && incoming.gameSlug.size() <= 64
+        && incoming.gameName is string
+        && incoming.gameName.size() <= 120
+        && incoming.updatedAt == request.time
+        && incoming.editedAt == request.time;
+    }
+
+    function isValidCommunityPostModeration(incoming, existing) {
+      return request.resource.data.diff(existing).affectedKeys().hasOnly([
+          'status',
+          'moderationReason',
+          'moderatedBy',
+          'moderatedAt',
+          'updatedAt'
+        ])
+        && incoming.status in ['published', 'hidden', 'removed']
+        && incoming.moderationReason is string
+        && incoming.moderationReason.size() <= 300
+        && incoming.moderatedBy == request.auth.uid
+        && incoming.moderatedAt == request.time
+        && incoming.updatedAt == request.time;
+    }
+
+    function isValidCommunityPostReactionSync(incoming, existing, postId) {
+      return existing.status == 'published'
+        && request.resource.data.diff(existing).affectedKeys().hasOnly([
+          'likeCount',
+          'engagementScore'
+        ])
+        && incoming.likeCount is int
+        && incoming.engagementScore is int
+        && (
+          (
+            !exists(/databases/$(database)/documents/community_posts/$(postId)/reactions/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/community_posts/$(postId)/reactions/$(request.auth.uid))
+            && incoming.likeCount == existing.likeCount + 1
+            && incoming.engagementScore == existing.engagementScore + 1
+          )
+          ||
+          (
+            exists(/databases/$(database)/documents/community_posts/$(postId)/reactions/$(request.auth.uid))
+            && !existsAfter(/databases/$(database)/documents/community_posts/$(postId)/reactions/$(request.auth.uid))
+            && existing.likeCount >= 1
+            && incoming.likeCount == existing.likeCount - 1
+            && incoming.engagementScore >= 0
+            && incoming.engagementScore == existing.engagementScore - 1
+          )
+        );
+    }
+
+    function isValidCommunityPostCommentSync(incoming, existing, postId) {
+      return existing.status == 'published'
+        && request.resource.data.diff(existing).affectedKeys().hasOnly([
+          'commentCount',
+          'engagementScore',
+          'lastCommentSyncId'
+        ])
+        && isValidId(incoming.lastCommentSyncId)
+        && incoming.commentCount is int
+        && incoming.engagementScore is int
+        && (
+          (
+            !exists(/databases/$(database)/documents/community_posts/$(postId)/comments/$(incoming.lastCommentSyncId))
+            && existsAfter(/databases/$(database)/documents/community_posts/$(postId)/comments/$(incoming.lastCommentSyncId))
+            && getAfter(/databases/$(database)/documents/community_posts/$(postId)/comments/$(incoming.lastCommentSyncId)).data.authorUid == request.auth.uid
+            && incoming.commentCount == existing.commentCount + 1
+            && incoming.engagementScore == existing.engagementScore + 2
+          )
+          ||
+          (
+            exists(/databases/$(database)/documents/community_posts/$(postId)/comments/$(incoming.lastCommentSyncId))
+            && !existsAfter(/databases/$(database)/documents/community_posts/$(postId)/comments/$(incoming.lastCommentSyncId))
+            && (
+              get(/databases/$(database)/documents/community_posts/$(postId)/comments/$(incoming.lastCommentSyncId)).data.authorUid == request.auth.uid
+              || isSuperAdmin()
+            )
+            && existing.commentCount >= 1
+            && incoming.commentCount == existing.commentCount - 1
+            && incoming.engagementScore >= 0
+            && incoming.engagementScore == existing.engagementScore - 2
+          )
+        );
+    }
+
+    function isValidCommentCreate(data, postId, commentId) {
+      return data.keys().hasAll([
+          'commentId',
+          'postId',
+          'parentCommentId',
+          'authorUid',
+          'authorUsername',
+          'authorDisplayName',
+          'authorAvatarUrl',
+          'body',
+          'status',
+          'moderationReason',
+          'moderatedBy',
+          'moderatedAt',
+          'likeCount',
+          'createdAt',
+          'updatedAt',
+          'editedAt'
+        ])
+        && data.keys().hasOnly([
+          'commentId',
+          'postId',
+          'parentCommentId',
+          'authorUid',
+          'authorUsername',
+          'authorDisplayName',
+          'authorAvatarUrl',
+          'body',
+          'status',
+          'moderationReason',
+          'moderatedBy',
+          'moderatedAt',
+          'likeCount',
+          'createdAt',
+          'updatedAt',
+          'editedAt'
+        ])
+        && data.commentId == commentId
+        && data.postId == postId
+        && data.authorUid == request.auth.uid
+        && data.authorUsername is string
+        && data.authorUsername.size() >= 1
+        && data.authorUsername.size() <= 30
+        && data.authorDisplayName is string
+        && data.authorDisplayName.size() >= 1
+        && data.authorDisplayName.size() <= 50
+        && isValidPhotoUrl(data.authorAvatarUrl)
+        && data.body is string
+        && data.body.size() >= 1
+        && data.body.size() <= 2000
+        && data.parentCommentId is string
+        && data.parentCommentId.size() <= 128
+        && (
+          data.parentCommentId == ''
+          || (
+            isValidId(data.parentCommentId)
+            && exists(/databases/$(database)/documents/community_posts/$(postId)/comments/$(data.parentCommentId))
+            && get(/databases/$(database)/documents/community_posts/$(postId)/comments/$(data.parentCommentId)).data.status == 'published'
+            && get(/databases/$(database)/documents/community_posts/$(postId)/comments/$(data.parentCommentId)).data.parentCommentId == ''
+          )
+        )
+        && data.status == 'published'
+        && data.moderationReason == ''
+        && data.moderatedBy == ''
+        && data.moderatedAt == null
+        && data.likeCount == 0
+        && data.createdAt == request.time
+        && data.updatedAt == request.time
+        && data.editedAt == null
+        && exists(/databases/$(database)/documents/community_posts/$(postId))
+        && get(/databases/$(database)/documents/community_posts/$(postId)).data.status == 'published'
+        && getAfter(/databases/$(database)/documents/community_posts/$(postId)).data.commentCount
+            == get(/databases/$(database)/documents/community_posts/$(postId)).data.commentCount + 1;
+    }
+
+    function isValidCommentAuthorEdit(incoming, existing) {
+      return existing.authorUid == request.auth.uid
+        && existing.status == 'published'
+        && request.resource.data.diff(existing).affectedKeys().hasOnly([
+          'body',
+          'updatedAt',
+          'editedAt'
+        ])
+        && incoming.body is string
+        && incoming.body.size() >= 1
+        && incoming.body.size() <= 2000
+        && incoming.updatedAt == request.time
+        && incoming.editedAt == request.time;
+    }
+
+    function isValidCommentModeration(incoming, existing) {
+      return request.resource.data.diff(existing).affectedKeys().hasOnly([
+          'status',
+          'moderationReason',
+          'moderatedBy',
+          'moderatedAt',
+          'updatedAt'
+        ])
+        && incoming.status in ['published', 'hidden', 'removed']
+        && incoming.moderationReason is string
+        && incoming.moderationReason.size() <= 300
+        && incoming.moderatedBy == request.auth.uid
+        && incoming.moderatedAt == request.time
+        && incoming.updatedAt == request.time;
+    }
+
+    function isValidCommentReactionSync(incoming, existing, postId, commentId) {
+      return existing.status == 'published'
+        && request.resource.data.diff(existing).affectedKeys().hasOnly(['likeCount'])
+        && incoming.likeCount is int
+        && (
+          (
+            !exists(/databases/$(database)/documents/community_posts/$(postId)/comments/$(commentId)/reactions/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/community_posts/$(postId)/comments/$(commentId)/reactions/$(request.auth.uid))
+            && incoming.likeCount == existing.likeCount + 1
+          )
+          ||
+          (
+            exists(/databases/$(database)/documents/community_posts/$(postId)/comments/$(commentId)/reactions/$(request.auth.uid))
+            && !existsAfter(/databases/$(database)/documents/community_posts/$(postId)/comments/$(commentId)/reactions/$(request.auth.uid))
+            && existing.likeCount >= 1
+            && incoming.likeCount == existing.likeCount - 1
+          )
+        );
+    }
+
+    function isValidGameReviewCreate(data, reviewId) {
+      return data.keys().hasAll([
+          'reviewId',
+          'gameSlug',
+          'gameName',
+          'authorUid',
+          'authorUsername',
+          'authorDisplayName',
+          'authorAvatarUrl',
+          'rating',
+          'title',
+          'body',
+          'helpfulCount',
+          'status',
+          'moderationReason',
+          'moderatedBy',
+          'moderatedAt',
+          'createdAt',
+          'updatedAt',
+          'editedAt'
+        ])
+        && data.keys().hasOnly([
+          'reviewId',
+          'gameSlug',
+          'gameName',
+          'authorUid',
+          'authorUsername',
+          'authorDisplayName',
+          'authorAvatarUrl',
+          'rating',
+          'title',
+          'body',
+          'helpfulCount',
+          'status',
+          'moderationReason',
+          'moderatedBy',
+          'moderatedAt',
+          'createdAt',
+          'updatedAt',
+          'editedAt'
+        ])
+        && data.gameSlug is string
+        && data.gameSlug.size() >= 1
+        && data.gameSlug.size() <= 64
+        && data.gameSlug.matches('^[a-z0-9\\-]+$')
+        && reviewId == (data.gameSlug + '__' + request.auth.uid)
+        && data.reviewId == reviewId
+        && data.gameName is string
+        && data.gameName.size() >= 1
+        && data.gameName.size() <= 120
+        && data.authorUid == request.auth.uid
+        && data.authorUsername is string
+        && data.authorUsername.size() >= 1
+        && data.authorUsername.size() <= 30
+        && data.authorDisplayName is string
+        && data.authorDisplayName.size() >= 1
+        && data.authorDisplayName.size() <= 50
+        && isValidPhotoUrl(data.authorAvatarUrl)
+        && data.rating is int
+        && data.rating >= 1
+        && data.rating <= 5
+        && data.title is string
+        && data.title.size() <= 120
+        && data.body is string
+        && data.body.size() >= 10
+        && data.body.size() <= 2500
+        && data.helpfulCount == 0
+        && data.status == 'published'
+        && data.moderationReason == ''
+        && data.moderatedBy == ''
+        && data.moderatedAt == null
+        && data.createdAt == request.time
+        && data.updatedAt == request.time
+        && data.editedAt == null;
+    }
+
+    function isValidGameReviewAuthorEdit(incoming, existing) {
+      return existing.authorUid == request.auth.uid
+        && existing.status == 'published'
+        && request.resource.data.diff(existing).affectedKeys().hasOnly([
+          'rating',
+          'title',
+          'body',
+          'updatedAt',
+          'editedAt'
+        ])
+        && incoming.rating is int
+        && incoming.rating >= 1
+        && incoming.rating <= 5
+        && incoming.title is string
+        && incoming.title.size() <= 120
+        && incoming.body is string
+        && incoming.body.size() >= 10
+        && incoming.body.size() <= 2500
+        && incoming.updatedAt == request.time
+        && incoming.editedAt == request.time;
+    }
+
+    function isValidGameReviewHelpfulSync(incoming, existing, reviewId) {
+      return existing.status == 'published'
+        && existing.authorUid != request.auth.uid
+        && request.resource.data.diff(existing).affectedKeys().hasOnly(['helpfulCount'])
+        && incoming.helpfulCount is int
+        && (
+          (
+            !exists(/databases/$(database)/documents/game_reviews/$(reviewId)/helpful/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/game_reviews/$(reviewId)/helpful/$(request.auth.uid))
+            && incoming.helpfulCount == existing.helpfulCount + 1
+          )
+          ||
+          (
+            exists(/databases/$(database)/documents/game_reviews/$(reviewId)/helpful/$(request.auth.uid))
+            && !existsAfter(/databases/$(database)/documents/game_reviews/$(reviewId)/helpful/$(request.auth.uid))
+            && existing.helpfulCount >= 1
+            && incoming.helpfulCount == existing.helpfulCount - 1
+          )
+        );
+    }
+
+    function isValidGameReviewModeration(incoming, existing) {
+      return request.resource.data.diff(existing).affectedKeys().hasOnly([
+          'status',
+          'moderationReason',
+          'moderatedBy',
+          'moderatedAt',
+          'updatedAt'
+        ])
+        && incoming.status in ['published', 'hidden', 'removed']
+        && incoming.moderationReason is string
+        && incoming.moderationReason.size() <= 300
+        && incoming.moderatedBy == request.auth.uid
+        && incoming.moderatedAt == request.time
+        && incoming.updatedAt == request.time;
+    }
+
+    function isValidContentReportCreate(data, reportId) {
+      return data.keys().hasAll([
+          'reportId',
+          'targetType',
+          'targetId',
+          'parentId',
+          'targetAuthorUid',
+          'targetAuthorName',
+          'targetPreview',
+          'reporterUid',
+          'reporterUsername',
+          'reason',
+          'details',
+          'status',
+          'resolutionNote',
+          'reviewedBy',
+          'reviewedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'reportId',
+          'targetType',
+          'targetId',
+          'parentId',
+          'targetAuthorUid',
+          'targetAuthorName',
+          'targetPreview',
+          'reporterUid',
+          'reporterUsername',
+          'reason',
+          'details',
+          'status',
+          'resolutionNote',
+          'reviewedBy',
+          'reviewedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.targetType in ['post', 'comment', 'review']
+        && isValidCommunityId(data.targetId)
+        && data.parentId is string
+        && data.parentId.size() <= 128
+        && reportId == (data.targetType + '__' + data.targetId + '__' + request.auth.uid)
+        && data.reportId == reportId
+        && data.reporterUid == request.auth.uid
+        && data.reporterUsername is string
+        && data.reporterUsername.size() >= 1
+        && data.reporterUsername.size() <= 30
+        && data.targetAuthorUid is string
+        && data.targetAuthorUid.size() >= 1
+        && data.targetAuthorUid.size() <= 128
+        && data.targetAuthorUid != request.auth.uid
+        && data.targetAuthorName is string
+        && data.targetAuthorName.size() <= 100
+        && data.targetPreview is string
+        && data.targetPreview.size() <= 300
+        && data.reason in ['spam', 'harassment', 'hate_or_abuse', 'inappropriate', 'misleading', 'other']
+        && data.details is string
+        && data.details.size() <= 500
+        && data.status == 'open'
+        && data.resolutionNote == ''
+        && data.reviewedBy == ''
+        && data.reviewedAt == null
+        && data.createdAt == request.time
+        && data.updatedAt == request.time
+        && (
+          (data.targetType == 'post'
+            && exists(/databases/$(database)/documents/community_posts/$(data.targetId))
+            && get(/databases/$(database)/documents/community_posts/$(data.targetId)).data.authorUid == data.targetAuthorUid)
+          || (data.targetType == 'comment'
+            && isValidId(data.parentId)
+            && exists(/databases/$(database)/documents/community_posts/$(data.parentId)/comments/$(data.targetId))
+            && get(/databases/$(database)/documents/community_posts/$(data.parentId)/comments/$(data.targetId)).data.authorUid == data.targetAuthorUid)
+          || (data.targetType == 'review'
+            && exists(/databases/$(database)/documents/game_reviews/$(data.targetId))
+            && get(/databases/$(database)/documents/game_reviews/$(data.targetId)).data.authorUid == data.targetAuthorUid)
+        );
+    }
+
+    function isValidContentReportModeration(incoming, existing) {
+      return request.resource.data.diff(existing).affectedKeys().hasOnly([
+          'status',
+          'resolutionNote',
+          'reviewedBy',
+          'reviewedAt',
+          'updatedAt'
+        ])
+        && incoming.status in ['open', 'under_review', 'resolved_hidden', 'resolved_removed', 'dismissed']
+        && incoming.resolutionNote is string
+        && incoming.resolutionNote.size() <= 400
+        && incoming.reviewedBy == request.auth.uid
+        && incoming.reviewedAt == request.time
+        && incoming.updatedAt == request.time;
+    }
+
     // Public read-only access for discovered livestreams; admins may moderate status fields only
     match /live_streams/{videoId} {
       allow get: if isValidId(videoId);
@@ -958,6 +1532,230 @@ service cloud.firestore {
                     && isValidId(logId)
                     && isValidAdminAuditLogCreate(request.resource.data);
       allow update, delete: if false;
+    }
+
+    // Community discussions, 1-level comments, reactions, and Super Admin moderation
+    match /community_posts/{postId} {
+      allow get: if isValidCommunityId(postId)
+                 && (isSuperAdmin()
+                     || resource == null
+                     || resource.data.status == 'published');
+
+      allow list: if request.query.limit != null
+                  && ((request.query.limit <= 50 && resource.data.status == 'published')
+                      || (isSuperAdmin() && request.query.limit <= 200));
+
+      allow create: if isSignedIn()
+                    && isValidCommunityId(postId)
+                    && isValidCommunityPostCreate(request.resource.data, postId);
+
+      allow update: if isSignedIn()
+                    && isValidCommunityId(postId)
+                    && (
+                      isValidCommunityPostAuthorEdit(request.resource.data, resource.data)
+                      || isValidCommunityPostReactionSync(request.resource.data, resource.data, postId)
+                      || isValidCommunityPostCommentSync(request.resource.data, resource.data, postId)
+                      || (isSuperAdmin()
+                          && (
+                            isValidCommunityPostModeration(request.resource.data, resource.data)
+                            || (
+                              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount', 'engagementScore'])
+                              && request.resource.data.commentCount is int
+                              && request.resource.data.commentCount >= 0
+                              && request.resource.data.engagementScore is int
+                              && request.resource.data.engagementScore >= 0
+                            )
+                          ))
+                    );
+
+      allow delete: if isSignedIn()
+                    && isValidCommunityId(postId)
+                    && resource.data.authorUid == request.auth.uid
+                    && resource.data.status == 'published';
+
+      // Unique post like reaction per authenticated user
+      match /reactions/{uid} {
+        allow get: if isOwner(uid) && isValidCommunityId(postId) && isValidId(uid);
+        allow list: if false;
+        allow create: if isOwner(uid)
+                      && isValidCommunityId(postId)
+                      && isValidId(uid)
+                      && request.resource.data.keys().hasAll(['uid', 'postId', 'type', 'createdAt'])
+                      && request.resource.data.keys().hasOnly(['uid', 'postId', 'type', 'createdAt'])
+                      && request.resource.data.uid == request.auth.uid
+                      && request.resource.data.postId == postId
+                      && request.resource.data.type == 'like'
+                      && request.resource.data.createdAt == request.time
+                      && exists(/databases/$(database)/documents/community_posts/$(postId))
+                      && get(/databases/$(database)/documents/community_posts/$(postId)).data.status == 'published'
+                      && getAfter(/databases/$(database)/documents/community_posts/$(postId)).data.likeCount
+                          == get(/databases/$(database)/documents/community_posts/$(postId)).data.likeCount + 1;
+        allow update: if false;
+        allow delete: if isOwner(uid)
+                      && isValidCommunityId(postId)
+                      && isValidId(uid)
+                      && getAfter(/databases/$(database)/documents/community_posts/$(postId)).data.likeCount
+                          == get(/databases/$(database)/documents/community_posts/$(postId)).data.likeCount - 1;
+      }
+
+      // Comments and 1-level replies on published posts
+      match /comments/{commentId} {
+        allow get: if isValidCommunityId(postId)
+                   && isValidCommunityId(commentId)
+                   && (isSuperAdmin()
+                       || (exists(/databases/$(database)/documents/community_posts/$(postId))
+                           && get(/databases/$(database)/documents/community_posts/$(postId)).data.status == 'published'
+                           && (resource == null || resource.data.status == 'published')));
+
+        allow list: if isValidCommunityId(postId)
+                    && request.query.limit != null
+                    && (
+                      (request.query.limit <= 50
+                       && resource.data.status == 'published'
+                       && exists(/databases/$(database)/documents/community_posts/$(postId))
+                       && get(/databases/$(database)/documents/community_posts/$(postId)).data.status == 'published')
+                      || (isSuperAdmin() && request.query.limit <= 200)
+                    );
+
+        allow create: if isSignedIn()
+                      && isValidCommunityId(postId)
+                      && isValidCommunityId(commentId)
+                      && isValidCommentCreate(request.resource.data, postId, commentId);
+
+        allow update: if isSignedIn()
+                      && isValidCommunityId(postId)
+                      && isValidCommunityId(commentId)
+                      && (
+                        isValidCommentAuthorEdit(request.resource.data, resource.data)
+                        || isValidCommentReactionSync(request.resource.data, resource.data, postId, commentId)
+                        || (isSuperAdmin()
+                            && isValidCommentModeration(request.resource.data, resource.data))
+                      );
+
+        allow delete: if isSignedIn()
+                      && isValidCommunityId(postId)
+                      && isValidCommunityId(commentId)
+                      && (resource.data.authorUid == request.auth.uid || isSuperAdmin())
+                      && (!exists(/databases/$(database)/documents/community_posts/$(postId))
+                          || getAfter(/databases/$(database)/documents/community_posts/$(postId)).data.commentCount
+                              == get(/databases/$(database)/documents/community_posts/$(postId)).data.commentCount - 1);
+
+        match /reactions/{uid} {
+          allow get: if isOwner(uid)
+                     && isValidCommunityId(postId)
+                     && isValidCommunityId(commentId)
+                     && isValidId(uid);
+          allow list: if false;
+          allow create: if isOwner(uid)
+                        && isValidCommunityId(postId)
+                        && isValidCommunityId(commentId)
+                        && isValidId(uid)
+                        && request.resource.data.keys().hasAll(['uid', 'postId', 'commentId', 'type', 'createdAt'])
+                        && request.resource.data.keys().hasOnly(['uid', 'postId', 'commentId', 'type', 'createdAt'])
+                        && request.resource.data.uid == request.auth.uid
+                        && request.resource.data.postId == postId
+                        && request.resource.data.commentId == commentId
+                        && request.resource.data.type == 'like'
+                        && request.resource.data.createdAt == request.time
+                        && exists(/databases/$(database)/documents/community_posts/$(postId)/comments/$(commentId))
+                        && get(/databases/$(database)/documents/community_posts/$(postId)/comments/$(commentId)).data.status == 'published'
+                        && getAfter(/databases/$(database)/documents/community_posts/$(postId)/comments/$(commentId)).data.likeCount
+                            == get(/databases/$(database)/documents/community_posts/$(postId)/comments/$(commentId)).data.likeCount + 1;
+          allow update: if false;
+          allow delete: if isOwner(uid)
+                        && isValidCommunityId(postId)
+                        && isValidCommunityId(commentId)
+                        && isValidId(uid)
+                        && getAfter(/databases/$(database)/documents/community_posts/$(postId)/comments/$(commentId)).data.likeCount
+                            == get(/databases/$(database)/documents/community_posts/$(postId)/comments/$(commentId)).data.likeCount - 1;
+        }
+      }
+    }
+
+    // Super Admin collectionGroup access for recent community comments moderation
+    match /{path=**}/comments/{commentId} {
+      allow list: if isSuperAdmin()
+                  && request.query.limit != null
+                  && request.query.limit <= 100;
+    }
+
+    // Game Reviews (1 review per user per game via {gameSlug}__{uid} doc ID)
+    match /game_reviews/{reviewId} {
+      allow get: if isValidCommunityId(reviewId)
+                 && (isSuperAdmin()
+                     || resource == null
+                     || resource.data.status == 'published'
+                     || (isSignedIn() && resource.data.authorUid == request.auth.uid));
+
+      allow list: if request.query.limit != null
+                  && ((request.query.limit <= 200 && resource.data.status == 'published')
+                      || (isSuperAdmin() && request.query.limit <= 200));
+
+      allow create: if isSignedIn()
+                    && isValidCommunityId(reviewId)
+                    && isValidGameReviewCreate(request.resource.data, reviewId);
+
+      allow update: if isSignedIn()
+                    && isValidCommunityId(reviewId)
+                    && (
+                      isValidGameReviewAuthorEdit(request.resource.data, resource.data)
+                      || isValidGameReviewHelpfulSync(request.resource.data, resource.data, reviewId)
+                      || (isSuperAdmin()
+                          && isValidGameReviewModeration(request.resource.data, resource.data))
+                    );
+
+      allow delete: if isSignedIn()
+                    && isValidCommunityId(reviewId)
+                    && resource.data.authorUid == request.auth.uid
+                    && resource.data.status == 'published';
+
+      match /helpful/{uid} {
+        allow get: if isOwner(uid) && isValidCommunityId(reviewId) && isValidId(uid);
+        allow list: if false;
+        allow create: if isOwner(uid)
+                      && isValidCommunityId(reviewId)
+                      && isValidId(uid)
+                      && request.resource.data.keys().hasAll(['uid', 'reviewId', 'createdAt'])
+                      && request.resource.data.keys().hasOnly(['uid', 'reviewId', 'createdAt'])
+                      && request.resource.data.uid == request.auth.uid
+                      && request.resource.data.reviewId == reviewId
+                      && request.resource.data.createdAt == request.time
+                      && exists(/databases/$(database)/documents/game_reviews/$(reviewId))
+                      && get(/databases/$(database)/documents/game_reviews/$(reviewId)).data.status == 'published'
+                      && get(/databases/$(database)/documents/game_reviews/$(reviewId)).data.authorUid != request.auth.uid
+                      && getAfter(/databases/$(database)/documents/game_reviews/$(reviewId)).data.helpfulCount
+                          == get(/databases/$(database)/documents/game_reviews/$(reviewId)).data.helpfulCount + 1;
+        allow update: if false;
+        allow delete: if isOwner(uid)
+                      && isValidCommunityId(reviewId)
+                      && isValidId(uid)
+                      && getAfter(/databases/$(database)/documents/game_reviews/$(reviewId)).data.helpfulCount
+                          == get(/databases/$(database)/documents/game_reviews/$(reviewId)).data.helpfulCount - 1;
+      }
+    }
+
+    // Content safety reports: non-public; duplicate prevention via {type}__{targetId}__{uid}
+    match /content_reports/{reportId} {
+      allow get: if isValidCommunityId(reportId)
+                 && (isSuperAdmin()
+                     || (isSignedIn()
+                         && reportId.split('__').size() == 3
+                         && reportId.split('__')[2] == request.auth.uid
+                         && (resource == null || resource.data.reporterUid == request.auth.uid)));
+
+      allow list: if isSuperAdmin()
+                  && request.query.limit != null
+                  && request.query.limit <= 100;
+
+      allow create: if isSignedIn()
+                    && isValidCommunityId(reportId)
+                    && isValidContentReportCreate(request.resource.data, reportId);
+
+      allow update: if isSuperAdmin()
+                    && isValidCommunityId(reportId)
+                    && isValidContentReportModeration(request.resource.data, resource.data);
+
+      allow delete: if false;
     }
   }
 }

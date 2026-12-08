@@ -569,6 +569,41 @@ export function buildSeoMetadata(
         ],
       };
 
+    case 'community':
+      return {
+        title: 'Gaming Community Hub — Discussions & Reviews | StreamWorld',
+        description:
+          'Join gaming discussions, read player game reviews, share guides, and talk esports across 40 popular titles on the StreamWorld Community Hub.',
+        canonicalUrl,
+        ogType: 'website',
+        ogImage: defaultOgImage,
+        ogImageAlt: defaultOgImageAlt,
+        structuredData: [
+          buildBreadcrumbSchema(origin, [
+            { name: 'Home', path: '/' },
+            { name: 'Community', path: '/community' },
+          ]),
+        ],
+      };
+
+    case 'communityPost':
+      return {
+        title: 'Community Discussion Thread | StreamWorld',
+        description:
+          'Read player replies, share feedback, and join the gaming discussion on StreamWorld Community.',
+        canonicalUrl,
+        ogType: 'website',
+        ogImage: defaultOgImage,
+        ogImageAlt: defaultOgImageAlt,
+        structuredData: [
+          buildBreadcrumbSchema(origin, [
+            { name: 'Home', path: '/' },
+            { name: 'Community', path: '/community' },
+            { name: 'Discussion Thread', path },
+          ]),
+        ],
+      };
+
     case 'notFound':
       return {
         title: 'Page Not Found | StreamWorld',

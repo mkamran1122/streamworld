@@ -502,6 +502,225 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["actorUid", "actorEmail", "actorRole", "action", "targetType", "targetId", "details", "createdAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Public gaming discussion post published by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorUsername": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "authorDisplayName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "authorAvatarUrl": { "type": "string", "maxLength": 500 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 5000 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "General Gaming",
+            "PC Gaming",
+            "PlayStation",
+            "Xbox",
+            "Mobile Gaming",
+            "Esports",
+            "Gaming News",
+            "Game Help & Guides",
+            "Looking for Teammates"
+          ]
+        },
+        "gameSlug": { "type": "string", "maxLength": 64 },
+        "gameName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["published", "hidden", "removed"] },
+        "moderationReason": { "type": "string", "maxLength": 300 },
+        "moderatedBy": { "type": "string", "maxLength": 128 },
+        "likeCount": { "type": "integer" },
+        "commentCount": { "type": "integer" },
+        "engagementScore": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "postId",
+        "authorUid",
+        "authorUsername",
+        "authorDisplayName",
+        "authorAvatarUrl",
+        "title",
+        "body",
+        "category",
+        "gameSlug",
+        "gameName",
+        "status",
+        "moderationReason",
+        "moderatedBy",
+        "likeCount",
+        "commentCount",
+        "engagementScore",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommunityComment": {
+      "title": "CommunityComment",
+      "description": "Comment or single-level reply on a community post.",
+      "type": "object",
+      "properties": {
+        "commentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "postId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentCommentId": { "type": "string", "maxLength": 128 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorUsername": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "authorDisplayName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "authorAvatarUrl": { "type": "string", "maxLength": 500 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["published", "hidden", "removed"] },
+        "moderationReason": { "type": "string", "maxLength": 300 },
+        "moderatedBy": { "type": "string", "maxLength": 128 },
+        "likeCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "commentId",
+        "postId",
+        "parentCommentId",
+        "authorUid",
+        "authorUsername",
+        "authorDisplayName",
+        "authorAvatarUrl",
+        "body",
+        "status",
+        "moderationReason",
+        "moderatedBy",
+        "likeCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PostReaction": {
+      "title": "PostReaction",
+      "description": "Unique like reaction per user per community post keyed by user UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "postId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["like"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "postId", "type", "createdAt"]
+    },
+    "CommentReaction": {
+      "title": "CommentReaction",
+      "description": "Unique like reaction per user per comment keyed by user UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "postId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "commentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["like"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "postId", "commentId", "type", "createdAt"]
+    },
+    "GameReview": {
+      "title": "GameReview",
+      "description": "User game review keyed deterministically as {gameSlug}__{uid} to enforce one review per user per game.",
+      "type": "object",
+      "properties": {
+        "reviewId": { "type": "string", "minLength": 3, "maxLength": 180, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "gameSlug": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-z0-9\\-]+$" },
+        "gameName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorUsername": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "authorDisplayName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "authorAvatarUrl": { "type": "string", "maxLength": 500 },
+        "rating": { "type": "integer" },
+        "title": { "type": "string", "maxLength": 120 },
+        "body": { "type": "string", "minLength": 10, "maxLength": 2500 },
+        "helpfulCount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["published", "hidden", "removed"] },
+        "moderationReason": { "type": "string", "maxLength": 300 },
+        "moderatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "reviewId",
+        "gameSlug",
+        "gameName",
+        "authorUid",
+        "authorUsername",
+        "authorDisplayName",
+        "authorAvatarUrl",
+        "rating",
+        "title",
+        "body",
+        "helpfulCount",
+        "status",
+        "moderationReason",
+        "moderatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReviewHelpfulVote": {
+      "title": "ReviewHelpfulVote",
+      "description": "Unique helpful vote per authenticated user per review keyed by voter UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reviewId": { "type": "string", "minLength": 3, "maxLength": 180, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "reviewId", "createdAt"]
+    },
+    "ContentReport": {
+      "title": "ContentReport",
+      "description": "Safety report keyed deterministically as {targetType}__{targetId}__{reporterUid} to prevent duplicate reports.",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "minLength": 5, "maxLength": 220, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["post", "comment", "review"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 180, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "targetAuthorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetAuthorName": { "type": "string", "maxLength": 100 },
+        "targetPreview": { "type": "string", "maxLength": 300 },
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reporterUsername": { "type": "string", "maxLength": 30 },
+        "reason": {
+          "type": "string",
+          "enum": ["spam", "harassment", "hate_or_abuse", "inappropriate", "misleading", "other"]
+        },
+        "details": { "type": "string", "maxLength": 500 },
+        "status": {
+          "type": "string",
+          "enum": ["open", "under_review", "resolved_hidden", "resolved_removed", "dismissed"]
+        },
+        "resolutionNote": { "type": "string", "maxLength": 400 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "reportId",
+        "targetType",
+        "targetId",
+        "parentId",
+        "targetAuthorUid",
+        "targetAuthorName",
+        "targetPreview",
+        "reporterUid",
+        "reporterUsername",
+        "reason",
+        "details",
+        "status",
+        "resolutionNote",
+        "reviewedBy",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -588,6 +807,48 @@
         "$ref": "#/entities/AdminAuditLog"
       },
       "description": "Append-only administrative audit trail readable and creatable only by verified allowlisted admins."
+    },
+    "/community_posts/{postId}": {
+      "schema": {
+        "$ref": "#/entities/CommunityPost"
+      },
+      "description": "Community discussions with strict author ownership, bounded lengths, and Super Admin moderation."
+    },
+    "/community_posts/{postId}/comments/{commentId}": {
+      "schema": {
+        "$ref": "#/entities/CommunityComment"
+      },
+      "description": "Comments and 1-level replies under community posts."
+    },
+    "/community_posts/{postId}/reactions/{uid}": {
+      "schema": {
+        "$ref": "#/entities/PostReaction"
+      },
+      "description": "Unique like reaction per authenticated user per post."
+    },
+    "/community_posts/{postId}/comments/{commentId}/reactions/{uid}": {
+      "schema": {
+        "$ref": "#/entities/CommentReaction"
+      },
+      "description": "Unique like reaction per authenticated user per comment."
+    },
+    "/game_reviews/{reviewId}": {
+      "schema": {
+        "$ref": "#/entities/GameReview"
+      },
+      "description": "Game reviews keyed as {gameSlug}__{uid} enforcing one review per user per game."
+    },
+    "/game_reviews/{reviewId}/helpful/{uid}": {
+      "schema": {
+        "$ref": "#/entities/ReviewHelpfulVote"
+      },
+      "description": "Unique helpful vote per user per game review."
+    },
+    "/content_reports/{reportId}": {
+      "schema": {
+        "$ref": "#/entities/ContentReport"
+      },
+      "description": "Safety reports keyed as {targetType}__{targetId}__{reporterUid}; readable only by reporter (get) and Super Admin."
     }
   }
 }
