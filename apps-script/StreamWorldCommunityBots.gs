@@ -34,9 +34,12 @@ var BOT_ACTIVITY_COLLECTION = 'community_bot_activity';
 var POSTS_COLLECTION = 'community_posts';
 
 var BOT_TOPIC_MAX_AGE_HOURS = 72;
+var BOT_FUTURE_CLOCK_SKEW_MS = 15 * 60 * 1000;
 var BOT_HARD_MAX_REPLIES_PER_THREAD = 3;
-var BOT_MAX_POSTS_PER_DAY_CAP = 12;
+var BOT_MAX_POSTS_PER_DAY_CAP = 4;
 var BOT_MAX_REPLIES_PER_DAY_CAP = 12;
+var BOT_MAX_ENTRIES_PER_FEED = 15;
+var BOT_MIN_PUBLISH_QUALITY_SCORE = 48;
 var BOT_URLFETCH_QUOTA_WARNING = 15000;
 
 /**
@@ -84,7 +87,7 @@ var BOT_PERSONAS = {
 
 /**
  * Free public gaming RSS/Atom feeds (no API keys, no paid subscriptions).
- * ~8 UrlFetch calls per daily run (< 0.05% of Google Apps Script 20,000/day free quota).
+ * 8 UrlFetch calls per daily run (< 0.05% of Google Apps Script 20,000/day free quota).
  */
 var BOT_RSS_FEEDS = [
   {
@@ -92,48 +95,56 @@ var BOT_RSS_FEEDS = [
     sourceTitle: 'PC Gamer News',
     url: 'https://www.pcgamer.com/rss/',
     defaultCategory: 'Gaming News',
+    isAggregator: false,
   },
   {
     botId: 'gamepulse',
     sourceTitle: 'Google News — Gaming',
-    url: 'https://news.google.com/rss/search?q=%22video+game%22+OR+%22PC+gaming%22+OR+%22patch+notes%22+when:2d&hl=en-US&gl=US&ceid=US:en',
+    url: 'https://news.google.com/rss/search?q=(%22video+game%22+OR+%22patch+notes%22+OR+%22game+update%22+OR+%22DLC%22+OR+%22gameplay+trailer%22)+(Steam+OR+PS5+OR+Xbox+OR+Nintendo+OR+PC)+-railway+-nursing+-casino+-earnings+-datacenter+-arrested+-wordle+when:2d&hl=en-US&gl=US&ceid=US:en',
     defaultCategory: 'Gaming News',
+    isAggregator: true,
   },
   {
     botId: 'esportsx',
     sourceTitle: 'Google News — Esports',
-    url: 'https://news.google.com/rss/search?q=esports+OR+VCT+OR+%22CS2+Major%22+OR+%22League+of+Legends+esports%22+when:2d&hl=en-US&gl=US&ceid=US:en',
+    url: 'https://news.google.com/rss/search?q=(%22Valorant+Champions%22+OR+%22CS2+Major%22+OR+%22League+of+Legends+esports%22+OR+%22Dota+2%22+OR+%22BLAST+Premier%22+OR+%22Esports+World+Cup%22)+(esports+OR+tournament+OR+roster+OR+playoffs)+-railway+-railways+-nursing+-healthcare+-hospital+-stock+-trading+when:2d&hl=en-US&gl=US&ceid=US:en',
     defaultCategory: 'Esports',
+    isAggregator: true,
   },
   {
     botId: 'esportsx',
     sourceTitle: 'Google News — Competitive Gaming',
-    url: 'https://news.google.com/rss/search?q=%22esports+tournament%22+OR+%22Dota+2+esports%22+OR+%22ALGS%22+when:2d&hl=en-US&gl=US&ceid=US:en',
+    url: 'https://news.google.com/rss/search?q=((%22Apex+Legends%22+AND+ALGS)+OR+%22esports+tournament%22+OR+%22RLCS%22+OR+%22OWCS%22+OR+%22PUBG+Mobile+esports%22+OR+%22Mobile+Legends+esports%22)+-railway+-railways+-nursing+-healthcare+-hospital+-stock+-%22technical+analysis%22+when:2d&hl=en-US&gl=US&ceid=US:en',
     defaultCategory: 'Esports',
+    isAggregator: true,
   },
   {
     botId: 'techgamer',
     sourceTitle: "Tom's Hardware",
     url: 'https://www.tomshardware.com/feeds/all',
     defaultCategory: 'PC Gaming',
+    isAggregator: false,
   },
   {
     botId: 'techgamer',
     sourceTitle: 'Google News — Gaming Hardware',
-    url: 'https://news.google.com/rss/search?q=%22gaming+GPU%22+OR+DLSS+OR+FSR+OR+%22Steam+Deck%22+OR+PS5+performance+when:2d&hl=en-US&gl=US&ceid=US:en',
+    url: 'https://news.google.com/rss/search?q=(%22gaming+GPU%22+OR+%22RTX+50%22+OR+%22RTX+40%22+OR+%22Radeon+RX%22+OR+DLSS+OR+FSR+OR+%22Steam+Deck%22+OR+(%22Switch+2%22+(hardware+OR+specs+OR+DLSS+OR+performance+OR+teardown+OR+price))+OR+(%22PS5+Pro%22+(specs+OR+PSSR+OR+performance+OR+FPS+OR+hardware))+OR+%22gaming+monitor%22)+-datacenter+-%22data+center%22+-stock+-earnings+-enterprise+-server+-deal+-discount+-repair+-soldering+-review+when:2d&hl=en-US&gl=US&ceid=US:en',
     defaultCategory: 'PC Gaming',
+    isAggregator: true,
   },
   {
     botId: 'mobilearena',
     sourceTitle: 'Pocket Gamer',
     url: 'https://www.pocketgamer.com/rss/',
     defaultCategory: 'Mobile Gaming',
+    isAggregator: false,
   },
   {
     botId: 'mobilearena',
     sourceTitle: 'Google News — Mobile Gaming',
-    url: 'https://news.google.com/rss/search?q=%22PUBG+Mobile%22+OR+%22Free+Fire%22+OR+%22COD+Mobile%22+OR+%22Mobile+Legends%22+when:2d&hl=en-US&gl=US&ceid=US:en',
+    url: 'https://news.google.com/rss/search?q=(%22PUBG+Mobile%22+OR+%22Free+Fire%22+OR+%22COD+Mobile%22+OR+%22Mobile+Legends%22+OR+%22Honor+of+Kings%22+OR+%22Brawl+Stars%22+OR+%22Pokemon+TCG+Pocket%22)+(update+OR+patch+OR+esports+OR+release+OR+tournament)+-railway+-nursing+-casino+-stock+when:2d&hl=en-US&gl=US&ceid=US:en',
     defaultCategory: 'Mobile Gaming',
+    isAggregator: true,
   },
 ];
 
@@ -218,18 +229,18 @@ var BOT_GAME_CATALOG = [
   { slug: 'roblox', name: 'Roblox', terms: ['roblox'] },
   { slug: 'fortnite', name: 'Fortnite', terms: ['fortnite'] },
   { slug: 'pubg-battlegrounds', name: 'PUBG Battlegrounds', terms: ['pubg battlegrounds', 'pubg pc', 'playerunknown'] },
-  { slug: 'pubg-mobile', name: 'PUBG Mobile', terms: ['pubg mobile', 'pubgm', 'bgmi'] },
-  { slug: 'free-fire', name: 'Free Fire', terms: ['free fire', 'garena free fire'] },
+  { slug: 'pubg-mobile', name: 'PUBG Mobile', terms: ['pubg mobile', 'pubgm', 'bgmi', 'battlegrounds mobile india'] },
+  { slug: 'free-fire', name: 'Free Fire', terms: ['free fire', 'garena free fire', 'ffws'] },
   { slug: 'call-of-duty-warzone', name: 'Call of Duty Warzone', terms: ['warzone', 'call of duty warzone', 'cod warzone'] },
   { slug: 'call-of-duty-mobile', name: 'Call of Duty Mobile', terms: ['call of duty mobile', 'cod mobile', 'codm'] },
   { slug: 'counter-strike-2', name: 'Counter-Strike 2', terms: ['counter-strike 2', 'counter strike 2', 'cs2'] },
-  { slug: 'valorant', name: 'VALORANT', terms: ['valorant', 'vct'] },
-  { slug: 'league-of-legends', name: 'League of Legends', terms: ['league of legends', 'lck', 'lec', 'lcs'] },
+  { slug: 'valorant', name: 'VALORANT', terms: ['valorant', 'vct americas', 'vct emea', 'vct pacific', 'vct china', 'vct masters', 'valorant champions'] },
+  { slug: 'league-of-legends', name: 'League of Legends', terms: ['league of legends', 'lol esports', 'lck', 'lec', 'lcs'] },
   { slug: 'dota-2', name: 'Dota 2', terms: ['dota 2'] },
   { slug: 'mobile-legends-bang-bang', name: 'Mobile Legends: Bang Bang', terms: ['mobile legends', 'mlbb'] },
   { slug: 'honor-of-kings', name: 'Honor of Kings', terms: ['honor of kings'] },
-  { slug: 'apex-legends', name: 'Apex Legends', terms: ['apex legends', 'algs'] },
-  { slug: 'overwatch-2', name: 'Overwatch 2', terms: ['overwatch 2', 'owcs'] },
+  { slug: 'apex-legends', name: 'Apex Legends', terms: ['apex legends', 'apex legends global series', 'algs split', 'algs championship', 'algs playoffs', 'algs lan', 'algs open'] },
+  { slug: 'overwatch-2', name: 'Overwatch 2', terms: ['overwatch 2', 'overwatch champions series', 'owcs'] },
   { slug: 'rainbow-six-siege', name: 'Rainbow Six Siege', terms: ['rainbow six siege', 'r6 siege'] },
   { slug: 'rocket-league', name: 'Rocket League', terms: ['rocket league', 'rlcs'] },
   { slug: 'ea-sports-fc-26', name: 'EA Sports FC 26', terms: ['ea sports fc 26', 'ea fc 26', 'fc 26'] },
@@ -254,24 +265,1003 @@ var BOT_GAME_CATALOG = [
   { slug: 'red-dead-redemption-2', name: 'Red Dead Redemption 2', terms: ['red dead redemption 2', 'rdr2'] },
 ];
 
-var IRRELEVANT_KEYWORDS = [
-  'casino',
-  'sportsbook',
-  'slot machine',
-  'promo code',
-  'crypto presale',
-  'airdrop',
-  'betting odds',
-  'onlyfans',
-  'porn',
-  'gambling',
-  'loan',
-  'mortgage',
+/**
+ * Recognized popular video game titles outside the 40-game catalog for strict relevance
+ * and near-duplicate event clustering (e.g. multiple outlets reporting the same Warframe update).
+ */
+var RECOGNIZED_VIDEO_GAMES = [
+  'ananta',
+  'warframe',
+  'helldivers 2',
+  'helldivers',
+  'cyberpunk 2077',
+  'baldur\'s gate 3',
+  'baldurs gate 3',
+  'path of exile 2',
+  'path of exile',
+  'diablo iv',
+  'diablo 4',
+  'monster hunter wilds',
+  'monster hunter',
+  'destiny 2',
+  'doom: the dark ages',
+  'resident evil',
+  'silent hill',
+  'hollow knight',
+  'silksong',
+  'hades ii',
+  'hades 2',
+  'stalker 2',
+  'the witcher 4',
+  'witcher 3',
+  'starfield',
+  'halo infinite',
+  'god of war',
+  'ghost of yotei',
+  'assassin\'s creed',
+  'assassins creed',
+  'dragon age',
+  'street fighter 6',
+  'tekken 8',
+  'mortal kombat 1',
+  'super smash bros',
+  'mario kart',
+  'legend of zelda',
+  'splatoon 3',
+  'pokemon tcg pocket',
+  'pokemon go',
+  'zenless zone zero',
+  'wild rift',
+  'arena of valor',
+  'marvel snap',
+  'squad busters',
+  'diablo immortal',
+  'escape from tarkov',
+  'delta force',
+  'the finals',
+  'deadlock',
+  'smite 2',
+  'no man\'s sky',
+  'borderlands 4',
+  'dying light',
+  'death stranding 2',
+  'metal gear solid',
+  'dune awakening',
+  'arc raiders',
+  'sea of thieves',
+  'phasmophobia',
+  'balatro',
+  'slay the spire',
+  'kingdom come deliverance',
+  'clair obscur',
+  'call of duty black ops',
+  'battlefield',
+  'ea sports fc',
+  'football manager',
+  'subnautica 2',
+  'alan wake 2',
+  'black myth wukong',
+  'stardew valley',
+  'civilization vii',
+  'civilization 7',
+  'teamfight tactics',
 ];
 
-var HARDWARE_KEYWORDS = ['gpu', 'rtx', 'radeon', 'ryzen', 'intel', 'dlss', 'fsr', 'fps', 'cpu', 'ssd', 'monitor', 'steam deck', 'ps5', 'xbox', 'nintendo', 'benchmark', 'frame'];
-var ESPORTS_KEYWORDS = ['esports', 'tournament', 'championship', 'major', 'qualifier', 'playoffs', 'roster', 'vct', 'algs', 'rlcs', 'lck', 'lec', 'finals', 'mpl'];
-var MOBILE_KEYWORDS = ['mobile', 'android', 'ios', 'pubg mobile', 'free fire', 'cod mobile', 'codm', 'mobile legends', 'brawl stars', 'clash royale', 'clash of clans', 'honor of kings'];
+/**
+ * Official publishers/studios & reputable gaming/esports/hardware/mobile publications.
+ */
+var OFFICIAL_GAMING_SOURCES = [
+  'playstation.blog',
+  'playstation blog',
+  'xbox wire',
+  'news.xbox.com',
+  'steampowered',
+  'steam',
+  'nintendo',
+  'riot games',
+  'lolesports',
+  'playvalorant',
+  'valve',
+  'mojang',
+  'minecraft.net',
+  'epic games',
+  'fortnite.com',
+  'krafton',
+  'blizzard',
+  'rockstar games',
+  'digital extremes',
+  'warframe.com',
+  'fromsoftware',
+  'capcom',
+  'square enix',
+  'bandai namco',
+  'sega',
+  'hoyoverse',
+  'kuro games',
+  'supercell',
+  'bungie',
+  'cd projekt',
+  'larian studios',
+  'nvidia',
+  'amd',
+];
+
+var REPUTABLE_SOURCE_TIER1 = [
+  'pc gamer',
+  'pcgamer',
+  'ign',
+  'eurogamer',
+  'gamespot',
+  'vgc',
+  'video games chronicle',
+  'videogameschronicle',
+  'gematsu',
+  'polygon',
+  'kotaku',
+  'rock paper shotgun',
+  'pcgamesn',
+  'digital foundry',
+  'hltv',
+  'vlr.gg',
+  'vlr',
+  'liquipedia',
+  'dot esports',
+  'dotesports',
+  'esports insider',
+  'esportsinsider',
+  'tom\'s hardware',
+  'toms hardware',
+  'videocardz',
+  'techpowerup',
+  'pocket gamer',
+  'pocketgamer',
+  'pocket tactics',
+].concat(OFFICIAL_GAMING_SOURCES);
+
+var REPUTABLE_SOURCE_TIER2 = [
+  'gamesradar',
+  'gamesradar+',
+  'dexerto',
+  'destructoid',
+  'nintendo life',
+  'push square',
+  'pure xbox',
+  'thegamer',
+  'the gamer',
+  'dualshockers',
+  'shacknews',
+  'game informer',
+  'dsogaming',
+  'gamingonphone',
+  'droid gamers',
+  'toucharcade',
+  'mobilegamer.biz',
+  'esports.net',
+  'sheep esports',
+  'escharts',
+  'esports charts',
+  'gosugamers',
+  'one esports',
+  'afk gaming',
+  'bo3.gg',
+  'ggrecon',
+  'esports advocate',
+  'kitguru',
+  'guru3d',
+  'notebookcheck',
+  'wccftech',
+  'windows central',
+  'insider gaming',
+  'mp1st',
+  'automaton',
+  'noisy pixel',
+  'rpg site',
+  'siliconera',
+  'the verge',
+  'ars technica',
+  'engadget',
+  'techradar',
+];
+
+var NON_GAMING_SOURCE_BLOCKLIST = [
+  'traders union',
+  'tradingview',
+  'seeking alpha',
+  'investing.com',
+  'motley fool',
+  'benzinga',
+  'tipranks',
+  'zacks',
+  'simply wall st',
+  'fxstreet',
+  'dailyforex',
+  'coindesk',
+  'cointelegraph',
+  'cbs philadelphia',
+  'nbc philadelphia',
+  'fox 29',
+  'patch.com',
+];
+
+/**
+ * Hard non-gaming domain exclusions evaluated with phrase boundaries.
+ */
+var HARD_EXCLUSION_RULES = [
+  {
+    reason: 'spam_gambling_or_adult',
+    terms: [
+      'casino',
+      'sportsbook',
+      'slot machine',
+      'online slots',
+      'crypto presale',
+      'airdrop',
+      'betting odds',
+      'onlyfans',
+      'porn',
+      'gambling',
+      'loan',
+      'mortgage',
+      'sweepstakes',
+      'forex trading',
+      'binary options',
+    ],
+  },
+  {
+    reason: 'shopping_deals_or_coupons',
+    terms: [
+      'promo code',
+      'coupon code',
+      'discount code',
+      'flash sale',
+      'amazon deal',
+      'best buy deal',
+      'walmart deal',
+      'target deal',
+      'black friday deal',
+      'cyber monday deal',
+      'lowest price ever',
+      'price drop deal',
+      'gift guide',
+    ],
+  },
+  {
+    reason: 'railway_or_transit',
+    terms: [
+      'railway',
+      'railways',
+      'train station',
+      'passenger train',
+      'freight train',
+      'locomotive',
+      'rail line',
+      'rail corridor',
+      'vande bharat',
+      'indian railways',
+      'northeast frontier railway',
+      'assam railway',
+      'tripura railway',
+      'metro rail',
+      'bullet train',
+      'railway station',
+    ],
+  },
+  {
+    reason: 'nursing_or_healthcare',
+    terms: [
+      'nursing',
+      'nursing home',
+      'nursing care',
+      'nurse',
+      'elder care',
+      'eldercare',
+      'aged care',
+      'hospital',
+      'patient care',
+      'medical center',
+      'healthcare',
+      'rehabilitation center',
+      'therapy clinic',
+      'assisted living',
+      'dementia care',
+      'senior care',
+    ],
+  },
+  {
+    reason: 'finance_or_markets',
+    terms: [
+      'quarterly earnings',
+      'earnings call',
+      'stock price',
+      'share price',
+      'shares surge',
+      'shares fall',
+      'stock market',
+      'stock forecast',
+      'stock analysis',
+      'technical analysis',
+      'price prediction',
+      'moving average',
+      'market analysis',
+      'nasdaq',
+      'nyse',
+      'wall street',
+      'market cap',
+      'dividend',
+      'hedge fund',
+      'venture capital',
+      'federal reserve',
+      'interest rate',
+      'inflation',
+      'fiscal quarter',
+      'q1 earnings',
+      'q2 earnings',
+      'q3 earnings',
+      'q4 earnings',
+      'analyst rating',
+      'price target',
+      'mutual fund',
+      'banking',
+      'banking app',
+      'fintech',
+      'credit card',
+      'cryptocurrency',
+      'bitcoin',
+      'ethereum',
+      'insurance',
+      'bullish',
+      'bearish',
+      'securities',
+      'shareholder',
+      'shares of',
+      'stock ticker',
+      'etf',
+      'etfs',
+      'traders union',
+    ],
+  },
+  {
+    reason: 'local_crime_or_police',
+    terms: [
+      'police department',
+      'police arrested',
+      'suspect arrested',
+      'man arrested',
+      'woman arrested',
+      'teen arrested',
+      'carjacking',
+      'armed robbery',
+      'homicide',
+      'mugshot',
+      'county jail',
+      'state trooper',
+      'district attorney',
+      'felony charges',
+      'indicted on',
+      'sentenced to',
+      'crime spree',
+      '911 call',
+      'shooting suspect',
+      'fatal shooting',
+    ],
+  },
+  {
+    reason: 'local_news_or_human_interest',
+    terms: [
+      'temple owls',
+      'high school students',
+      'middle school',
+      'elementary school',
+      'school district',
+      'city council',
+      'local residents',
+      'community center',
+      'charity fundraiser',
+      'obituary',
+      'traffic alert',
+      'weather forecast',
+      'college basketball',
+      'college football',
+      'march madness',
+      'ncaa tournament',
+      'nfl draft',
+      'nba playoffs',
+      'premier league',
+      'champions league',
+    ],
+  },
+  {
+    reason: 'politics_or_government',
+    terms: [
+      'parliament',
+      'senate',
+      'congress',
+      'prime minister',
+      'chief minister',
+      'white house',
+      'minister of',
+      'political party',
+      'election campaign',
+      'ballot',
+      'geopolitics',
+      'foreign policy',
+      'tariff',
+    ],
+  },
+  {
+    reason: 'ai_datacenter_or_enterprise',
+    terms: [
+      'data center',
+      'datacenter',
+      'hyperscaler',
+      'hyperscale',
+      'ai cluster',
+      'ai server',
+      'enterprise ai',
+      'llm training',
+      'inference server',
+      'inference cluster',
+      'rack-scale',
+      'rack scale',
+      'neocloud',
+      'sovereign ai',
+      'cloud capex',
+      'nvidia h100',
+      'nvidia h200',
+      'nvidia b200',
+      'gb200',
+      'blackwell ultra',
+      'ai factory',
+      'ai infrastructure',
+      'supercomputer',
+      'server rack',
+      'xeon',
+      'epyc',
+      'enterprise software',
+      'kubernetes',
+      'ransomware',
+      'data breach',
+    ],
+  },
+  {
+    reason: 'unrelated_hardware_or_diy',
+    terms: [
+      'raspberry pi',
+      '3d printer',
+      '3d printing',
+      'iphone repair',
+      'macbook repair',
+      'screen replacement',
+      'battery replacement',
+      'smartwatch',
+      'fitness tracker',
+      'robot vacuum',
+      'thermostat',
+      'dashcam',
+      'ink cartridge',
+      'electric vehicle',
+      'ev charging',
+      'home server',
+      'homelab',
+      'synology',
+      'arduino',
+      'wi-fi 7 router',
+      'mesh router',
+    ],
+  },
+  {
+    reason: 'techgamer_repair_or_diy',
+    terms: [
+      'gpu repair',
+      'card repair',
+      'rtx repair',
+      'console repair',
+      'pcb repair',
+      'trace repair',
+      'hardware repair',
+      'repair shop',
+      'nwrepair',
+      'northridgefix',
+      'soldering',
+      'micro-soldering',
+      'microsoldering',
+      'desolder',
+      'desoldering',
+      'reball',
+      'reballing',
+      'vram mod',
+      'vram swap',
+      'vram upgrade',
+      'memory mod',
+      'shunt mod',
+      'pcb swap',
+      'donor board',
+      'donor pcb',
+      'dead rtx',
+      'dead gpu',
+      'broken rtx',
+      'broken gpu',
+      'frankencard',
+      'melted connector',
+      'burned connector',
+      'diy gpu',
+    ],
+  },
+  {
+    reason: 'daily_puzzle_or_lottery',
+    terms: [
+      'wordle',
+      'nyt connections',
+      'strands hint',
+      'quordle',
+      'crossword',
+      'sudoku',
+      'powerball',
+      'mega millions',
+      'lottery',
+    ],
+  },
+];
+
+/**
+ * GamePulse core industry/release/update/development verbs and platform signals.
+ */
+var GAMEPULSE_INDUSTRY_SIGNALS = [
+  'patch',
+  'patch notes',
+  'hotfix',
+  'update',
+  'title update',
+  'balance patch',
+  'dlc',
+  'expansion',
+  'expansion pack',
+  'release',
+  'release date',
+  'launches',
+  'launch trailer',
+  'gameplay trailer',
+  'reveal trailer',
+  'trailer',
+  'announced',
+  'announces',
+  'reveals',
+  'revealed',
+  'beta',
+  'open beta',
+  'closed beta',
+  'playtest',
+  'early access',
+  'roadmap',
+  'season',
+  'battle pass',
+  'season pass',
+  'delayed',
+  'delay',
+  'studio',
+  'developer',
+  'publisher',
+  'director',
+  'showcase',
+  'state of play',
+  'nintendo direct',
+  'xbox showcase',
+  'summer game fest',
+  'the game awards',
+  'steam',
+  'game pass',
+  'xbox game pass',
+  'ps plus',
+  'playstation plus',
+  'remake',
+  'remaster',
+  'mod',
+  'modding',
+  'player count',
+  'concurrent players',
+  'sales milestone',
+  'sequel',
+  'crossover',
+  'collab',
+  'review',
+  'preview',
+  'hands-on',
+  'crossplay',
+  'cross-play',
+];
+
+var GAMEPULSE_INCIDENTAL_NON_NEWS_TERMS = [
+  'cast in',
+  'featured in',
+  'cameo in',
+  'in real life',
+  'wedding cake',
+  'birthday cake',
+  'halloween costume',
+  'gender reveal',
+  'tiktok trend',
+  'tattoo',
+];
+
+var GENERAL_GAMING_SIGNALS = [
+  'video game',
+  'video games',
+  'pc game',
+  'pc games',
+  'pc gaming',
+  'patch notes',
+  'balance patch',
+  'hotfix',
+  'game update',
+  'title update',
+  'expansion pack',
+  'season pass',
+  'battle pass',
+  'xbox game pass',
+  'game pass',
+  'playstation plus',
+  'ps plus',
+  'early access',
+  'open beta',
+  'closed beta',
+  'playtest',
+  'gameplay trailer',
+  'reveal trailer',
+  'launch trailer',
+  'release date',
+  'crossplay',
+  'cross-play',
+  'mmorpg',
+  'roguelike',
+  'soulslike',
+  'battle royale',
+  'extraction shooter',
+  'indie game',
+  'steam deck',
+  'steam workshop',
+  'steam next fest',
+  'playstation 5',
+  'ps5',
+  'ps5 pro',
+  'xbox series x',
+  'xbox series s',
+  'nintendo switch',
+  'switch 2',
+  'esports',
+  'dlc',
+];
+
+var ESPORTS_SIGNALS = [
+  'esports',
+  'esports tournament',
+  'esports team',
+  'esports roster',
+  'pro player',
+  'vct americas',
+  'vct emea',
+  'vct pacific',
+  'vct china',
+  'vct masters',
+  'valorant champions',
+  'cs2 major',
+  'pgl major',
+  'blast premier',
+  'iem katowice',
+  'iem cologne',
+  'iem dallas',
+  'esl pro league',
+  'esl one',
+  'lck',
+  'lec',
+  'lcs',
+  'lpl',
+  'the international',
+  'riyadh masters',
+  'apex legends global series',
+  'algs split',
+  'algs championship',
+  'algs playoffs',
+  'algs lan',
+  'algs open',
+  'rlcs',
+  'owcs',
+  'fncs',
+  'esports world cup',
+  'pmgc',
+  'pmpl',
+  'pmwc',
+  'mpl',
+  'ffws',
+  'capcom cup',
+  'tekken world tour',
+  'dreamhack',
+  'grand finals',
+  'lower bracket',
+  'upper bracket',
+  'lan tournament',
+  'world championship',
+];
+
+var ESPORTS_CONTEXT_NOUNS = [
+  'tournament',
+  'roster',
+  'playoffs',
+  'bracket',
+  'qualifier',
+  'qualifiers',
+  'semifinal',
+  'semifinals',
+  'grand final',
+  'grand finals',
+  'championship',
+  'lan',
+  'scrim',
+  'scrims',
+  'prize pool',
+  'coach',
+  'benched',
+  'signed',
+  'transfer',
+  'org',
+  'mvp',
+  'eliminated',
+  'standings',
+  'group stage',
+  'seed',
+  'sweep',
+  'reverse sweep',
+];
+
+var TECHGAMER_GPU_TERMS = [
+  'gaming gpu',
+  'graphics card',
+  'geforce rtx',
+  'rtx 30',
+  'rtx 40',
+  'rtx 50',
+  'radeon rx',
+  'rx 7',
+  'rx 8',
+  'rx 9',
+  'intel arc',
+  'battlemage',
+  'vram',
+];
+
+var TECHGAMER_GPU_GAMING_QUALIFIERS = [
+  'benchmark',
+  'benchmarks',
+  'fps',
+  'frame rate',
+  'frame generation',
+  'multi frame generation',
+  'dlss',
+  'fsr',
+  'xess',
+  'ray tracing',
+  'path tracing',
+  'frame pacing',
+  'shader compilation',
+  'digital foundry',
+  'review',
+  'tested',
+  'testing',
+  'launch',
+  'launches',
+  'announced',
+  'release',
+  'specs',
+  'msrp',
+  'price',
+  'driver',
+  'drivers',
+  'game ready',
+  'adrenalin',
+  'gaming performance',
+  'pc gaming',
+  'pc port',
+  '1440p',
+  '4k',
+  '1080p',
+  'architecture',
+  'gaming',
+];
+
+var TECHGAMER_NON_GPU_HARD_SIGNALS = [
+  'dlss',
+  'fsr',
+  'xess',
+  'frame generation',
+  'multi frame generation',
+  'ray tracing',
+  'path tracing',
+  'frame pacing',
+  'shader compilation',
+  'digital foundry',
+  'pc port',
+  'system requirements',
+  'pc specs',
+  'steam deck',
+  'rog ally',
+  'legion go',
+  'msi claw',
+  'gaming handheld',
+  'handheld gaming',
+  'gaming monitor',
+  'qd-oled',
+  'woled',
+  'g-sync',
+  'freesync',
+  'gaming mouse',
+  'gaming keyboard',
+  'gaming headset',
+  'gaming laptop',
+  'gaming pc',
+  'dualsense',
+  'psvr2',
+  '9800x3d',
+  'x3d',
+];
+
+var TECHGAMER_HARD_SIGNALS = TECHGAMER_GPU_TERMS.concat(TECHGAMER_NON_GPU_HARD_SIGNALS);
+
+var TECHGAMER_PERF_WITH_GAME_SIGNALS = [
+  'benchmark',
+  'frame rate',
+  'fps',
+  'stutter',
+  'optimization',
+];
+
+var TECHGAMER_CONSOLE_TERMS = [
+  'ps5',
+  'ps5 pro',
+  'playstation 5',
+  'xbox series x',
+  'xbox series s',
+  'nintendo switch',
+  'switch 2',
+];
+
+var TECHGAMER_CONSOLE_SPEC_QUALIFIERS = [
+  'performance',
+  'specs',
+  'hardware',
+  'resolution',
+  'upscaling',
+  'pssr',
+  'dlss',
+  'fps',
+  'frame rate',
+  'refresh rate',
+  'hz',
+  'vrr',
+  'controller',
+  'joy-con',
+  'storage',
+  'microsd',
+  'ssd',
+  'teardown',
+  'firmware',
+  'optimization',
+  'stutter',
+  'tegra',
+  'battery life',
+  'oled',
+  'pre-order',
+  'price',
+  'console sales',
+];
+
+var MOBILE_EXCLUSIVE_SIGNALS = [
+  'pubg mobile',
+  'pubgm',
+  'bgmi',
+  'battlegrounds mobile india',
+  'free fire',
+  'garena free fire',
+  'call of duty mobile',
+  'cod mobile',
+  'codm',
+  'mobile legends',
+  'mlbb',
+  'honor of kings',
+  'brawl stars',
+  'clash royale',
+  'clash of clans',
+  'wild rift',
+  'arena of valor',
+  'pokemon tcg pocket',
+  'pokemon pocket',
+  'pokemon go',
+  'stumble guys',
+  'valorant mobile',
+  'apex legends mobile',
+  'warzone mobile',
+  'rainbow six mobile',
+  'delta force mobile',
+  'diablo immortal',
+  'marvel snap',
+  'squad busters',
+  'ea sports fc mobile',
+  'efootball mobile',
+];
+
+var MOBILE_GAMING_SIGNALS = MOBILE_EXCLUSIVE_SIGNALS.concat([
+  'mobile game',
+  'mobile games',
+  'mobile gaming',
+  'mobile esports',
+  'ios game',
+  'android game',
+  'apple arcade',
+  'google play pass',
+  'mobile port',
+  'mobile version',
+]);
+
+var MOBILE_CONTEXT_QUALIFIERS = [
+  'mobile',
+  'ios',
+  'android',
+  'app store',
+  'google play',
+  'apple arcade',
+  'google play pass',
+  'mobile game',
+  'mobile gaming',
+  'mobile esports',
+  'mobile port',
+  'mobile version',
+];
+
+var MOBILE_SPECIALIST_SOURCES = [
+  'pocket gamer',
+  'pocketgamer',
+  'pocket tactics',
+  'droid gamers',
+  'gamingonphone',
+  'toucharcade',
+  'mobilegamer.biz',
+];
+
+var ESPORTS_SPECIALIST_SOURCES = [
+  'hltv',
+  'vlr.gg',
+  'vlr',
+  'liquipedia',
+  'dot esports',
+  'dotesports',
+  'esports insider',
+  'esportsinsider',
+  'sheep esports',
+  'escharts',
+  'esports charts',
+  'esports.net',
+  'gosugamers',
+  'one esports',
+  'afk gaming',
+  'bo3.gg',
+  'ggrecon',
+  'esports advocate',
+];
+
+var HARDWARE_KEYWORDS = TECHGAMER_HARD_SIGNALS;
+var ESPORTS_KEYWORDS = ESPORTS_SIGNALS;
+var MOBILE_KEYWORDS = MOBILE_GAMING_SIGNALS;
+
+var DEDUP_STOPWORDS = {
+  a: true, an: true, and: true, are: true, as: true, at: true, be: true, been: true, being: true,
+  by: true, for: true, from: true, has: true, have: true, how: true, in: true, into: true,
+  is: true, it: true, its: true, more: true, new: true, next: true, now: true, of: true, on: true,
+  or: true, out: true, over: true, that: true, the: true, their: true, this: true, to: true,
+  under: true, up: true, was: true, were: true, what: true, when: true, where: true, who: true,
+  why: true, will: true, with: true, you: true, your: true, here: true, all: true, about: true,
+  after: true, before: true, first: true, gets: true, getting: true, reveals: true, revealed: true,
+  announces: true, announced: true, launches: true, launched: true, drops: true, coming: true,
+  adds: true, added: true, update: true, news: true, report: true, says: true, confirms: true,
+  confirmed: true, official: true, officially: true, players: true, game: true, games: true,
+};
 
 /**
  * Installs a single daily time-driven trigger (09:00 UTC) for `runDailyCommunityBots`.
@@ -305,27 +1295,105 @@ function testBotConfigRead() {
 }
 
 /**
- * Safe dry-run test: fetches RSS feeds, evaluates freshness/relevance/dedup, and logs results
- * WITHOUT writing posts, comments, or updating daily post counters.
+ * Safe dry-run test: fetches RSS feeds, evaluates freshness/relevance/category/dedup/quality,
+ * and logs BOTH accepted and rejected topics with clear reasons WITHOUT publishing anything.
  */
 function testTopicFetchDryRun() {
   var projectId = getBotProjectId_();
   var cfg = fetchBotConfig_(projectId);
   var dedupIndex = loadExistingDedupIndex_(projectId);
   var fetchResult = collectDailyRssTopics_(cfg, dedupIndex);
+  var simulatedBudget = Math.min(BOT_MAX_POSTS_PER_DAY_CAP, cfg.dailyPostLimit);
+  var simulatedPicks = pickTopicsForEnabledBots_(cfg, fetchResult.accepted, simulatedBudget);
+
+  Logger.log('=== StreamWorld Community Bots Dry Run (NO WRITES) ===');
   Logger.log(
-    'Dry run summary: urlFetchCalls=' +
+    'Summary: urlFetchCalls=' +
       fetchResult.urlFetchCalls +
+      ', scanned=' +
+      (fetchResult.accepted.length + fetchResult.rejected.length) +
       ', accepted=' +
       fetchResult.accepted.length +
       ', rejected=' +
       fetchResult.rejected.length +
       ', errors=' +
-      fetchResult.errors.length
+      fetchResult.errors.length +
+      ', wouldPublishToday=' +
+      simulatedPicks.length +
+      ' (dailyLimit=' +
+      simulatedBudget +
+      ')'
   );
-  for (var i = 0; i < fetchResult.accepted.length; i++) {
-    Logger.log('ACCEPTED [' + fetchResult.accepted[i].botId + ']: ' + fetchResult.accepted[i].title);
+
+  if (Object.keys(fetchResult.rejectionBreakdown).length > 0) {
+    Logger.log('Rejection breakdown: ' + JSON.stringify(fetchResult.rejectionBreakdown));
   }
+
+  Logger.log('--- ACCEPTED TOPICS (' + fetchResult.accepted.length + ') ---');
+  for (var i = 0; i < fetchResult.accepted.length; i++) {
+    var acc = fetchResult.accepted[i];
+    Logger.log(
+      'ACCEPTED [' +
+        acc.botId +
+        '] [score=' +
+        acc.qualityScore +
+        '] [' +
+        (acc.gameName || acc.category) +
+        '] ' +
+        acc.title +
+        ' | source=' +
+        acc.sourceTitle +
+        ' | pub=' +
+        acc.publishedAtIso +
+        ' | url=' +
+        acc.sourceUrl
+    );
+  }
+
+  Logger.log('--- WOULD PUBLISH TODAY (TOP ' + simulatedPicks.length + ') ---');
+  for (var p = 0; p < simulatedPicks.length; p++) {
+    var pick = simulatedPicks[p];
+    Logger.log(
+      'PUBLISH PICK #' +
+        (p + 1) +
+        ' [' +
+        pick.botId +
+        '] [score=' +
+        pick.qualityScore +
+        '] ' +
+        pick.title +
+        ' (' +
+        pick.sourceTitle +
+        ')'
+    );
+  }
+
+  Logger.log('--- REJECTED TOPICS (' + fetchResult.rejected.length + ') ---');
+  for (var r = 0; r < fetchResult.rejected.length; r++) {
+    var rej = fetchResult.rejected[r];
+    Logger.log(
+      'REJECTED [' +
+        rej.botId +
+        '] [' +
+        rej.status +
+        ':' +
+        (rej.rejectionReason || 'filtered') +
+        '] ' +
+        rej.title +
+        ' | source=' +
+        rej.sourceTitle +
+        ' | pub=' +
+        (rej.publishedAtIso || 'MISSING/INVALID')
+    );
+  }
+
+  if (fetchResult.errors.length > 0) {
+    Logger.log('--- FEED ERRORS (' + fetchResult.errors.length + ') ---');
+    for (var e = 0; e < fetchResult.errors.length; e++) {
+      Logger.log('ERROR: ' + fetchResult.errors[e]);
+    }
+  }
+
   return fetchResult;
 }
 
@@ -388,7 +1456,8 @@ function runDailyCommunityBots() {
     var topicDocsToWrite = rssResult.accepted.slice(0, 12).concat(rssResult.rejected.slice(0, 12));
     topicsCollected = rssResult.accepted.length;
 
-    var remainingPostBudget = Math.max(0, cfg.dailyPostLimit - cfg.postsCreatedToday);
+    var effectivePostLimit = Math.min(BOT_MAX_POSTS_PER_DAY_CAP, cfg.dailyPostLimit);
+    var remainingPostBudget = Math.max(0, effectivePostLimit - cfg.postsCreatedToday);
     var selectedTopicsByBot = pickTopicsForEnabledBots_(cfg, rssResult.accepted, remainingPostBudget);
 
     // Evergreen General Discussion fallback ONLY if zero real RSS topics matched and 0 posts exist today
@@ -553,14 +1622,23 @@ function runDailyCommunityBots() {
 }
 
 function collectDailyRssTopics_(cfg, dedupIndex) {
+  var validPool = [];
   var accepted = [];
   var rejected = [];
   var errors = [];
+  var rejectionBreakdown = {};
   var urlFetchCalls = 0;
-  var runSeenHashes = {};
   var nowMs = new Date().getTime();
-  var maxAgeMs = BOT_TOPIC_MAX_AGE_HOURS * 60 * 60 * 1000;
 
+  function recordRejection_(candidate, status, reason) {
+    candidate.status = status;
+    candidate.rejectionReason = reason;
+    rejected.push(candidate);
+    var key = status + ':' + reason;
+    rejectionBreakdown[key] = (rejectionBreakdown[key] || 0) + 1;
+  }
+
+  // Stage 1: Fetch all enabled feeds, validate dates, exclusions, gaming relevance & category fit
   for (var f = 0; f < BOT_RSS_FEEDS.length; f++) {
     var feed = BOT_RSS_FEEDS[f];
     if (!cfg.bots[feed.botId]) continue;
@@ -581,71 +1659,153 @@ function collectDailyRssTopics_(cfg, dedupIndex) {
       }
 
       var entries = parseRssOrAtomItems_(resp.getContentText(), feed.sourceTitle);
-      for (var i = 0; i < Math.min(entries.length, 8); i++) {
+      for (var i = 0; i < Math.min(entries.length, BOT_MAX_ENTRIES_PER_FEED); i++) {
         var entry = entries[i];
         if (!entry.title || !entry.link || !isSafeHttps_(entry.link)) continue;
 
-        var topicId = computeTopicHash_(entry.title, entry.link);
-        var normTitle = normalizeTitleForDedup_(entry.title);
-        var matchedGame = matchGameInCatalog_(entry.title + ' ' + entry.summary);
-        var routedBotId = assignPersonaForTopic_(feed.botId, entry.title, entry.summary, matchedGame);
-        var category = resolveCategoryForBot_(routedBotId, feed.defaultCategory, matchedGame);
+        var cleanHeadline = stripPublisherSuffix_(entry.title);
+        var sourceTitle = entry.sourceTitle || feed.sourceTitle;
+        var canonicalUrl = canonicalizeUrl_(entry.link);
+        var topicId = computeTopicHash_(cleanHeadline, canonicalUrl);
+        var normTitle = normalizeTitleForDedup_(cleanHeadline);
+        var tokens = extractTitleTokens_(normTitle);
+        var combinedText = cleanHeadline + ' ' + entry.summary;
+        var subjectInfo = analyzeTopicSubject_(cleanHeadline, entry.summary);
+        var matchedGame = subjectInfo.matchedGame;
+        var entityKey = subjectInfo.entityKey;
 
         var candidate = {
           topicId: topicId,
-          title: entry.title.slice(0, 160),
+          title: cleanHeadline.slice(0, 160),
           summary: entry.summary.slice(0, 400),
-          sourceTitle: entry.sourceTitle || feed.sourceTitle,
+          sourceTitle: sourceTitle,
           sourceUrl: entry.link.slice(0, 480),
+          canonicalUrl: canonicalUrl,
           publishedAtIso: entry.publishedAtIso || '',
-          category: category,
-          botId: routedBotId,
+          publishedMs: entry.publishedMs || 0,
+          category: feed.defaultCategory,
+          botId: feed.botId,
           gameSlug: matchedGame ? matchedGame.slug : '',
           gameName: matchedGame ? matchedGame.name : '',
           isEvergreen: false,
           status: 'collected',
+          rejectionReason: '',
+          qualityScore: 0,
           usedPostId: '',
+          _normTitle: normTitle,
+          _tokens: tokens,
+          _entityKey: entityKey,
+          _isAggregator: Boolean(feed.isAggregator),
+          _subjectInfo: subjectInfo,
         };
 
-        // 1. Freshness check (reject > 72 hours)
-        if (entry.publishedMs > 0 && nowMs - entry.publishedMs > maxAgeMs) {
-          candidate.status = 'rejected_stale';
-          rejected.push(candidate);
+        // 1. Strict Date Validation (reject missing/invalid, >72h old, or future dates)
+        var dateRejection = validateTopicDate_(entry.publishedMs, nowMs);
+        if (dateRejection) {
+          recordRejection_(candidate, 'rejected_stale', dateRejection);
           continue;
         }
 
-        // 2. Spam / irrelevant check
-        if (isIrrelevantTopic_(entry.title + ' ' + entry.summary)) {
-          candidate.status = 'rejected_irrelevant';
-          rejected.push(candidate);
+        // 2. Hard Non-Gaming Exclusions (finance/tickers, local crime/news, railways, nursing, deals, DIY, spam)
+        var exclusionReason = detectHardExclusionReason_(combinedText, sourceTitle);
+        if (exclusionReason) {
+          recordRejection_(candidate, 'rejected_irrelevant', exclusionReason);
           continue;
         }
 
-        // 3. Deduplication check against Firestore + current run
-        if (
-          runSeenHashes[topicId] ||
-          dedupIndex.topicIds[topicId] ||
-          dedupIndex.urls[entry.link] ||
-          isSimilarToExisting_(normTitle, dedupIndex.titles)
-        ) {
-          candidate.status = 'rejected_duplicate';
-          rejected.push(candidate);
+        // 3. Reject Minecraft engineering/CPU experiments unless genuine community/Mojang angle
+        if (isMinecraftEngineeringNonNews_(cleanHeadline, entry.summary)) {
+          recordRejection_(candidate, 'rejected_irrelevant', 'minecraft_engineering_non_news');
           continue;
         }
 
-        runSeenHashes[topicId] = true;
-        dedupIndex.titles.push(normTitle);
-        accepted.push(candidate);
+        // 4. Reject GPU/hardware repair, rescue, soldering, and VRAM modification experiments
+        if (isGpuRepairOrDiyExperiment_(cleanHeadline, entry.summary)) {
+          recordRejection_(candidate, 'rejected_irrelevant', 'techgamer_repair_or_diy');
+          continue;
+        }
+
+        // 5. Strict Subject, Gaming Relevance & Bot Category-Specific Validation
+        var routing = validateAndRouteCandidate_(
+          cfg,
+          feed.botId,
+          cleanHeadline,
+          entry.summary,
+          sourceTitle,
+          subjectInfo
+        );
+        if (!routing.ok) {
+          recordRejection_(candidate, 'rejected_irrelevant', routing.reason);
+          continue;
+        }
+
+        candidate.botId = routing.botId;
+        candidate.category = resolveCategoryForBot_(routing.botId, feed.defaultCategory, matchedGame);
+        candidate.qualityScore = computeTopicQualityScore_(candidate, nowMs);
+
+        // 5. Reject low-confidence weak aggregator items before they can crowd or dilute results
+        if (candidate._isAggregator && candidate.qualityScore < BOT_MIN_PUBLISH_QUALITY_SCORE) {
+          recordRejection_(candidate, 'rejected_irrelevant', 'weak_aggregator_low_quality');
+          continue;
+        }
+
+        validPool.push(candidate);
       }
     } catch (err) {
       errors.push(feed.sourceTitle + ': ' + String(err).slice(0, 120));
     }
   }
 
+  // Stage 2: Rank highest-quality & freshest topics first so reputable outlets win dedup
+  validPool.sort(function (a, b) {
+    if (b.qualityScore !== a.qualityScore) {
+      return b.qualityScore - a.qualityScore;
+    }
+    return (b.publishedMs || 0) - (a.publishedMs || 0);
+  });
+
+  // Stage 3: Global deduplication (against Firestore history + higher-ranked items in this run)
+  var runSeenHashes = {};
+  var runSeenCanonicalUrls = {};
+  var existingEntries = dedupIndex.entries.slice();
+
+  for (var v = 0; v < validPool.length; v++) {
+    var cand = validPool[v];
+
+    if (runSeenHashes[cand.topicId] || dedupIndex.topicIds[cand.topicId]) {
+      recordRejection_(cand, 'rejected_duplicate', 'duplicate_topic_hash');
+      continue;
+    }
+    if (
+      runSeenCanonicalUrls[cand.canonicalUrl] ||
+      dedupIndex.urls[cand.sourceUrl] ||
+      dedupIndex.canonicalUrls[cand.canonicalUrl]
+    ) {
+      recordRejection_(cand, 'rejected_duplicate', 'duplicate_url');
+      continue;
+    }
+
+    var nearDupReason = findDuplicateReason_(cand._normTitle, cand._tokens, cand._entityKey, existingEntries);
+    if (nearDupReason) {
+      recordRejection_(cand, 'rejected_duplicate', nearDupReason);
+      continue;
+    }
+
+    runSeenHashes[cand.topicId] = true;
+    runSeenCanonicalUrls[cand.canonicalUrl] = true;
+    existingEntries.push({
+      normTitle: cand._normTitle,
+      tokens: cand._tokens,
+      entityKey: cand._entityKey,
+    });
+    accepted.push(cand);
+  }
+
   return {
     accepted: accepted,
     rejected: rejected,
     errors: errors,
+    rejectionBreakdown: rejectionBreakdown,
     urlFetchCalls: urlFetchCalls,
   };
 }
@@ -711,21 +1871,44 @@ function parseRssOrAtomItems_(xmlText, defaultSourceTitle) {
 
 function pickTopicsForEnabledBots_(cfg, acceptedTopics, maxPosts) {
   var picks = [];
+  var cappedMax = Math.min(BOT_MAX_POSTS_PER_DAY_CAP, Math.max(0, maxPosts));
   var botOrder = ['gamepulse', 'esportsx', 'techgamer', 'mobilearena'];
   var usedIds = {};
+  var usedEntities = {};
+  var pickedEntries = [];
 
   for (var b = 0; b < botOrder.length; b++) {
-    if (picks.length >= maxPosts) break;
+    if (picks.length >= cappedMax) break;
     var botId = botOrder[b];
     if (!cfg.bots[botId]) continue;
 
     for (var t = 0; t < acceptedTopics.length; t++) {
       var topic = acceptedTopics[t];
-      if (!usedIds[topic.topicId] && topic.botId === botId) {
-        usedIds[topic.topicId] = true;
-        picks.push(topic);
-        break;
+      if (usedIds[topic.topicId] || topic.botId !== botId) continue;
+      if (typeof topic.qualityScore === 'number' && topic.qualityScore < BOT_MIN_PUBLISH_QUALITY_SCORE) {
+        continue;
       }
+
+      // Enforce topic diversity across the daily picks
+      if (topic._entityKey && usedEntities[topic._entityKey]) {
+        continue;
+      }
+      if (
+        topic._normTitle &&
+        findDuplicateReason_(topic._normTitle, topic._tokens || extractTitleTokens_(topic._normTitle), topic._entityKey || '', pickedEntries)
+      ) {
+        continue;
+      }
+
+      usedIds[topic.topicId] = true;
+      if (topic._entityKey) usedEntities[topic._entityKey] = true;
+      pickedEntries.push({
+        normTitle: topic._normTitle || normalizeTitleForDedup_(topic.title),
+        tokens: topic._tokens || extractTitleTokens_(normalizeTitleForDedup_(topic.title)),
+        entityKey: topic._entityKey || '',
+      });
+      picks.push(topic);
+      break;
     }
   }
   return picks;
@@ -901,11 +2084,11 @@ function pickReplyPersona_(cfg, post, botAlreadyInThread, botOrder) {
   var text = (post.title + ' ' + post.category + ' ' + post.gameName).toLowerCase();
   var preferredOrder = botOrder.slice();
 
-  if (post.category === 'Mobile Gaming' || containsAny_(text, MOBILE_KEYWORDS)) {
+  if (post.category === 'Mobile Gaming' || containsAnyPhrase_(text, MOBILE_KEYWORDS)) {
     preferredOrder = ['mobilearena', 'gamepulse', 'esportsx', 'techgamer'];
-  } else if (post.category === 'Esports' || containsAny_(text, ESPORTS_KEYWORDS)) {
+  } else if (post.category === 'Esports' || containsAnyPhrase_(text, ESPORTS_KEYWORDS)) {
     preferredOrder = ['esportsx', 'gamepulse', 'techgamer', 'mobilearena'];
-  } else if (post.category === 'PC Gaming' || containsAny_(text, HARDWARE_KEYWORDS)) {
+  } else if (post.category === 'PC Gaming' || containsAnyPhrase_(text, HARDWARE_KEYWORDS)) {
     preferredOrder = ['techgamer', 'gamepulse', 'esportsx', 'mobilearena'];
   }
 
@@ -1115,12 +2298,36 @@ function logBotActivity_(projectId, runDate, actionType, botId, summary, postId,
 function loadExistingDedupIndex_(projectId) {
   var topicIds = {};
   var urls = {};
+  var canonicalUrls = {};
   var titles = [];
+  var entries = [];
+
+  function addEntry_(rawTitle, rawUrl, gameName) {
+    if (rawUrl) {
+      urls[rawUrl] = true;
+      var cUrl = canonicalizeUrl_(rawUrl);
+      if (cUrl) canonicalUrls[cUrl] = true;
+    }
+    if (rawTitle) {
+      var normTitle = normalizeTitleForDedup_(stripPublisherSuffix_(rawTitle));
+      if (normTitle) {
+        titles.push(normTitle);
+        var matchedGame = gameName
+          ? { slug: gameName.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: gameName }
+          : matchGameInCatalog_(rawTitle);
+        entries.push({
+          normTitle: normTitle,
+          tokens: extractTitleTokens_(normTitle),
+          entityKey: extractPrimaryEntityKey_(rawTitle, matchedGame),
+        });
+      }
+    }
+  }
 
   var topicRows = runFirestoreQuery_(projectId, null, {
     from: [{ collectionId: BOT_TOPICS_COLLECTION }],
     orderBy: [{ field: { fieldPath: 'retrievedAt' }, direction: 'DESCENDING' }],
-    limit: 100,
+    limit: 120,
   });
 
   for (var i = 0; i < topicRows.length; i++) {
@@ -1128,18 +2335,23 @@ function loadExistingDedupIndex_(projectId) {
     var tid = readStrField_(f.topicId) || topicRows[i].docId;
     var url = readStrField_(f.sourceUrl);
     var title = readStrField_(f.title);
+    var gameName = readStrField_(f.gameName);
     if (tid) topicIds[tid] = true;
-    if (url) urls[url] = true;
-    if (title) titles.push(normalizeTitleForDedup_(title));
+    addEntry_(title, url, gameName);
   }
 
-  var recentPosts = queryRecentPublishedPosts_(projectId, 20);
+  var recentPosts = queryRecentPublishedPosts_(projectId, 25);
   for (var p = 0; p < recentPosts.length; p++) {
-    if (recentPosts[p].sourceUrl) urls[recentPosts[p].sourceUrl] = true;
-    if (recentPosts[p].title) titles.push(normalizeTitleForDedup_(recentPosts[p].title));
+    addEntry_(recentPosts[p].title, recentPosts[p].sourceUrl, recentPosts[p].gameName);
   }
 
-  return { topicIds: topicIds, urls: urls, titles: titles };
+  return {
+    topicIds: topicIds,
+    urls: urls,
+    canonicalUrls: canonicalUrls,
+    titles: titles,
+    entries: entries,
+  };
 }
 
 function queryRecentPublishedPosts_(projectId, maxRows) {
@@ -1279,7 +2491,7 @@ function generateBotPostId_(topicId, todayStr) {
 }
 
 function computeTopicHash_(title, url) {
-  var input = normalizeTitleForDedup_(title) + '|' + String(url || '').trim().toLowerCase();
+  var input = normalizeTitleForDedup_(stripPublisherSuffix_(title)) + '|' + canonicalizeUrl_(url);
   var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, input, Utilities.Charset.UTF_8);
   var hex = '';
   for (var i = 0; i < bytes.length; i++) {
@@ -1290,56 +2502,192 @@ function computeTopicHash_(title, url) {
   return 'topic_' + hex.slice(0, 32);
 }
 
+function stripPublisherSuffix_(title) {
+  var clean = String(title || '').replace(/\s+/g, ' ').trim();
+  // Strip common Google News / syndication trailing " - Publisher" or " | Site"
+  return clean.replace(/\s+[-–—|]\s+[^-–—|]{2,45}$/, '').trim();
+}
+
+function canonicalizeUrl_(rawUrl) {
+  var url = String(rawUrl || '').trim();
+  if (!url) return '';
+  url = url.replace(/#.*$/, '');
+  var qIdx = url.indexOf('?');
+  if (qIdx !== -1) {
+    var base = url.slice(0, qIdx);
+    var query = url.slice(qIdx + 1);
+    var kept = [];
+    var pairs = query.split('&');
+    for (var i = 0; i < pairs.length; i++) {
+      var part = pairs[i];
+      if (!part) continue;
+      var key = part.split('=')[0].toLowerCase();
+      if (
+        key.indexOf('utm_') === 0 ||
+        key === 'fbclid' ||
+        key === 'gclid' ||
+        key === 'ref' ||
+        key === 'oc' ||
+        key === 'ocid' ||
+        key === 'guccounter' ||
+        key === 'cmpid' ||
+        key === 'source'
+      ) {
+        continue;
+      }
+      kept.push(part);
+    }
+    url = kept.length > 0 ? base + '?' + kept.join('&') : base;
+  }
+  return url
+    .toLowerCase()
+    .replace(/^https:\/\/www\./, 'https://')
+    .replace(/\/+$/, '');
+}
+
 function normalizeTitleForDedup_(title) {
   return String(title || '')
     .toLowerCase()
+    .replace(/['’]/g, '')
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-function isSimilarToExisting_(normTitle, existingTitles) {
-  if (!normTitle) return false;
-  var tokensA = normTitle.split(' ');
-  var setA = {};
-  var countA = 0;
-  for (var a = 0; a < tokensA.length; a++) {
-    if (tokensA[a].length >= 3 && !setA[tokensA[a]]) {
-      setA[tokensA[a]] = true;
-      countA += 1;
+function extractTitleTokens_(normTitle) {
+  var parts = String(normTitle || '').split(' ');
+  var seen = {};
+  var tokens = [];
+  for (var i = 0; i < parts.length; i++) {
+    var tok = parts[i];
+    if (tok.length < 2) continue;
+    if (DEDUP_STOPWORDS[tok]) continue;
+    if (!seen[tok]) {
+      seen[tok] = true;
+      tokens.push(tok);
     }
   }
-  if (countA === 0) return false;
+  return tokens;
+}
 
-  for (var i = 0; i < existingTitles.length; i++) {
-    var other = existingTitles[i];
-    if (other === normTitle) return true;
-    var tokensB = other.split(' ');
-    var setB = {};
-    var countB = 0;
+function extractPrimaryEntityKey_(text, matchedGame) {
+  if (matchedGame && matchedGame.slug) return matchedGame.slug;
+  var recognized = findRecognizedGameDirect_(text);
+  return recognized ? recognized.replace(/[^a-z0-9]+/g, '-') : '';
+}
+
+function findDuplicateReason_(normTitle, tokensA, entityKeyA, existingEntries) {
+  if (!normTitle || !tokensA || tokensA.length === 0) return '';
+  var setA = {};
+  for (var a = 0; a < tokensA.length; a++) {
+    setA[tokensA[a]] = true;
+  }
+
+  for (var i = 0; i < existingEntries.length; i++) {
+    var entryB = existingEntries[i];
+    if (!entryB || !entryB.normTitle) continue;
+    if (entryB.normTitle === normTitle) return 'exact_normalized_title';
+
+    var tokensB = entryB.tokens || extractTitleTokens_(entryB.normTitle);
+    if (tokensB.length === 0) continue;
+
     var intersection = 0;
     for (var b = 0; b < tokensB.length; b++) {
-      var tok = tokensB[b];
-      if (tok.length >= 3 && !setB[tok]) {
-        setB[tok] = true;
-        countB += 1;
-        if (setA[tok]) intersection += 1;
+      if (setA[tokensB[b]]) intersection += 1;
+    }
+    if (intersection === 0) continue;
+
+    var union = tokensA.length + tokensB.length - intersection;
+    var minLen = Math.min(tokensA.length, tokensB.length);
+    var jaccard = union > 0 ? intersection / union : 0;
+    var overlap = minLen > 0 ? intersection / minLen : 0;
+
+    if (jaccard >= 0.5) return 'high_token_similarity';
+    if (minLen >= 3 && overlap >= 0.65) return 'headline_overlap_match';
+
+    // Catch multiple outlets reporting the same game/hardware/esports event (e.g. Warframe news)
+    if (entityKeyA && entryB.entityKey && entityKeyA === entryB.entityKey) {
+      if (intersection >= 2 && (overlap >= 0.4 || intersection >= 3)) {
+        return 'same_game_story_cluster:' + entityKeyA;
       }
     }
-    var union = countA + countB - intersection;
-    if (union > 0 && intersection / union >= 0.72) {
+  }
+  return '';
+}
+
+function isSimilarToExisting_(normTitle, existingTitles) {
+  if (!normTitle) return false;
+  var entries = [];
+  for (var i = 0; i < existingTitles.length; i++) {
+    var nt = existingTitles[i];
+    entries.push({ normTitle: nt, tokens: extractTitleTokens_(nt), entityKey: '' });
+  }
+  return Boolean(findDuplicateReason_(normTitle, extractTitleTokens_(normTitle), '', entries));
+}
+
+function validateTopicDate_(publishedMs, nowMs) {
+  if (!publishedMs || isNaN(publishedMs) || publishedMs <= 0) {
+    return 'missing_or_invalid_date';
+  }
+  if (publishedMs > nowMs + BOT_FUTURE_CLOCK_SKEW_MS) {
+    return 'future_published_date';
+  }
+  var maxAgeMs = BOT_TOPIC_MAX_AGE_HOURS * 60 * 60 * 1000;
+  if (nowMs - publishedMs > maxAgeMs) {
+    return 'older_than_72h';
+  }
+  return '';
+}
+
+function detectHardExclusionReason_(text, sourceTitle) {
+  var lower = String(text || '').toLowerCase();
+  var src = String(sourceTitle || '').toLowerCase();
+  if (src && containsAnyPhrase_(src, NON_GAMING_SOURCE_BLOCKLIST)) {
+    return 'non_gaming_finance_or_local_source';
+  }
+  for (var r = 0; r < HARD_EXCLUSION_RULES.length; r++) {
+    var rule = HARD_EXCLUSION_RULES[r];
+    if (containsAnyPhrase_(lower, rule.terms)) {
+      return rule.reason;
+    }
+  }
+  return '';
+}
+
+function isComparativeOrIncidentalTermAt_(lowerText, startIdx, endIdx) {
+  var prefix = lowerText.slice(Math.max(0, startIdx - 40), startIdx);
+  var suffix = lowerText.slice(endIdx, Math.min(lowerText.length, endIdx + 28));
+
+  if (/^(\s*-?\s*(inspired|like|style|clone|rival|killer|vibes?|energy|alternative)\b)/.test(suffix)) {
+    return true;
+  }
+  if (/\b(inspired by|similar to|compared to|reminiscent of|channeling|echoes of|spiritual successor to|alternative to|waiting for|fans of|answer to|rival to|competitor to|take on|cast in|featured in|cameo in|appearing in|appeared in|stars in|is in|like)(\s+(a|an|the))?\s*$/.test(prefix)) {
+    return true;
+  }
+  return false;
+}
+
+function hasDirectNonComparativePhrase_(lowerText, phrase) {
+  var p = String(phrase || '').toLowerCase().trim();
+  if (!p) return false;
+  var re = new RegExp('(^|[^a-z0-9])(' + escapeRegExp_(p) + ')(?=$|[^a-z0-9])', 'g');
+  var match;
+  while ((match = re.exec(lowerText)) !== null) {
+    var termStart = match.index + match[1].length;
+    var termEnd = termStart + match[2].length;
+    if (!isComparativeOrIncidentalTermAt_(lowerText, termStart, termEnd)) {
       return true;
     }
   }
   return false;
 }
 
-function matchGameInCatalog_(text) {
-  var lower = ' ' + String(text || '').toLowerCase() + ' ';
+function matchCatalogInTextDirect_(text) {
+  var lower = String(text || '').toLowerCase();
   for (var i = 0; i < BOT_GAME_CATALOG.length; i++) {
     var game = BOT_GAME_CATALOG[i];
     for (var t = 0; t < game.terms.length; t++) {
-      if (lower.indexOf(game.terms[t]) !== -1) {
+      if (hasDirectNonComparativePhrase_(lower, game.terms[t])) {
         return game;
       }
     }
@@ -1347,15 +2695,531 @@ function matchGameInCatalog_(text) {
   return null;
 }
 
-function assignPersonaForTopic_(feedBotId, title, summary, matchedGame) {
-  var text = (title + ' ' + summary).toLowerCase();
-  if (matchedGame && (matchedGame.slug === 'pubg-mobile' || matchedGame.slug === 'free-fire' || matchedGame.slug === 'call-of-duty-mobile' || matchedGame.slug === 'mobile-legends-bang-bang' || matchedGame.slug === 'honor-of-kings' || matchedGame.slug === 'brawl-stars' || matchedGame.slug === 'clash-royale' || matchedGame.slug === 'clash-of-clans')) {
-    return 'mobilearena';
+function findRecognizedGameDirect_(text) {
+  var lower = String(text || '').toLowerCase();
+  for (var i = 0; i < RECOGNIZED_VIDEO_GAMES.length; i++) {
+    if (hasDirectNonComparativePhrase_(lower, RECOGNIZED_VIDEO_GAMES[i])) {
+      return RECOGNIZED_VIDEO_GAMES[i];
+    }
   }
-  if (containsAny_(text, MOBILE_KEYWORDS)) return 'mobilearena';
-  if (containsAny_(text, ESPORTS_KEYWORDS)) return 'esportsx';
-  if (containsAny_(text, HARDWARE_KEYWORDS)) return 'techgamer';
-  return feedBotId || 'gamepulse';
+  return '';
+}
+
+function analyzeTopicSubject_(title, summary) {
+  var headlineGame = matchCatalogInTextDirect_(title);
+  var headlineRecognized = findRecognizedGameDirect_(title);
+  var summaryGame = headlineGame ? null : matchCatalogInTextDirect_(summary);
+  var summaryRecognized = headlineRecognized ? '' : findRecognizedGameDirect_(summary);
+
+  // If the headline already focuses on another game (e.g. Ananta), never override with a summary comparison
+  var matchedGame = headlineGame;
+  var summaryOnlyGameMatch = false;
+  if (!matchedGame && !headlineRecognized && summaryGame) {
+    matchedGame = summaryGame;
+    summaryOnlyGameMatch = true;
+  }
+
+  var recognizedTitle = headlineRecognized || (!headlineGame ? summaryRecognized : '');
+  var entityKey = '';
+  if (matchedGame && matchedGame.slug) {
+    entityKey = matchedGame.slug;
+  } else if (recognizedTitle) {
+    entityKey = recognizedTitle.replace(/[^a-z0-9]+/g, '-');
+  }
+
+  return {
+    matchedGame: matchedGame,
+    headlineGame: headlineGame,
+    headlineRecognized: headlineRecognized,
+    summaryGame: summaryGame,
+    summaryOnlyGameMatch: summaryOnlyGameMatch,
+    hasHeadlineGame: Boolean(headlineGame || headlineRecognized),
+    hasAnyGame: Boolean(matchedGame || recognizedTitle),
+    entityKey: entityKey,
+  };
+}
+
+function matchGameInCatalog_(text) {
+  return matchCatalogInTextDirect_(text);
+}
+
+function hasRecognizedVideoGame_(text) {
+  return Boolean(findRecognizedGameDirect_(text));
+}
+
+function isMinecraftEngineeringNonNews_(title, summary) {
+  var text = (String(title || '') + ' ' + String(summary || '')).toLowerCase();
+  if (!containsPhrase_(text, 'minecraft')) return false;
+  var hasEngineeringTerms = containsAnyPhrase_(text, [
+    'working cpu',
+    '8-bit cpu',
+    '16-bit cpu',
+    '32-bit cpu',
+    'cpu in minecraft',
+    'computer in minecraft',
+    'processor in minecraft',
+    'gpu in minecraft',
+    'ram in minecraft',
+    'alu in minecraft',
+    'redstone cpu',
+    'redstone computer',
+    'risc-v',
+    'turing complete',
+    'logic gates',
+    'runs doom',
+    'running doom',
+    'runs linux',
+    'running linux',
+    'neural network',
+    'chatgpt inside',
+    'llm inside',
+    'calculator in minecraft',
+    'built a computer',
+    'working computer',
+    'working processor',
+    'working gpu',
+    'inside minecraft',
+  ]);
+  if (!hasEngineeringTerms) return false;
+  var hasCommunityOrOfficialAngle = containsAnyPhrase_(text, [
+    'mojang',
+    'minecraft live',
+    'snapshot',
+    'modpack',
+    'curseforge',
+    'modrinth',
+    'official update',
+    'patch notes',
+  ]);
+  return !hasCommunityOrOfficialAngle;
+}
+
+function isGpuRepairOrDiyExperiment_(title, summary) {
+  var text = (String(title || '') + ' ' + String(summary || '')).toLowerCase();
+  var mentionsGpuHardware = containsAnyPhrase_(text, [
+    'rtx',
+    'geforce',
+    'radeon',
+    'gpu',
+    'graphics card',
+    'vram',
+    'pcb',
+    'power connector',
+  ]);
+  if (!mentionsGpuHardware) return false;
+  return containsAnyPhrase_(text, [
+    'repair',
+    'repairs',
+    'repaired',
+    'repairing',
+    'rescue',
+    'rescues',
+    'rescued',
+    'resurrect',
+    'resurrects',
+    'resurrected',
+    'modder',
+    'modification',
+    'modified',
+    'soldering',
+    'desolder',
+    'reball',
+    'bga',
+    'melted',
+    'burned',
+    'diy',
+    'donor',
+    'salvage',
+    'salvaged',
+    'dead card',
+    'broken card',
+    'burnt',
+    'shorted',
+    'corroded',
+    'cracked',
+    'resolder',
+    'resoldered',
+    'rebuilt',
+    'back to life',
+    'from the dead',
+    'jumper wire',
+    'shunt mod',
+    'vram mod',
+    'vram swap',
+    'vram upgrade',
+    'pcb swap',
+    'nwrepair',
+    'northridgefix',
+    'krisfix',
+  ]);
+}
+
+function hasComparativeGameFraming_(text) {
+  var lower = String(text || '').toLowerCase();
+  if (
+    /\b(gta|grand theft auto|elden ring|zelda|dark souls|pokemon|minecraft|valorant|fortnite|pubg|genshin)(\s+(?:vi|6|v|5|online|ii|2|iii|3))?\s*[-\s]?(inspired|like|style|clone|rival|killer|esques?)\b/.test(
+      lower
+    )
+  ) {
+    return true;
+  }
+  if (
+    /\b(inspired by|similar to|compared to|reminiscent of)\s+(?:a |an |the )?(gta|grand theft auto|elden ring|zelda|dark souls|pokemon|minecraft|valorant|fortnite|pubg)\b/.test(
+      lower
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isOrdinaryGameReviewOrRelease_(title, summary) {
+  var headlineLower = String(title || '').toLowerCase();
+  var text = (headlineLower + ' ' + String(summary || '')).toLowerCase();
+
+  var looksLikeGameReviewOrRelease =
+    /\breview\b/.test(headlineLower) ||
+    containsAnyPhrase_(text, [
+      'game review',
+      'hands-on',
+      'preview',
+      'launch trailer',
+      'release date',
+      'dlc',
+      'expansion',
+    ]);
+  if (!looksLikeGameReviewOrRelease) return false;
+
+  var hasHardwareOrPerfTechFocus = containsAnyPhrase_(text, [
+    'gaming gpu',
+    'graphics card',
+    'geforce rtx',
+    'rtx 30',
+    'rtx 40',
+    'rtx 50',
+    'radeon rx',
+    'rx 7',
+    'rx 8',
+    'rx 9',
+    'intel arc',
+    'battlemage',
+    'dlss',
+    'fsr',
+    'xess',
+    'frame generation',
+    'multi frame generation',
+    'ray tracing',
+    'path tracing',
+    'frame pacing',
+    'shader compilation',
+    'digital foundry',
+    'steam deck',
+    'rog ally',
+    'legion go',
+    'msi claw',
+    'gaming handheld',
+    'handheld gaming',
+    'gaming monitor',
+    'qd-oled',
+    'woled',
+    'g-sync',
+    'freesync',
+    'gaming mouse',
+    'gaming keyboard',
+    'gaming headset',
+    'gaming laptop',
+    'gaming pc',
+    'dualsense',
+    'psvr2',
+    'benchmark',
+    'benchmarks',
+    'teardown',
+    'hardware specs',
+    'pssr',
+  ]);
+
+  return !hasHardwareOrPerfTechFocus;
+}
+
+function isOfficialSource_(sourceTitle, sourceUrl) {
+  var s = (String(sourceTitle || '') + ' ' + String(sourceUrl || '')).toLowerCase();
+  return containsAnyPhrase_(s, OFFICIAL_GAMING_SOURCES);
+}
+
+function isReputableSource_(sourceTitle, sourceUrl) {
+  var s = (String(sourceTitle || '') + ' ' + String(sourceUrl || '')).toLowerCase();
+  return containsAnyPhrase_(s, REPUTABLE_SOURCE_TIER1) || containsAnyPhrase_(s, REPUTABLE_SOURCE_TIER2);
+}
+
+function getSourceTier_(sourceTitle, sourceUrl) {
+  var s = (String(sourceTitle || '') + ' ' + String(sourceUrl || '')).toLowerCase();
+  if (containsAnyPhrase_(s, REPUTABLE_SOURCE_TIER1)) return 1;
+  if (containsAnyPhrase_(s, REPUTABLE_SOURCE_TIER2)) return 2;
+  return 3;
+}
+
+function isValidForBotCategory_(botId, title, summary, sourceTitle, subjectInfo) {
+  var headlineLower = String(title || '').toLowerCase();
+  var text = (headlineLower + ' ' + String(summary || '')).toLowerCase();
+  var src = String(sourceTitle || '').toLowerCase();
+  var matchedGame = subjectInfo.matchedGame;
+  var hasHeadlineGame = subjectInfo.hasHeadlineGame;
+  var hasAnyGame = subjectInfo.hasAnyGame;
+  var hasGeneralGaming = containsAnyPhrase_(text, GENERAL_GAMING_SIGNALS);
+  var sourceTier = getSourceTier_(sourceTitle, '');
+  var isReputablePub = sourceTier <= 2;
+
+  if (botId === 'esportsx') {
+    var isEsportsSpecSource = containsAnyPhrase_(src, ESPORTS_SPECIALIST_SOURCES);
+    var hasEsportsSignal = containsAnyPhrase_(text, ESPORTS_SIGNALS);
+    var hasEsportsContext = containsAnyPhrase_(text, ESPORTS_CONTEXT_NOUNS);
+    if (isEsportsSpecSource && (hasAnyGame || hasEsportsSignal) && hasEsportsContext) return true;
+    if (hasEsportsSignal && hasCompetitiveSubject_(headlineLower, text, subjectInfo, isReputablePub) && hasEsportsContext) {
+      return true;
+    }
+    return false;
+  }
+
+  if (botId === 'techgamer') {
+    if (isGpuRepairOrDiyExperiment_(title, summary)) return false;
+    if (isOrdinaryGameReviewOrRelease_(title, summary)) return false;
+
+    var hasGpuTerm = containsAnyPhrase_(text, TECHGAMER_GPU_TERMS);
+    var hasGpuGamingFocus = hasGpuTerm && containsAnyPhrase_(text, TECHGAMER_GPU_GAMING_QUALIFIERS);
+    var hasNonGpuHardTech = containsAnyPhrase_(text, TECHGAMER_NON_GPU_HARD_SIGNALS);
+    var hasPerfWithGame =
+      containsAnyPhrase_(text, TECHGAMER_PERF_WITH_GAME_SIGNALS) &&
+      (hasAnyGame || containsAnyPhrase_(text, ['gpu', 'geforce', 'radeon', 'pc gaming', 'pc gamer', 'steam deck', 'ps5', 'ps5 pro', 'xbox', 'nintendo switch', 'switch 2', 'gaming monitor', 'gaming pc']));
+    var hasConsoleAndSpec =
+      containsAnyPhrase_(text, TECHGAMER_CONSOLE_TERMS) &&
+      containsAnyPhrase_(text, TECHGAMER_CONSOLE_SPEC_QUALIFIERS);
+
+    return hasGpuGamingFocus || hasNonGpuHardTech || hasPerfWithGame || hasConsoleAndSpec;
+  }
+
+  if (botId === 'mobilearena') {
+    var isMobileSpecSource = containsAnyPhrase_(src, MOBILE_SPECIALIST_SOURCES);
+    var hasExclusiveMobileTitle = containsAnyPhrase_(text, MOBILE_EXCLUSIVE_SIGNALS);
+    var hasMobileCatalogGame =
+      Boolean(matchedGame) &&
+      (matchedGame.slug === 'pubg-mobile' ||
+        matchedGame.slug === 'free-fire' ||
+        matchedGame.slug === 'call-of-duty-mobile' ||
+        matchedGame.slug === 'mobile-legends-bang-bang' ||
+        matchedGame.slug === 'honor-of-kings' ||
+        matchedGame.slug === 'brawl-stars' ||
+        matchedGame.slug === 'clash-royale' ||
+        matchedGame.slug === 'clash-of-clans' ||
+        matchedGame.slug === 'stumble-guys');
+    var hasCrossPlatformMobileGame =
+      Boolean(matchedGame) &&
+      (matchedGame.slug === 'genshin-impact' ||
+        matchedGame.slug === 'honkai-star-rail' ||
+        matchedGame.slug === 'wuthering-waves' ||
+        matchedGame.slug === 'roblox' ||
+        matchedGame.slug === 'among-us');
+    var hasMobileContext = containsAnyPhrase_(text, MOBILE_CONTEXT_QUALIFIERS);
+    var hasMobileGamingPhrase = containsAnyPhrase_(text, [
+      'mobile game',
+      'mobile games',
+      'mobile gaming',
+      'mobile esports',
+      'ios game',
+      'android game',
+      'apple arcade',
+      'google play pass',
+      'mobile port',
+      'mobile version',
+    ]);
+    var hasConcreteMobileNews = containsAnyPhrase_(text, [
+      'update',
+      'patch',
+      'release',
+      'launches',
+      'pre-registration',
+      'beta',
+      'esports',
+      'tournament',
+      'ios',
+      'android',
+      'app store',
+      'google play',
+    ]);
+
+    // Comparative GTA-inspired/GTA-like fluff must NOT pass MobileArena without a true mobile game & mobile news
+    if (
+      (hasComparativeGameFraming_(headlineLower) || (hasComparativeGameFraming_(text) && !hasMobileContext)) &&
+      !hasExclusiveMobileTitle &&
+      !hasMobileCatalogGame
+    ) {
+      return false;
+    }
+
+    if (hasExclusiveMobileTitle || hasMobileCatalogGame) return true;
+    if (hasCrossPlatformMobileGame && hasMobileContext) return true;
+    if (isMobileSpecSource && (hasMobileGamingPhrase || (hasMobileContext && hasConcreteMobileNews))) return true;
+    return hasMobileGamingPhrase && hasConcreteMobileNews && (hasAnyGame || isReputablePub);
+  }
+
+  // gamepulse: real video game releases, updates, patches, DLC, trailers, studios, industry news
+  if (containsAnyPhrase_(text, GAMEPULSE_INCIDENTAL_NON_NEWS_TERMS) && !isReputablePub) {
+    return false;
+  }
+
+  var hasConcreteIndustrySignal = containsAnyPhrase_(text, [
+    'patch',
+    'patch notes',
+    'hotfix',
+    'update',
+    'title update',
+    'balance patch',
+    'dlc',
+    'expansion',
+    'expansion pack',
+    'release date',
+    'launches',
+    'closed beta',
+    'open beta',
+    'early access',
+    'delayed',
+    'delay',
+    'roadmap',
+    'pre-registration',
+    'review',
+  ]);
+
+  if (hasComparativeGameFraming_(headlineLower) && !hasConcreteIndustrySignal) {
+    return false;
+  }
+
+  var hasIndustrySignal = containsAnyPhrase_(text, GAMEPULSE_INDUSTRY_SIGNALS);
+  var hasHeadlineIndustrySignal = containsAnyPhrase_(headlineLower, GAMEPULSE_INDUSTRY_SIGNALS);
+
+  if (isReputablePub && (hasHeadlineGame || (hasAnyGame && hasIndustrySignal) || (hasGeneralGaming && hasHeadlineIndustrySignal))) {
+    return true;
+  }
+
+  // Non-specialist / aggregator sources require BOTH primary game in headline AND clear industry/update action
+  if (hasHeadlineGame && hasIndustrySignal && !subjectInfo.summaryOnlyGameMatch) {
+    return true;
+  }
+
+  return false;
+}
+
+function hasCompetitiveSubject_(headlineLower, fullText, subjectInfo, isReputablePub) {
+  if (subjectInfo.hasHeadlineGame) return true;
+  if (containsAnyPhrase_(headlineLower, ['esports', 'vct', 'cs2', 'valorant', 'dota 2', 'league of legends', 'rocket league', 'overwatch', 'pubg mobile', 'mobile legends', 'rlcs', 'owcs', 'fncs', 'pmgc', 'iem', 'blast premier', 'pgl major'])) {
+    return true;
+  }
+  return Boolean(subjectInfo.hasAnyGame && isReputablePub && containsAnyPhrase_(fullText, ['esports', 'pro player', 'esports team', 'esports roster']));
+}
+
+function validateAndRouteCandidate_(cfg, feedBotId, title, summary, sourceTitle, subjectInfo) {
+  var matchedGame = subjectInfo.matchedGame;
+  var headlineLower = String(title || '').toLowerCase();
+  var text = (headlineLower + ' ' + String(summary || '')).toLowerCase();
+
+  // Block comparative-only hype headlines (e.g. "GTA-inspired world") unless headline is directly about a known game's patch/beta/DLC
+  if (
+    hasComparativeGameFraming_(headlineLower) &&
+    (!subjectInfo.hasHeadlineGame ||
+      !containsAnyPhrase_(headlineLower, [
+        'patch notes',
+        'closed beta',
+        'open beta',
+        'early access',
+        'dlc',
+        'expansion',
+      ]))
+  ) {
+    return { ok: false, reason: 'comparative_game_comparison_only' };
+  }
+
+  var isMobileExclusiveMatch =
+    Boolean(matchedGame) &&
+    (matchedGame.slug === 'pubg-mobile' ||
+      matchedGame.slug === 'free-fire' ||
+      matchedGame.slug === 'call-of-duty-mobile' ||
+      matchedGame.slug === 'mobile-legends-bang-bang' ||
+      matchedGame.slug === 'honor-of-kings' ||
+      matchedGame.slug === 'brawl-stars' ||
+      matchedGame.slug === 'clash-royale' ||
+      matchedGame.slug === 'clash-of-clans');
+
+  if (
+    cfg.bots.mobilearena &&
+    (feedBotId === 'mobilearena' || isMobileExclusiveMatch) &&
+    isValidForBotCategory_('mobilearena', title, summary, sourceTitle, subjectInfo)
+  ) {
+    return { ok: true, botId: 'mobilearena' };
+  }
+
+  // Ordinary game reviews & game releases (e.g. Switch 2 game reviews) must NOT go to TechGamer; route to GamePulse if valid
+  if (feedBotId === 'techgamer' && isOrdinaryGameReviewOrRelease_(title, summary)) {
+    if (cfg.bots.gamepulse && isValidForBotCategory_('gamepulse', title, summary, sourceTitle, subjectInfo)) {
+      return { ok: true, botId: 'gamepulse' };
+    }
+    return { ok: false, reason: 'game_review_or_release_not_techgamer_hardware' };
+  }
+
+  if (cfg.bots[feedBotId] && isValidForBotCategory_(feedBotId, title, summary, sourceTitle, subjectInfo)) {
+    return { ok: true, botId: feedBotId };
+  }
+
+  // Allow cross-routing ONLY if the topic strictly qualifies for another enabled persona
+  var crossOrder = ['esportsx', 'mobilearena', 'techgamer', 'gamepulse'];
+  for (var i = 0; i < crossOrder.length; i++) {
+    var targetBot = crossOrder[i];
+    if (targetBot === feedBotId || !cfg.bots[targetBot]) continue;
+    if (isValidForBotCategory_(targetBot, title, summary, sourceTitle, subjectInfo)) {
+      return { ok: true, botId: targetBot };
+    }
+  }
+
+  if (containsAnyPhrase_(text, GAMEPULSE_INCIDENTAL_NON_NEWS_TERMS)) {
+    return { ok: false, reason: 'incidental_game_mention' };
+  }
+  if (!subjectInfo.hasAnyGame && !containsAnyPhrase_(text, GENERAL_GAMING_SIGNALS)) {
+    return { ok: false, reason: 'no_clear_gaming_subject' };
+  }
+  return { ok: false, reason: 'failed_' + feedBotId + '_validation' };
+}
+
+function computeTopicQualityScore_(candidate, nowMs) {
+  var score = 0;
+  var tier = getSourceTier_(candidate.sourceTitle, candidate.sourceUrl);
+  var official = isOfficialSource_(candidate.sourceTitle, candidate.sourceUrl);
+
+  if (tier === 1) score += 45;
+  else if (tier === 2) score += 28;
+  else score += 0;
+
+  if (official) score += 12;
+  if (!candidate._isAggregator) score += 15;
+  else if (tier === 3) score -= 12;
+
+  if (candidate._subjectInfo && candidate._subjectInfo.hasHeadlineGame) {
+    score += 18;
+  } else if (candidate.gameSlug || candidate._entityKey) {
+    score += 10;
+  }
+
+  if (candidate.gameSlug) score += 6;
+
+  if (containsAnyPhrase_(String(candidate.title || '').toLowerCase(), GAMEPULSE_INDUSTRY_SIGNALS)) {
+    score += 8;
+  }
+
+  if (candidate.summary && candidate.summary.length >= 60) score += 6;
+
+  var ageHours = candidate.publishedMs > 0 ? (nowMs - candidate.publishedMs) / (60 * 60 * 1000) : 72;
+  if (ageHours <= 12) score += 16;
+  else if (ageHours <= 24) score += 10;
+  else if (ageHours <= 48) score += 5;
+  else score += 1;
+
+  return score;
 }
 
 function resolveCategoryForBot_(botId, defaultCategory, matchedGame) {
@@ -1368,16 +3232,26 @@ function resolveCategoryForBot_(botId, defaultCategory, matchedGame) {
   return defaultCategory || 'Gaming News';
 }
 
-function isIrrelevantTopic_(text) {
-  var lower = String(text || '').toLowerCase();
-  return containsAny_(lower, IRRELEVANT_KEYWORDS);
+function escapeRegExp_(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function containsPhrase_(lowerText, phrase) {
+  var p = String(phrase || '').toLowerCase().trim();
+  if (!p) return false;
+  var pattern = new RegExp('(^|[^a-z0-9])' + escapeRegExp_(p) + '($|[^a-z0-9])');
+  return pattern.test(lowerText);
+}
+
+function containsAnyPhrase_(lowerText, phrases) {
+  for (var i = 0; i < phrases.length; i++) {
+    if (containsPhrase_(lowerText, phrases[i])) return true;
+  }
+  return false;
 }
 
 function containsAny_(text, keywords) {
-  for (var i = 0; i < keywords.length; i++) {
-    if (text.indexOf(keywords[i]) !== -1) return true;
-  }
-  return false;
+  return containsAnyPhrase_(String(text || '').toLowerCase(), keywords);
 }
 
 function isSafeHttps_(url) {
