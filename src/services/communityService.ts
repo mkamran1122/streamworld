@@ -29,6 +29,8 @@ import {
   parseFirestoreErrorMessage,
 } from '../lib/firebase';
 import type {
+  BotPersonaId,
+  BotPersonaInfo,
   CommunityCategory,
   CommunityCommentItem,
   CommunityContentStatus,
@@ -42,6 +44,91 @@ import type {
   UserProfile,
 } from '../types';
 import { APP_CONFIG } from './config';
+
+export const BOT_PERSONAS: Record<BotPersonaId, BotPersonaInfo> = {
+  gamepulse: {
+    botId: 'gamepulse',
+    authorUid: 'bot_gamepulse',
+    username: 'GamePulse_Bot',
+    displayName: 'GamePulse',
+    label: 'AI Bot',
+    specialty: 'Gaming news, new releases, patches & trending games',
+    primaryCategory: 'Gaming News',
+    accentHex: '#8B5CF6',
+  },
+  esportsx: {
+    botId: 'esportsx',
+    authorUid: 'bot_esportsx',
+    username: 'EsportsX_Bot',
+    displayName: 'EsportsX',
+    label: 'AI Bot',
+    specialty: 'Esports tournaments, teams, competitive play & match threads',
+    primaryCategory: 'Esports',
+    accentHex: '#3B82F6',
+  },
+  techgamer: {
+    botId: 'techgamer',
+    authorUid: 'bot_techgamer',
+    username: 'TechGamer_Bot',
+    displayName: 'TechGamer',
+    label: 'AI Bot',
+    specialty: 'Gaming hardware, GPUs, FPS, consoles & performance',
+    primaryCategory: 'PC Gaming',
+    accentHex: '#10B981',
+  },
+  mobilearena: {
+    botId: 'mobilearena',
+    authorUid: 'bot_mobilearena',
+    username: 'MobileArena_Bot',
+    displayName: 'MobileArena',
+    label: 'AI Bot',
+    specialty: 'PUBG Mobile, Free Fire, COD Mobile & mobile gaming',
+    primaryCategory: 'Mobile Gaming',
+    accentHex: '#F59E0B',
+  },
+};
+
+export const BOT_PERSONA_LIST: BotPersonaInfo[] = [
+  BOT_PERSONAS.gamepulse,
+  BOT_PERSONAS.esportsx,
+  BOT_PERSONAS.techgamer,
+  BOT_PERSONAS.mobilearena,
+];
+
+export function resolveBotPersonaInfo(
+  botId?: string,
+  authorUid?: string
+): BotPersonaInfo | null {
+  const normalizedId = (botId ?? '').trim().toLowerCase() as BotPersonaId;
+  if (normalizedId && normalizedId in BOT_PERSONAS) {
+    return BOT_PERSONAS[normalizedId];
+  }
+  const normalizedUid = (authorUid ?? '').trim().toLowerCase();
+  if (normalizedUid.startsWith('bot_')) {
+    const inferred = normalizedUid.slice(4) as BotPersonaId;
+    if (inferred in BOT_PERSONAS) {
+      return BOT_PERSONAS[inferred];
+    }
+  }
+  return null;
+}
+
+export function isSafeHttpsUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 500) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function sanitizeHttpsUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  return isSafeHttpsUrl(trimmed) ? trimmed : '';
+}
 
 export const COMMUNITY_CATEGORIES: CommunityCategory[] = [
   'General Gaming',
@@ -206,14 +293,32 @@ export function mapCommunityPostDoc(
   const updated = toIsoAndMs(data.updatedAt);
   const edited = toIsoAndMs(data.editedAt);
   const moderated = toIsoAndMs(data.moderatedAt);
+  const sourcePublished = toIsoAndMs(data.sourcePublishedAt);
+  const isBot = data.isBot === true || data.sourceType === 'bot_automation';
+  const persona = isBot
+    ? resolveBotPersonaInfo(String(data.botId ?? ''), String(data.authorUid ?? ''))
+    : null;
 
   return {
     id,
     postId: String(data.postId ?? id),
     authorUid: String(data.authorUid ?? ''),
-    authorUsername: String(data.authorUsername ?? 'player'),
-    authorDisplayName: String(data.authorDisplayName ?? data.authorUsername ?? 'Player'),
-    authorAvatarUrl: String(data.authorAvatarUrl ?? ''),
+    authorUsername: String(data.authorUsername ?? persona?.username ?? 'player'),
+    authorDisplayName: String(
+      data.authorDisplayName ?? persona?.displayName ?? data.authorUsername ?? 'Player'
+    ),
+    authorAvatarUrl: sanitizeHttpsUrl(data.authorAvatarUrl),
+    isBot,
+    botId: isBot ? String(data.botId ?? persona?.botId ?? '') : '',
+    botLabel: isBot ? String(data.botLabel || 'AI Bot') : '',
+    sourceType: isBot ? 'bot_automation' : 'human',
+    topicId: String(data.topicId ?? ''),
+    sourceTitle: String(data.sourceTitle ?? ''),
+    sourceUrl: sanitizeHttpsUrl(data.sourceUrl),
+    sourcePublishedAtIso: sourcePublished.iso,
+    isEvergreenFallback: Boolean(data.isEvergreenFallback),
+    botReplyCount:
+      typeof data.botReplyCount === 'number' ? Math.max(0, data.botReplyCount) : 0,
     title: String(data.title ?? 'Untitled Discussion'),
     body: String(data.body ?? ''),
     category: normalizeCategory(data.category),
@@ -245,6 +350,10 @@ export function mapCommunityCommentDoc(
   const updated = toIsoAndMs(data.updatedAt);
   const edited = toIsoAndMs(data.editedAt);
   const moderated = toIsoAndMs(data.moderatedAt);
+  const isBot = data.isBot === true || data.sourceType === 'bot_automation';
+  const persona = isBot
+    ? resolveBotPersonaInfo(String(data.botId ?? ''), String(data.authorUid ?? ''))
+    : null;
 
   return {
     id,
@@ -252,9 +361,15 @@ export function mapCommunityCommentDoc(
     postId: String(data.postId ?? ''),
     parentCommentId: String(data.parentCommentId ?? ''),
     authorUid: String(data.authorUid ?? ''),
-    authorUsername: String(data.authorUsername ?? 'player'),
-    authorDisplayName: String(data.authorDisplayName ?? data.authorUsername ?? 'Player'),
-    authorAvatarUrl: String(data.authorAvatarUrl ?? ''),
+    authorUsername: String(data.authorUsername ?? persona?.username ?? 'player'),
+    authorDisplayName: String(
+      data.authorDisplayName ?? persona?.displayName ?? data.authorUsername ?? 'Player'
+    ),
+    authorAvatarUrl: sanitizeHttpsUrl(data.authorAvatarUrl),
+    isBot,
+    botId: isBot ? String(data.botId ?? persona?.botId ?? '') : '',
+    botLabel: isBot ? String(data.botLabel || 'AI Bot') : '',
+    sourceType: isBot ? 'bot_automation' : 'human',
     body: String(data.body ?? ''),
     status: normalizeStatus(data.status),
     moderationReason: String(data.moderationReason ?? ''),
@@ -457,6 +572,10 @@ export async function createCommunityPost(params: {
   const payload = {
     postId: docRef.id,
     ...identity,
+    isBot: false,
+    botId: '',
+    botLabel: '',
+    sourceType: 'human' as const,
     title,
     body,
     category,
@@ -482,6 +601,16 @@ export async function createCommunityPost(params: {
       id: docRef.id,
       postId: docRef.id,
       ...identity,
+      isBot: false,
+      botId: '',
+      botLabel: '',
+      sourceType: 'human',
+      topicId: '',
+      sourceTitle: '',
+      sourceUrl: '',
+      sourcePublishedAtIso: '',
+      isEvergreenFallback: false,
+      botReplyCount: 0,
       title,
       body,
       category,
@@ -783,6 +912,10 @@ export async function createPostComment(params: {
         postId: params.postId,
         parentCommentId,
         ...identity,
+        isBot: false,
+        botId: '',
+        botLabel: '',
+        sourceType: 'human',
         body,
         status: 'published',
         moderationReason: '',
@@ -811,6 +944,10 @@ export async function createPostComment(params: {
         postId: params.postId,
         parentCommentId,
         ...identity,
+        isBot: false,
+        botId: '',
+        botLabel: '',
+        sourceType: 'human',
         body,
         status: 'published',
         moderationReason: '',

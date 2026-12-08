@@ -292,6 +292,9 @@ export interface FirestoreCollectionPaths {
   communityPosts: string;
   gameReviews: string;
   contentReports: string;
+  communityBotConfig: string;
+  communityBotTopics: string;
+  communityBotActivity: string;
 }
 
 export interface FirestoreUserDoc {
@@ -568,6 +571,19 @@ export type CommunityContentStatus = 'published' | 'hidden' | 'removed';
 
 export type CommunitySortOption = 'latest' | 'trending';
 
+export type BotPersonaId = 'gamepulse' | 'esportsx' | 'techgamer' | 'mobilearena';
+
+export interface BotPersonaInfo {
+  botId: BotPersonaId;
+  authorUid: string;
+  username: string;
+  displayName: string;
+  label: 'AI Bot';
+  specialty: string;
+  primaryCategory: CommunityCategory;
+  accentHex: string;
+}
+
 export interface CommunityPostItem {
   id: string;
   postId: string;
@@ -575,6 +591,16 @@ export interface CommunityPostItem {
   authorUsername: string;
   authorDisplayName: string;
   authorAvatarUrl: string;
+  isBot: boolean;
+  botId: string;
+  botLabel: string;
+  sourceType: 'human' | 'bot_automation';
+  topicId: string;
+  sourceTitle: string;
+  sourceUrl: string;
+  sourcePublishedAtIso: string;
+  isEvergreenFallback: boolean;
+  botReplyCount: number;
   title: string;
   body: string;
   category: CommunityCategory;
@@ -602,6 +628,10 @@ export interface CommunityCommentItem {
   authorUsername: string;
   authorDisplayName: string;
   authorAvatarUrl: string;
+  isBot: boolean;
+  botId: string;
+  botLabel: string;
+  sourceType: 'human' | 'bot_automation';
   body: string;
   status: CommunityContentStatus;
   moderationReason: string;
@@ -681,3 +711,75 @@ export interface ContentReportItem {
   createdAtIso: string;
   updatedAtIso: string;
 }
+
+export type BotRunFetchStatus = 'idle' | 'success' | 'partial' | 'error' | 'paused';
+export type BotQuotaStatus = 'ok' | 'warning' | 'exceeded';
+
+export interface CommunityBotConfig {
+  masterEnabled: boolean;
+  paused: boolean;
+  bots: Record<BotPersonaId, boolean>;
+  dailyPostLimit: number;
+  dailyReplyLimit: number;
+  maxBotRepliesPerThread: number;
+  lastTopicFetchAtIso: string;
+  lastTopicFetchStatus: BotRunFetchStatus;
+  lastRunDate: string;
+  topicsCollectedToday: number;
+  postsCreatedToday: number;
+  repliesCreatedToday: number;
+  urlFetchCallsToday: number;
+  lastErrorMessage: string;
+  lastQuotaStatus: BotQuotaStatus;
+  updatedAtIso: string;
+  updatedBy: string;
+  existsInFirestore: boolean;
+}
+
+export type BotTopicStatus =
+  | 'collected'
+  | 'used'
+  | 'rejected_duplicate'
+  | 'rejected_stale'
+  | 'rejected_irrelevant';
+
+export interface CommunityBotTopicItem {
+  id: string;
+  topicId: string;
+  title: string;
+  sourceTitle: string;
+  sourceUrl: string;
+  publishedAtIso: string;
+  retrievedDate: string;
+  retrievedAtIso: string;
+  category: CommunityCategory;
+  botId: BotPersonaId;
+  gameSlug: string;
+  gameName: string;
+  isEvergreen: boolean;
+  status: BotTopicStatus;
+  usedPostId: string;
+}
+
+export type BotActivityActionType =
+  | 'topic_fetch'
+  | 'bot_post'
+  | 'bot_reply'
+  | 'paused_skip'
+  | 'error';
+
+export interface CommunityBotActivityItem {
+  id: string;
+  activityId: string;
+  runDate: string;
+  actionType: BotActivityActionType;
+  botId: string;
+  summary: string;
+  postId: string;
+  topicId: string;
+  urlFetchCalls: number;
+  status: 'success' | 'skipped' | 'error';
+  errorMessage: string;
+  createdAtIso: string;
+}
+

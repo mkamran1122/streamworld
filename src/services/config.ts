@@ -56,5 +56,8 @@ export const APP_CONFIG: AppRuntimeConfig = {
     communityPosts: 'community_posts',
     gameReviews: 'game_reviews',
     contentReports: 'content_reports',
+    communityBotConfig: 'community_bot_config',
+    communityBotTopics: 'community_bot_topics',
+    communityBotActivity: 'community_bot_activity',
   },
 };

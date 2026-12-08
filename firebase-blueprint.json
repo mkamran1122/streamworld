@@ -537,6 +537,16 @@
         "likeCount": { "type": "integer" },
         "commentCount": { "type": "integer" },
         "engagementScore": { "type": "integer" },
+        "isBot": { "type": "boolean" },
+        "botId": { "type": "string", "maxLength": 64 },
+        "botLabel": { "type": "string", "maxLength": 32 },
+        "sourceType": { "type": "string", "enum": ["human", "bot_automation"] },
+        "topicId": { "type": "string", "maxLength": 128 },
+        "sourceTitle": { "type": "string", "maxLength": 160 },
+        "sourceUrl": { "type": "string", "maxLength": 500 },
+        "sourcePublishedAt": { "type": "string", "format": "date-time" },
+        "isEvergreenFallback": { "type": "boolean" },
+        "botReplyCount": { "type": "integer" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -578,6 +588,10 @@
         "moderationReason": { "type": "string", "maxLength": 300 },
         "moderatedBy": { "type": "string", "maxLength": 128 },
         "likeCount": { "type": "integer" },
+        "isBot": { "type": "boolean" },
+        "botId": { "type": "string", "maxLength": 64 },
+        "botLabel": { "type": "string", "maxLength": 32 },
+        "sourceType": { "type": "string", "enum": ["human", "bot_automation"] },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -721,6 +735,105 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "CommunityBotConfig": {
+      "title": "CommunityBotConfig",
+      "description": "Super-Admin-only configuration and daily telemetry for community bots at community_bot_config/settings.",
+      "type": "object",
+      "properties": {
+        "masterEnabled": { "type": "boolean" },
+        "paused": { "type": "boolean" },
+        "bots": {
+          "type": "object",
+          "properties": {
+            "gamepulse": { "type": "boolean" },
+            "esportsx": { "type": "boolean" },
+            "techgamer": { "type": "boolean" },
+            "mobilearena": { "type": "boolean" }
+          }
+        },
+        "dailyPostLimit": { "type": "integer" },
+        "dailyReplyLimit": { "type": "integer" },
+        "maxBotRepliesPerThread": { "type": "integer" },
+        "lastTopicFetchAt": { "type": "string", "format": "date-time" },
+        "lastTopicFetchStatus": { "type": "string", "enum": ["idle", "success", "partial", "error", "paused"] },
+        "lastRunDate": { "type": "string", "maxLength": 16 },
+        "topicsCollectedToday": { "type": "integer" },
+        "postsCreatedToday": { "type": "integer" },
+        "repliesCreatedToday": { "type": "integer" },
+        "urlFetchCallsToday": { "type": "integer" },
+        "lastErrorMessage": { "type": "string", "maxLength": 400 },
+        "lastQuotaStatus": { "type": "string", "enum": ["ok", "warning", "exceeded"] },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": [
+        "masterEnabled",
+        "paused",
+        "bots",
+        "dailyPostLimit",
+        "dailyReplyLimit",
+        "maxBotRepliesPerThread",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "CommunityBotTopic": {
+      "title": "CommunityBotTopic",
+      "description": "Daily verified gaming topic or approved evergreen discussion prompt collected by Apps Script.",
+      "type": "object",
+      "properties": {
+        "topicId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "normalizedKey": { "type": "string", "maxLength": 240 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "sourceTitle": { "type": "string", "maxLength": 160 },
+        "sourceUrl": { "type": "string", "maxLength": 500 },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "retrievedDate": { "type": "string", "maxLength": 16 },
+        "retrievedAt": { "type": "string", "format": "date-time" },
+        "category": { "type": "string", "maxLength": 64 },
+        "botId": { "type": "string", "enum": ["gamepulse", "esportsx", "techgamer", "mobilearena"] },
+        "gameSlug": { "type": "string", "maxLength": 64 },
+        "gameName": { "type": "string", "maxLength": 120 },
+        "isEvergreen": { "type": "boolean" },
+        "status": {
+          "type": "string",
+          "enum": ["collected", "used", "rejected_duplicate", "rejected_stale", "rejected_irrelevant"]
+        },
+        "usedPostId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "topicId",
+        "title",
+        "sourceTitle",
+        "sourceUrl",
+        "retrievedDate",
+        "category",
+        "botId",
+        "isEvergreen",
+        "status",
+        "createdAt"
+      ]
+    },
+    "CommunityBotActivity": {
+      "title": "CommunityBotActivity",
+      "description": "Immutable activity and error log generated by Apps Script community bot automation.",
+      "type": "object",
+      "properties": {
+        "activityId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "runDate": { "type": "string", "maxLength": 16 },
+        "actionType": { "type": "string", "enum": ["topic_fetch", "bot_post", "bot_reply", "paused_skip", "error"] },
+        "botId": { "type": "string", "maxLength": 64 },
+        "summary": { "type": "string", "maxLength": 300 },
+        "postId": { "type": "string", "maxLength": 128 },
+        "topicId": { "type": "string", "maxLength": 128 },
+        "urlFetchCalls": { "type": "integer" },
+        "status": { "type": "string", "enum": ["success", "skipped", "error"] },
+        "errorMessage": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["activityId", "runDate", "actionType", "botId", "summary", "status", "createdAt"]
     }
   },
   "firestore": {
@@ -849,6 +962,24 @@
         "$ref": "#/entities/ContentReport"
       },
       "description": "Safety reports keyed as {targetType}__{targetId}__{reporterUid}; readable only by reporter (get) and Super Admin."
+    },
+    "/community_bot_config/{configId}": {
+      "schema": {
+        "$ref": "#/entities/CommunityBotConfig"
+      },
+      "description": "Super-Admin-only community bot configuration document (settings)."
+    },
+    "/community_bot_topics/{topicId}": {
+      "schema": {
+        "$ref": "#/entities/CommunityBotTopic"
+      },
+      "description": "Daily trending gaming topics collected by Google Apps Script; readable by Super Admin only."
+    },
+    "/community_bot_activity/{activityId}": {
+      "schema": {
+        "$ref": "#/entities/CommunityBotActivity"
+      },
+      "description": "Bot execution and error log written by Google Apps Script; readable by Super Admin only."
     }
   }
 }

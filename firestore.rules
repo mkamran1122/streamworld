@@ -104,7 +104,8 @@ service cloud.firestore {
           'community_post',
           'community_comment',
           'game_review',
-          'content_report'
+          'content_report',
+          'community_bot_config'
         ]
         && data.targetId is string
         && data.targetId.size() >= 1
@@ -745,6 +746,24 @@ service cloud.firestore {
       ];
     }
 
+    function isNotBotSpoofed(data) {
+      return !data.authorUid.matches('^bot_.*')
+        && !(data.authorUsername.lower() in [
+          'gamepulse',
+          'esportsx',
+          'techgamer',
+          'mobilearena',
+          'gamepulse_bot',
+          'esportsx_bot',
+          'techgamer_bot',
+          'mobilearena_bot'
+        ])
+        && (!('isBot' in data) || data.isBot == false)
+        && (!('botId' in data) || data.botId == '')
+        && (!('botLabel' in data) || data.botLabel == '')
+        && (!('sourceType' in data) || data.sourceType == 'human');
+    }
+
     function isValidCommunityPostCreate(data, postId) {
       return data.keys().hasAll([
           'postId',
@@ -775,6 +794,10 @@ service cloud.firestore {
           'authorUsername',
           'authorDisplayName',
           'authorAvatarUrl',
+          'isBot',
+          'botId',
+          'botLabel',
+          'sourceType',
           'title',
           'body',
           'category',
@@ -794,6 +817,7 @@ service cloud.firestore {
         ])
         && data.postId == postId
         && data.authorUid == request.auth.uid
+        && isNotBotSpoofed(data)
         && data.authorUsername is string
         && data.authorUsername.size() >= 1
         && data.authorUsername.size() <= 30
@@ -956,6 +980,10 @@ service cloud.firestore {
           'authorUsername',
           'authorDisplayName',
           'authorAvatarUrl',
+          'isBot',
+          'botId',
+          'botLabel',
+          'sourceType',
           'body',
           'status',
           'moderationReason',
@@ -969,6 +997,7 @@ service cloud.firestore {
         && data.commentId == commentId
         && data.postId == postId
         && data.authorUid == request.auth.uid
+        && isNotBotSpoofed(data)
         && data.authorUsername is string
         && data.authorUsername.size() >= 1
         && data.authorUsername.size() <= 30
@@ -1756,6 +1785,86 @@ service cloud.firestore {
                     && isValidContentReportModeration(request.resource.data, resource.data);
 
       allow delete: if false;
+    }
+
+    function isValidBotConfigAdminWrite(data) {
+      return data.keys().hasAll([
+          'masterEnabled',
+          'paused',
+          'bots',
+          'dailyPostLimit',
+          'dailyReplyLimit',
+          'maxBotRepliesPerThread',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'masterEnabled',
+          'paused',
+          'bots',
+          'dailyPostLimit',
+          'dailyReplyLimit',
+          'maxBotRepliesPerThread',
+          'lastTopicFetchAt',
+          'lastTopicFetchStatus',
+          'lastRunDate',
+          'topicsCollectedToday',
+          'postsCreatedToday',
+          'repliesCreatedToday',
+          'urlFetchCallsToday',
+          'lastErrorMessage',
+          'lastQuotaStatus',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.masterEnabled is bool
+        && data.paused is bool
+        && data.bots is map
+        && data.bots.keys().hasAll(['gamepulse', 'esportsx', 'techgamer', 'mobilearena'])
+        && data.bots.keys().hasOnly(['gamepulse', 'esportsx', 'techgamer', 'mobilearena'])
+        && data.bots.gamepulse is bool
+        && data.bots.esportsx is bool
+        && data.bots.techgamer is bool
+        && data.bots.mobilearena is bool
+        && data.dailyPostLimit is int
+        && data.dailyPostLimit >= 1
+        && data.dailyPostLimit <= 12
+        && data.dailyReplyLimit is int
+        && data.dailyReplyLimit >= 0
+        && data.dailyReplyLimit <= 12
+        && data.maxBotRepliesPerThread is int
+        && data.maxBotRepliesPerThread >= 1
+        && data.maxBotRepliesPerThread <= 3
+        && data.updatedAt == request.time
+        && data.updatedBy == request.auth.uid;
+    }
+
+    // Community Bot Config: strictly Super Admin readable/writable; automated stats updated via Google Apps Script IAM OAuth
+    match /community_bot_config/{configId} {
+      allow get: if isSuperAdmin() && configId == 'settings';
+      allow list: if false;
+      allow create, update: if isSuperAdmin()
+                            && configId == 'settings'
+                            && isValidBotConfigAdminWrite(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Community Bot Daily Topics: written only by trusted Apps Script IAM automation; Super Admin may inspect
+    match /community_bot_topics/{topicId} {
+      allow get: if isSuperAdmin() && isValidCommunityId(topicId);
+      allow list: if isSuperAdmin()
+                  && request.query.limit != null
+                  && request.query.limit <= 100;
+      allow create, update, delete: if false;
+    }
+
+    // Community Bot Activity Log: written only by trusted Apps Script IAM automation; Super Admin may inspect
+    match /community_bot_activity/{activityId} {
+      allow get: if isSuperAdmin() && isValidCommunityId(activityId);
+      allow list: if isSuperAdmin()
+                  && request.query.limit != null
+                  && request.query.limit <= 100;
+      allow create, update, delete: if false;
     }
   }
 }

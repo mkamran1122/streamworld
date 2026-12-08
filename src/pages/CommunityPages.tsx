@@ -3,9 +3,11 @@ import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import {
   AlertCircle,
   ArrowLeft,
+  Bot,
   CheckCircle2,
   CornerDownRight,
   Edit3,
+  ExternalLink,
   Flame,
   Flag,
   Gamepad2,
@@ -39,9 +41,11 @@ import {
   fetchPostCommentsPage,
   fetchUserCommentReactions,
   fetchUserPostReactions,
+  isSafeHttpsUrl,
   mapCommunityServiceError,
   POST_BODY_MAX_LENGTH,
   POST_TITLE_MAX_LENGTH,
+  resolveBotPersonaInfo,
   toggleCommentLike,
   togglePostLike,
   updatePostComment,
@@ -57,6 +61,8 @@ import type {
 } from '../types';
 import { formatPublicDate, formatRelativeTimestamp } from '../utils/format';
 import { routeToPath } from '../utils/routes';
+
+type ContributorFilter = 'all' | 'humans' | 'bots';
 
 interface CommunityHubPageProps {
   onNavigate: (route: PageRoute) => void;
@@ -123,6 +129,73 @@ function formatPostTimestamp(iso: string): string {
   return formatRelativeTimestamp(date) || formatPublicDate(date);
 }
 
+function BotBadge({ label }: { label?: string }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded border border-cyan-500/35 bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-cyan-200">
+      <Bot className="h-3 w-3" aria-hidden="true" />
+      {label || 'AI Bot'}
+    </span>
+  );
+}
+
+function BotTopicAttribution({
+  post,
+  compact = false,
+}: {
+  post: CommunityPostItem;
+  compact?: boolean;
+}) {
+  if (!post.isBot) return null;
+
+  const persona = resolveBotPersonaInfo(post.botId, post.authorUid);
+  const hasSafeSource = Boolean(post.sourceUrl && isSafeHttpsUrl(post.sourceUrl));
+  const publishedDate = post.sourcePublishedAtIso
+    ? new Date(post.sourcePublishedAtIso)
+    : null;
+  const formattedSourceDate =
+    publishedDate && !Number.isNaN(publishedDate.getTime())
+      ? formatPublicDate(publishedDate)
+      : '';
+
+  return (
+    <div
+      className={`rounded-lg border border-cyan-500/20 bg-cyan-500/[0.06] px-3 py-2 text-[11px] text-slate-300 ${
+        compact ? 'mt-3' : 'mt-5'
+      }`}
+    >
+      {post.isEvergreenFallback || !hasSafeSource ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-medium text-cyan-200">
+            General Discussion prompt · Not breaking news
+          </span>
+          {persona && <span className="text-slate-400">{persona.specialty}</span>}
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="font-semibold text-cyan-200">Topic source: </span>
+            <span className="text-slate-200">
+              {post.sourceTitle || 'Public gaming RSS feed'}
+            </span>
+            {formattedSourceDate && (
+              <span className="text-slate-400"> · Published {formattedSourceDate}</span>
+            )}
+          </div>
+          <a
+            href={post.sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className="inline-flex shrink-0 items-center gap-1 font-semibold text-cyan-300 hover:text-cyan-200 hover:underline"
+          >
+            <span>Read source</span>
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </a>
+        </div>
+      )}
+    </div>
+  );
+}
+
 interface DeleteConfirmState {
   title: string;
   description: string;
@@ -168,6 +241,8 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
   const [gameSlug, setGameSlug] = useState<string>(initialQuery.gameSlug);
   const [authorUid, setAuthorUid] = useState<string>(initialQuery.authorUid);
   const [authorName, setAuthorName] = useState<string>(initialQuery.authorName);
+  const [contributorFilter, setContributorFilter] =
+    useState<ContributorFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   const [posts, setPosts] = useState<CommunityPostItem[]>([]);
@@ -271,6 +346,12 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
   const visiblePosts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return posts.filter((post) => {
+      if (contributorFilter === 'humans' && post.isBot) {
+        return false;
+      }
+      if (contributorFilter === 'bots' && !post.isBot) {
+        return false;
+      }
       // When gameSlug + category are both selected, Firestore filters gameSlug; enforce category here too
       if (category !== 'all' && post.category !== category) {
         return false;
@@ -279,11 +360,11 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
         return false;
       }
       if (!q) return true;
-      return `${post.title} ${post.body} ${post.authorDisplayName} ${post.authorUsername} ${post.gameName} ${post.category}`
+      return `${post.title} ${post.body} ${post.authorDisplayName} ${post.authorUsername} ${post.gameName} ${post.category} ${post.sourceTitle}`
         .toLowerCase()
         .includes(q);
     });
-  }, [category, gameSlug, posts, searchQuery]);
+  }, [category, contributorFilter, gameSlug, posts, searchQuery]);
 
   const handleOpenCreateModal = () => {
     if (!user) {
@@ -485,32 +566,61 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
       {/* Filters Bar */}
       <div className="space-y-4 rounded-xl border border-white/[0.08] bg-[#10141F] p-4 sm:p-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          {/* Sort Tabs */}
-          <div className="flex items-center gap-2" role="group" aria-label="Sort discussions">
-            <button
-              type="button"
-              onClick={() => setSort('latest')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
-                sort === 'latest'
-                  ? 'bg-violet-600 text-white'
-                  : 'border border-white/10 bg-[#090B10] text-slate-300 hover:text-white'
-              }`}
+          {/* Sort & Contributor Tabs */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2" role="group" aria-label="Sort discussions">
+              <button
+                type="button"
+                onClick={() => setSort('latest')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                  sort === 'latest'
+                    ? 'bg-violet-600 text-white'
+                    : 'border border-white/10 bg-[#090B10] text-slate-300 hover:text-white'
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                Latest Discussions
+              </button>
+              <button
+                type="button"
+                onClick={() => setSort('trending')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                  sort === 'trending'
+                    ? 'bg-violet-600 text-white'
+                    : 'border border-white/10 bg-[#090B10] text-slate-300 hover:text-white'
+                }`}
+              >
+                <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                Trending
+              </button>
+            </div>
+
+            <div
+              className="flex items-center gap-1 rounded-lg border border-white/10 bg-[#090B10] p-1"
+              role="group"
+              aria-label="Filter by contributor type"
             >
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              Latest Discussions
-            </button>
-            <button
-              type="button"
-              onClick={() => setSort('trending')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
-                sort === 'trending'
-                  ? 'bg-violet-600 text-white'
-                  : 'border border-white/10 bg-[#090B10] text-slate-300 hover:text-white'
-              }`}
-            >
-              <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-              Trending
-            </button>
+              {(
+                [
+                  { id: 'all', label: 'All' },
+                  { id: 'humans', label: 'Players' },
+                  { id: 'bots', label: 'AI Bots' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setContributorFilter(tab.id)}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    contributorFilter === tab.id
+                      ? 'bg-white/15 text-white'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Search & Game Filter */}
@@ -592,7 +702,9 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
         {authorUid && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-xs text-violet-200">
             <span>
-              Filtering discussions by creator:{' '}
+              {authorUid.startsWith('bot_')
+                ? 'Filtering discussions by AI bot: '
+                : 'Filtering discussions by creator: '}
               <strong>{authorName || authorUid}</strong>
             </span>
             <button
@@ -604,7 +716,7 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
               }}
               className="font-semibold underline hover:text-white"
             >
-              Clear creator filter
+              Clear filter
             </button>
           </div>
         )}
@@ -679,22 +791,42 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
                     />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <a
-                          href={routeToPath({
-                            page: 'publicProfile',
-                            username: post.authorUsername,
-                          })}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            onNavigate({
+                        {post.isBot ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAuthorUid(post.authorUid);
+                              setAuthorName(post.authorDisplayName);
+                              syncUrlParams({
+                                category,
+                                gameSlug,
+                                authorUid: post.authorUid,
+                                authorName: post.authorDisplayName,
+                              });
+                            }}
+                            className="font-semibold text-white hover:text-cyan-300"
+                          >
+                            {post.authorDisplayName}
+                          </button>
+                        ) : (
+                          <a
+                            href={routeToPath({
                               page: 'publicProfile',
                               username: post.authorUsername,
-                            });
-                          }}
-                          className="font-semibold text-white hover:text-violet-300"
-                        >
-                          {post.authorDisplayName}
-                        </a>
+                            })}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              onNavigate({
+                                page: 'publicProfile',
+                                username: post.authorUsername,
+                              });
+                            }}
+                            className="font-semibold text-white hover:text-violet-300"
+                          >
+                            {post.authorDisplayName}
+                          </a>
+                        )}
+                        {post.isBot && <BotBadge label={post.botLabel} />}
                         <span className="text-slate-400">@{post.authorUsername}</span>
                         <span aria-hidden="true" className="text-slate-600">
                           ·
@@ -763,6 +895,8 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
                 <p className="mt-2 line-clamp-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-300">
                   {post.body}
                 </p>
+
+                <BotTopicAttribution post={post} compact />
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-3.5">
                   <div className="flex flex-wrap items-center gap-2">
@@ -878,12 +1012,20 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
             No discussions found yet
           </h2>
           <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-400">
-            {searchQuery || category !== 'all' || gameSlug !== 'all' || authorUid
+            {searchQuery ||
+            category !== 'all' ||
+            gameSlug !== 'all' ||
+            authorUid ||
+            contributorFilter !== 'all'
               ? 'No published discussions match the active filters. Try resetting your filters or starting a new topic.'
               : 'Start the first conversation in StreamWorld Community! Share tips, match recaps, or team requests.'}
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-            {(searchQuery || category !== 'all' || gameSlug !== 'all' || authorUid) && (
+            {(searchQuery ||
+              category !== 'all' ||
+              gameSlug !== 'all' ||
+              authorUid ||
+              contributorFilter !== 'all') && (
               <button
                 type="button"
                 onClick={() => {
@@ -891,6 +1033,7 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
                   setGameSlug('all');
                   setAuthorUid('');
                   setAuthorName('');
+                  setContributorFilter('all');
                   setSearchQuery('');
                   syncUrlParams({});
                 }}
@@ -1565,22 +1708,38 @@ export function CommunityPostDetailPage({
             />
             <div>
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <a
-                  href={routeToPath({
-                    page: 'publicProfile',
-                    username: comment.authorUsername,
-                  })}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigate({
+                {comment.isBot ? (
+                  <a
+                    href={`/community?author=${encodeURIComponent(comment.authorUid)}&authorName=${encodeURIComponent(comment.authorDisplayName)}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      const targetUrl = `/community?author=${encodeURIComponent(comment.authorUid)}&authorName=${encodeURIComponent(comment.authorDisplayName)}`;
+                      window.history.pushState(null, '', targetUrl);
+                      window.dispatchEvent(new PopStateEvent('popstate'));
+                    }}
+                    className="font-semibold text-white hover:text-cyan-300"
+                  >
+                    {comment.authorDisplayName}
+                  </a>
+                ) : (
+                  <a
+                    href={routeToPath({
                       page: 'publicProfile',
                       username: comment.authorUsername,
-                    });
-                  }}
-                  className="font-semibold text-white hover:text-violet-300"
-                >
-                  {comment.authorDisplayName}
-                </a>
+                    })}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate({
+                        page: 'publicProfile',
+                        username: comment.authorUsername,
+                      });
+                    }}
+                    className="font-semibold text-white hover:text-violet-300"
+                  >
+                    {comment.authorDisplayName}
+                  </a>
+                )}
+                {comment.isBot && <BotBadge label={comment.botLabel} />}
                 <span className="text-slate-400">@{comment.authorUsername}</span>
                 <span aria-hidden="true" className="text-slate-600">
                   ·
@@ -1816,22 +1975,38 @@ export function CommunityPostDetailPage({
             />
             <div>
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <a
-                  href={routeToPath({
-                    page: 'publicProfile',
-                    username: post.authorUsername,
-                  })}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigate({
+                {post.isBot ? (
+                  <a
+                    href={`/community?author=${encodeURIComponent(post.authorUid)}&authorName=${encodeURIComponent(post.authorDisplayName)}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      const targetUrl = `/community?author=${encodeURIComponent(post.authorUid)}&authorName=${encodeURIComponent(post.authorDisplayName)}`;
+                      window.history.pushState(null, '', targetUrl);
+                      window.dispatchEvent(new PopStateEvent('popstate'));
+                    }}
+                    className="font-semibold text-white hover:text-cyan-300"
+                  >
+                    {post.authorDisplayName}
+                  </a>
+                ) : (
+                  <a
+                    href={routeToPath({
                       page: 'publicProfile',
                       username: post.authorUsername,
-                    });
-                  }}
-                  className="font-semibold text-white hover:text-violet-300"
-                >
-                  {post.authorDisplayName}
-                </a>
+                    })}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate({
+                        page: 'publicProfile',
+                        username: post.authorUsername,
+                      });
+                    }}
+                    className="font-semibold text-white hover:text-violet-300"
+                  >
+                    {post.authorDisplayName}
+                  </a>
+                )}
+                {post.isBot && <BotBadge label={post.botLabel} />}
                 <span className="text-slate-400">@{post.authorUsername}</span>
               </div>
               <p className="mt-0.5 text-[11px] text-slate-400">
@@ -1867,6 +2042,8 @@ export function CommunityPostDetailPage({
         <div className="mt-4 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200">
           {post.body}
         </div>
+
+        <BotTopicAttribution post={post} />
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
           <div className="flex items-center gap-3">

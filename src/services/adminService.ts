@@ -12,6 +12,7 @@ import {
   query,
   runTransaction,
   serverTimestamp,
+  setDoc,
   Timestamp,
   updateDoc,
   where,
@@ -31,6 +32,15 @@ import type {
   AdminUserItem,
   AdminVideoItem,
   AdminVideoStatus,
+  BotActivityActionType,
+  BotPersonaId,
+  BotQuotaStatus,
+  BotRunFetchStatus,
+  BotTopicStatus,
+  CommunityBotActivityItem,
+  CommunityBotConfig,
+  CommunityBotTopicItem,
+  CommunityCategory,
   CommunityCommentItem,
   CommunityContentStatus,
   CommunityPostItem,
@@ -48,6 +58,7 @@ import {
   mapCommunityCommentDoc,
   mapCommunityPostDoc,
   mapGameReviewDoc,
+  sanitizeHttpsUrl,
   sanitizePlainText,
 } from './communityService';
 import { APP_CONFIG } from './config';
@@ -962,4 +973,348 @@ export async function resolveContentReport(params: {
       `${reportsCol}/${params.report.id}`
     );
   }
+}
+
+// ---------------------------------------------------------------------------
+// Phase 4 Enhancement: Daily Trending Gaming Community Bots (Super Admin)
+// ---------------------------------------------------------------------------
+
+export const COMMUNITY_BOT_CONFIG_DOC_ID = 'settings';
+
+export const DEFAULT_COMMUNITY_BOT_CONFIG: CommunityBotConfig = {
+  masterEnabled: true,
+  paused: false,
+  bots: {
+    gamepulse: true,
+    esportsx: true,
+    techgamer: true,
+    mobilearena: true,
+  },
+  dailyPostLimit: 4,
+  dailyReplyLimit: 4,
+  maxBotRepliesPerThread: 3,
+  lastTopicFetchAtIso: '',
+  lastTopicFetchStatus: 'idle',
+  lastRunDate: '',
+  topicsCollectedToday: 0,
+  postsCreatedToday: 0,
+  repliesCreatedToday: 0,
+  urlFetchCallsToday: 0,
+  lastErrorMessage: '',
+  lastQuotaStatus: 'ok',
+  updatedAtIso: '',
+  updatedBy: '',
+  existsInFirestore: false,
+};
+
+function normalizeBotFetchStatus(raw: unknown): BotRunFetchStatus {
+  if (
+    raw === 'success' ||
+    raw === 'partial' ||
+    raw === 'error' ||
+    raw === 'paused'
+  ) {
+    return raw;
+  }
+  return 'idle';
+}
+
+function normalizeBotQuotaStatus(raw: unknown): BotQuotaStatus {
+  if (raw === 'warning' || raw === 'exceeded') return raw;
+  return 'ok';
+}
+
+function normalizeBotPersonaId(raw: unknown): BotPersonaId {
+  if (
+    raw === 'esportsx' ||
+    raw === 'techgamer' ||
+    raw === 'mobilearena'
+  ) {
+    return raw;
+  }
+  return 'gamepulse';
+}
+
+function normalizeBotTopicStatus(raw: unknown): BotTopicStatus {
+  if (
+    raw === 'used' ||
+    raw === 'rejected_duplicate' ||
+    raw === 'rejected_stale' ||
+    raw === 'rejected_irrelevant'
+  ) {
+    return raw;
+  }
+  return 'collected';
+}
+
+function normalizeBotActivityActionType(raw: unknown): BotActivityActionType {
+  if (
+    raw === 'bot_post' ||
+    raw === 'bot_reply' ||
+    raw === 'paused_skip' ||
+    raw === 'error'
+  ) {
+    return raw;
+  }
+  return 'topic_fetch';
+}
+
+export async function fetchCommunityBotConfig(): Promise<CommunityBotConfig> {
+  const db = getFirestoreDb();
+  if (!db) {
+    throw new Error('Content service environment variables are missing.');
+  }
+
+  const col = APP_CONFIG.firestoreCollections.communityBotConfig;
+  const path = `${col}/${COMMUNITY_BOT_CONFIG_DOC_ID}`;
+
+  try {
+    const snap = await getDoc(doc(db, col, COMMUNITY_BOT_CONFIG_DOC_ID));
+    if (!snap.exists()) {
+      return {
+        ...DEFAULT_COMMUNITY_BOT_CONFIG,
+        bots: { ...DEFAULT_COMMUNITY_BOT_CONFIG.bots },
+      };
+    }
+
+    const data = snap.data();
+    const rawBots =
+      typeof data.bots === 'object' && data.bots !== null
+        ? (data.bots as Record<string, unknown>)
+        : {};
+
+    return {
+      masterEnabled:
+        typeof data.masterEnabled === 'boolean'
+          ? data.masterEnabled
+          : DEFAULT_COMMUNITY_BOT_CONFIG.masterEnabled,
+      paused: Boolean(data.paused),
+      bots: {
+        gamepulse: rawBots.gamepulse !== false,
+        esportsx: rawBots.esportsx !== false,
+        techgamer: rawBots.techgamer !== false,
+        mobilearena: rawBots.mobilearena !== false,
+      },
+      dailyPostLimit:
+        typeof data.dailyPostLimit === 'number'
+          ? Math.min(12, Math.max(1, Math.round(data.dailyPostLimit)))
+          : DEFAULT_COMMUNITY_BOT_CONFIG.dailyPostLimit,
+      dailyReplyLimit:
+        typeof data.dailyReplyLimit === 'number'
+          ? Math.min(12, Math.max(0, Math.round(data.dailyReplyLimit)))
+          : DEFAULT_COMMUNITY_BOT_CONFIG.dailyReplyLimit,
+      maxBotRepliesPerThread:
+        typeof data.maxBotRepliesPerThread === 'number'
+          ? Math.min(3, Math.max(1, Math.round(data.maxBotRepliesPerThread)))
+          : DEFAULT_COMMUNITY_BOT_CONFIG.maxBotRepliesPerThread,
+      lastTopicFetchAtIso: toIsoString(data.lastTopicFetchAt),
+      lastTopicFetchStatus: normalizeBotFetchStatus(data.lastTopicFetchStatus),
+      lastRunDate: String(data.lastRunDate ?? ''),
+      topicsCollectedToday:
+        typeof data.topicsCollectedToday === 'number'
+          ? Math.max(0, data.topicsCollectedToday)
+          : 0,
+      postsCreatedToday:
+        typeof data.postsCreatedToday === 'number'
+          ? Math.max(0, data.postsCreatedToday)
+          : 0,
+      repliesCreatedToday:
+        typeof data.repliesCreatedToday === 'number'
+          ? Math.max(0, data.repliesCreatedToday)
+          : 0,
+      urlFetchCallsToday:
+        typeof data.urlFetchCallsToday === 'number'
+          ? Math.max(0, data.urlFetchCallsToday)
+          : 0,
+      lastErrorMessage: String(data.lastErrorMessage ?? ''),
+      lastQuotaStatus: normalizeBotQuotaStatus(data.lastQuotaStatus),
+      updatedAtIso: toIsoString(data.updatedAt),
+      updatedBy: String(data.updatedBy ?? ''),
+      existsInFirestore: true,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function saveCommunityBotConfig(params: {
+  masterEnabled: boolean;
+  paused: boolean;
+  bots: Record<BotPersonaId, boolean>;
+  dailyPostLimit: number;
+  dailyReplyLimit: number;
+  maxBotRepliesPerThread: number;
+  actorUid: string;
+  actorEmail: string;
+  actorRole: 'super_admin' | 'admin';
+}): Promise<CommunityBotConfig> {
+  const db = getFirestoreDb();
+  if (!db) {
+    throw new Error('Content service environment variables are missing.');
+  }
+
+  const col = APP_CONFIG.firestoreCollections.communityBotConfig;
+  const auditCol = APP_CONFIG.firestoreCollections.adminAuditLogs;
+  const docRef = doc(db, col, COMMUNITY_BOT_CONFIG_DOC_ID);
+  const path = `${col}/${COMMUNITY_BOT_CONFIG_DOC_ID}`;
+
+  const dailyPostLimit = Math.min(12, Math.max(1, Math.round(params.dailyPostLimit)));
+  const dailyReplyLimit = Math.min(12, Math.max(0, Math.round(params.dailyReplyLimit)));
+  const maxBotRepliesPerThread = Math.min(
+    3,
+    Math.max(1, Math.round(params.maxBotRepliesPerThread))
+  );
+  const cleanBots: Record<BotPersonaId, boolean> = {
+    gamepulse: Boolean(params.bots.gamepulse),
+    esportsx: Boolean(params.bots.esportsx),
+    techgamer: Boolean(params.bots.techgamer),
+    mobilearena: Boolean(params.bots.mobilearena),
+  };
+
+  try {
+    const existingSnap = await getDoc(docRef);
+    const settingsFields = {
+      masterEnabled: Boolean(params.masterEnabled),
+      paused: Boolean(params.paused),
+      bots: cleanBots,
+      dailyPostLimit,
+      dailyReplyLimit,
+      maxBotRepliesPerThread,
+      updatedAt: serverTimestamp(),
+      updatedBy: params.actorUid,
+    };
+
+    if (existingSnap.exists()) {
+      await updateDoc(docRef, settingsFields);
+    } else {
+      await setDoc(docRef, {
+        ...settingsFields,
+        lastTopicFetchAt: null,
+        lastTopicFetchStatus: 'idle',
+        lastRunDate: '',
+        topicsCollectedToday: 0,
+        postsCreatedToday: 0,
+        repliesCreatedToday: 0,
+        urlFetchCallsToday: 0,
+        lastErrorMessage: '',
+        lastQuotaStatus: 'ok',
+      });
+    }
+
+    const enabledList = (Object.keys(cleanBots) as BotPersonaId[])
+      .filter((key) => cleanBots[key])
+      .join(', ');
+    const details = sanitizePlainText(
+      `Updated community bots (master: ${params.masterEnabled ? 'on' : 'off'}, paused: ${params.paused ? 'yes' : 'no'}, active: [${enabledList || 'none'}], limits: ${dailyPostLimit} posts / ${dailyReplyLimit} replies / ${maxBotRepliesPerThread} per thread).`,
+      400,
+      false
+    );
+
+    await addDoc(collection(db, auditCol), {
+      actorUid: params.actorUid,
+      actorEmail: params.actorEmail,
+      actorRole: params.actorRole,
+      action: 'update_community_bot_config',
+      targetType: 'community_bot_config',
+      targetId: COMMUNITY_BOT_CONFIG_DOC_ID,
+      details,
+      createdAt: serverTimestamp(),
+    });
+
+    return await fetchCommunityBotConfig();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function fetchAdminCommunityBotTopics(
+  maxResults = 40
+): Promise<CommunityBotTopicItem[]> {
+  const db = getFirestoreDb();
+  if (!db) {
+    throw new Error('Content service environment variables are missing.');
+  }
+
+  const col = APP_CONFIG.firestoreCollections.communityBotTopics;
+  const clamped = Math.min(Math.max(maxResults, 1), 100);
+
+  try {
+    const snap = await getDocs(
+      query(collection(db, col), orderBy('retrievedAt', 'desc'), limit(clamped))
+    );
+    return snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        topicId: String(data.topicId ?? d.id),
+        title: String(data.title ?? 'Untitled Topic'),
+        sourceTitle: String(data.sourceTitle ?? ''),
+        sourceUrl: sanitizeHttpsUrl(data.sourceUrl),
+        publishedAtIso: toIsoString(data.publishedAt),
+        retrievedDate: String(data.retrievedDate ?? ''),
+        retrievedAtIso: toIsoString(data.retrievedAt),
+        category: String(data.category ?? 'General Gaming') as CommunityCategory,
+        botId: normalizeBotPersonaId(data.botId),
+        gameSlug: String(data.gameSlug ?? ''),
+        gameName: String(data.gameName ?? ''),
+        isEvergreen: Boolean(data.isEvergreen),
+        status: normalizeBotTopicStatus(data.status),
+        usedPostId: String(data.usedPostId ?? ''),
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, col);
+  }
+}
+
+export async function fetchAdminCommunityBotActivity(
+  maxResults = 40
+): Promise<CommunityBotActivityItem[]> {
+  const db = getFirestoreDb();
+  if (!db) {
+    throw new Error('Content service environment variables are missing.');
+  }
+
+  const col = APP_CONFIG.firestoreCollections.communityBotActivity;
+  const clamped = Math.min(Math.max(maxResults, 1), 100);
+
+  try {
+    const snap = await getDocs(
+      query(collection(db, col), orderBy('createdAt', 'desc'), limit(clamped))
+    );
+    return snap.docs.map((d) => {
+      const data = d.data();
+      const rawStatus = String(data.status ?? 'success');
+      const status: 'success' | 'skipped' | 'error' =
+        rawStatus === 'skipped' || rawStatus === 'error' ? rawStatus : 'success';
+
+      return {
+        id: d.id,
+        activityId: String(data.activityId ?? d.id),
+        runDate: String(data.runDate ?? ''),
+        actionType: normalizeBotActivityActionType(data.actionType),
+        botId: String(data.botId ?? 'system'),
+        summary: String(data.summary ?? ''),
+        postId: String(data.postId ?? ''),
+        topicId: String(data.topicId ?? ''),
+        urlFetchCalls:
+          typeof data.urlFetchCalls === 'number' ? Math.max(0, data.urlFetchCalls) : 0,
+        status,
+        errorMessage: String(data.errorMessage ?? ''),
+        createdAtIso: toIsoString(data.createdAt),
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, col);
+  }
+}
+
+export async function fetchAdminBotPosts(
+  maxResults = 60
+): Promise<CommunityPostItem[]> {
+  const posts = await fetchAdminCommunityPosts({
+    statusFilter: 'all',
+    maxResults: Math.min(Math.max(maxResults, 1), 150),
+  });
+  return posts.filter((post) => post.isBot);
 }

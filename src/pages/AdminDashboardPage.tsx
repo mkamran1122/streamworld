@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   Activity,
   AlertCircle,
+  Bot,
   CheckCircle2,
+  ExternalLink,
   Eye,
   EyeOff,
   Film,
@@ -14,8 +16,11 @@ import {
   MailCheck,
   MailWarning,
   MessageSquare,
+  PauseCircle,
+  PlayCircle,
   Radio,
   RefreshCw,
+  Save,
   Search,
   Shield,
   ShieldAlert,
@@ -28,6 +33,10 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import {
   AUTHORIZED_INITIAL_SUPER_ADMIN_EMAIL,
+  DEFAULT_COMMUNITY_BOT_CONFIG,
+  fetchAdminBotPosts,
+  fetchAdminCommunityBotActivity,
+  fetchAdminCommunityBotTopics,
   fetchAdminCommunityComments,
   fetchAdminCommunityPosts,
   fetchAdminContentReports,
@@ -36,15 +45,18 @@ import {
   fetchAdminStreams,
   fetchAdminUsers,
   fetchAdminVideos,
+  fetchCommunityBotConfig,
   fetchOpenContentReportsCount,
   mapAdminServiceError,
   moderateCommunityComment,
   moderateCommunityPost,
   moderateGameReview,
   resolveContentReport,
+  saveCommunityBotConfig,
   updateAdminStreamStatus,
   updateAdminVideoStatus,
 } from '../services/adminService';
+import { BOT_PERSONA_LIST, isSafeHttpsUrl } from '../services/communityService';
 import type {
   AdminAuditEntry,
   AdminDashboardStats,
@@ -53,6 +65,10 @@ import type {
   AdminUserItem,
   AdminVideoItem,
   AdminVideoStatus,
+  BotPersonaId,
+  CommunityBotActivityItem,
+  CommunityBotConfig,
+  CommunityBotTopicItem,
   CommunityCommentItem,
   CommunityContentStatus,
   CommunityPostItem,
@@ -64,9 +80,10 @@ import type {
 } from '../types';
 import { routeToPath } from '../utils/routes';
 
-type AdminSection = 'overview' | 'users' | 'content' | 'community';
+type AdminSection = 'overview' | 'users' | 'content' | 'community' | 'bots';
 type ContentTab = 'live' | 'ended' | 'videos' | 'hidden';
 type CommunityAdminTab = 'reports' | 'posts' | 'comments' | 'reviews';
+type BotsAdminTab = 'posts' | 'topics' | 'activity';
 
 interface AdminDashboardPageProps {
   onNavigate: (route: PageRoute) => void;
@@ -214,6 +231,33 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
   const [communityLoading, setCommunityLoading] = useState(false);
   const [communityError, setCommunityError] = useState<string | null>(null);
 
+  // Phase 4 Enhancement: Daily Trending Community Bots state
+  const [botsTab, setBotsTab] = useState<BotsAdminTab>('posts');
+  const [botConfig, setBotConfig] = useState<CommunityBotConfig>(
+    DEFAULT_COMMUNITY_BOT_CONFIG
+  );
+  const [botDraft, setBotDraft] = useState<{
+    masterEnabled: boolean;
+    paused: boolean;
+    bots: Record<BotPersonaId, boolean>;
+    dailyPostLimit: number;
+    dailyReplyLimit: number;
+    maxBotRepliesPerThread: number;
+  }>({
+    masterEnabled: DEFAULT_COMMUNITY_BOT_CONFIG.masterEnabled,
+    paused: DEFAULT_COMMUNITY_BOT_CONFIG.paused,
+    bots: { ...DEFAULT_COMMUNITY_BOT_CONFIG.bots },
+    dailyPostLimit: DEFAULT_COMMUNITY_BOT_CONFIG.dailyPostLimit,
+    dailyReplyLimit: DEFAULT_COMMUNITY_BOT_CONFIG.dailyReplyLimit,
+    maxBotRepliesPerThread: DEFAULT_COMMUNITY_BOT_CONFIG.maxBotRepliesPerThread,
+  });
+  const [botPosts, setBotPosts] = useState<CommunityPostItem[]>([]);
+  const [botTopics, setBotTopics] = useState<CommunityBotTopicItem[]>([]);
+  const [botActivity, setBotActivity] = useState<CommunityBotActivityItem[]>([]);
+  const [botsLoading, setBotsLoading] = useState(false);
+  const [botsSaving, setBotsSaving] = useState(false);
+  const [botsError, setBotsError] = useState<string | null>(null);
+
   // Shared feedback & confirmation dialog
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -332,6 +376,36 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
     [isSuperAdmin]
   );
 
+  const loadBotsPanel = useCallback(async () => {
+    if (!isSuperAdmin) return;
+    setBotsLoading(true);
+    setBotsError(null);
+    try {
+      const [cfg, posts, topics, activity] = await Promise.all([
+        fetchCommunityBotConfig(),
+        fetchAdminBotPosts(60),
+        fetchAdminCommunityBotTopics(40),
+        fetchAdminCommunityBotActivity(40),
+      ]);
+      setBotConfig(cfg);
+      setBotDraft({
+        masterEnabled: cfg.masterEnabled,
+        paused: cfg.paused,
+        bots: { ...cfg.bots },
+        dailyPostLimit: cfg.dailyPostLimit,
+        dailyReplyLimit: cfg.dailyReplyLimit,
+        maxBotRepliesPerThread: cfg.maxBotRepliesPerThread,
+      });
+      setBotPosts(posts);
+      setBotTopics(topics);
+      setBotActivity(activity);
+    } catch (err) {
+      setBotsError(mapAdminServiceError(err));
+    } finally {
+      setBotsLoading(false);
+    }
+  }, [isSuperAdmin]);
+
   useEffect(() => {
     if (!isAdmin) return;
     if (section === 'overview') {
@@ -347,6 +421,8 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
         communityStatusFilter,
         reportStatusFilter
       );
+    } else if (section === 'bots' && isSuperAdmin) {
+      void loadBotsPanel();
     }
   }, [
     communitySearch,
@@ -356,6 +432,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
     contentTab,
     isAdmin,
     isSuperAdmin,
+    loadBotsPanel,
     loadCommunityModeration,
     loadContent,
     loadOverview,
@@ -480,12 +557,16 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
           postTitle: post.title,
         });
         setActionSuccess(`Discussion "${post.title}" marked "${nextStatus}".`);
-        await loadCommunityModeration(
-          communityTab,
-          communitySearch,
-          communityStatusFilter,
-          reportStatusFilter
-        );
+        if (section === 'bots') {
+          await loadBotsPanel();
+        } else {
+          await loadCommunityModeration(
+            communityTab,
+            communitySearch,
+            communityStatusFilter,
+            reportStatusFilter
+          );
+        }
       },
     });
   };
@@ -614,6 +695,73 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
         );
       },
     });
+  };
+
+  const handleSaveBotSettings = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user || !role || !isSuperAdmin) return;
+    setBotsSaving(true);
+    setBotsError(null);
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      const saved = await saveCommunityBotConfig({
+        ...botDraft,
+        actorUid: user.uid,
+        actorEmail: user.email ?? '',
+        actorRole: role,
+      });
+      setBotConfig(saved);
+      setBotDraft({
+        masterEnabled: saved.masterEnabled,
+        paused: saved.paused,
+        bots: { ...saved.bots },
+        dailyPostLimit: saved.dailyPostLimit,
+        dailyReplyLimit: saved.dailyReplyLimit,
+        maxBotRepliesPerThread: saved.maxBotRepliesPerThread,
+      });
+      setActionSuccess('Daily community bot settings saved.');
+    } catch (err) {
+      setBotsError(mapAdminServiceError(err));
+    } finally {
+      setBotsSaving(false);
+    }
+  };
+
+  const handleTogglePauseAllBots = async () => {
+    if (!user || !role || !isSuperAdmin) return;
+    const nextPaused = !botDraft.paused;
+    setBotsSaving(true);
+    setBotsError(null);
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      const saved = await saveCommunityBotConfig({
+        ...botDraft,
+        paused: nextPaused,
+        actorUid: user.uid,
+        actorEmail: user.email ?? '',
+        actorRole: role,
+      });
+      setBotConfig(saved);
+      setBotDraft({
+        masterEnabled: saved.masterEnabled,
+        paused: saved.paused,
+        bots: { ...saved.bots },
+        dailyPostLimit: saved.dailyPostLimit,
+        dailyReplyLimit: saved.dailyReplyLimit,
+        maxBotRepliesPerThread: saved.maxBotRepliesPerThread,
+      });
+      setActionSuccess(
+        nextPaused
+          ? 'All daily community bots paused.'
+          : 'Daily community bots resumed.'
+      );
+    } catch (err) {
+      setBotsError(mapAdminServiceError(err));
+    } finally {
+      setBotsSaving(false);
+    }
   };
 
   if (authLoading || (user && roleLoading)) {
@@ -875,6 +1023,11 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                         : 'Community & Reports',
                     icon: Flag,
                   },
+                  {
+                    id: 'bots' as const,
+                    label: 'Community Bots',
+                    icon: Bot,
+                  },
                 ]
               : []),
           ] as Array<{ id: AdminSection; label: string; icon: typeof LayoutDashboard }>
@@ -934,6 +1087,12 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                         desc: 'Posts, comments, reviews & flags',
                         icon: Flag,
                         badge: openReportsCount,
+                      },
+                      {
+                        id: 'bots' as const,
+                        label: 'Daily Community Bots',
+                        desc: '4 personas, limits & RSS logs',
+                        icon: Bot,
                       },
                     ]
                   : []),
@@ -1073,20 +1232,30 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     <Film className="h-4 w-4 text-blue-400" />
                   </button>
                   {isSuperAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCommunityTab('reports');
-                        setSection('community');
-                      }}
-                      className="flex items-center justify-between rounded-lg border border-white/10 bg-[#090B10] px-4 py-3 text-left text-xs font-semibold text-slate-200 transition-colors hover:border-rose-500/40 hover:text-white sm:col-span-3"
-                    >
-                      <span>
-                        Review Community Reports Queue
-                        {openReportsCount > 0 ? ` (${openReportsCount} open)` : ''}
-                      </span>
-                      <Flag className="h-4 w-4 text-rose-400" />
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCommunityTab('reports');
+                          setSection('community');
+                        }}
+                        className="flex items-center justify-between rounded-lg border border-white/10 bg-[#090B10] px-4 py-3 text-left text-xs font-semibold text-slate-200 transition-colors hover:border-rose-500/40 hover:text-white sm:col-span-2"
+                      >
+                        <span>
+                          Review Community Reports Queue
+                          {openReportsCount > 0 ? ` (${openReportsCount} open)` : ''}
+                        </span>
+                        <Flag className="h-4 w-4 text-rose-400" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSection('bots')}
+                        className="flex items-center justify-between rounded-lg border border-white/10 bg-[#090B10] px-4 py-3 text-left text-xs font-semibold text-slate-200 transition-colors hover:border-cyan-500/40 hover:text-white"
+                      >
+                        <span>Daily Community Bots</span>
+                        <Bot className="h-4 w-4 text-cyan-400" />
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -2061,6 +2230,570 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {section === 'bots' && isSuperAdmin && (
+            <div className="space-y-6">
+              {/* Header & Pause Controls */}
+              <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5">
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <Bot className="h-5 w-5 text-cyan-400" aria-hidden="true" />
+                      <h2 className="font-display text-lg font-semibold text-white">
+                        Daily Trending Community Bots
+                      </h2>
+                      <StatusBadge
+                        status={
+                          botConfig.paused || !botConfig.masterEnabled
+                            ? 'paused'
+                            : botConfig.lastTopicFetchStatus === 'error'
+                              ? 'error'
+                              : 'published'
+                        }
+                      />
+                    </div>
+                    <p className="mt-1 text-xs text-slate-400">
+                      Transparent AI community bots powered by Google Apps Script + free
+                      public gaming RSS feeds on Firebase Spark ($0).
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleTogglePauseAllBots()}
+                      disabled={botsSaving || botsLoading}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                        botDraft.paused
+                          ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                          : 'border-amber-500/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                      }`}
+                    >
+                      {botDraft.paused ? (
+                        <>
+                          <PlayCircle className="h-4 w-4" aria-hidden="true" />
+                          Resume All Bots
+                        </>
+                      ) : (
+                        <>
+                          <PauseCircle className="h-4 w-4" aria-hidden="true" />
+                          Pause All Bots
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void loadBotsPanel()}
+                      disabled={botsLoading}
+                      aria-label="Refresh bot status and logs"
+                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[#090B10] text-slate-300 hover:bg-white/[0.06]"
+                    >
+                      <RefreshCw
+                        className={`h-4 w-4 ${botsLoading ? 'animate-spin' : ''}`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                {!botConfig.existsInFirestore && !botsLoading && (
+                  <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 p-3 text-xs text-cyan-200">
+                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-cyan-300" />
+                    <span>
+                      Default bot configuration is shown. Click{' '}
+                      <strong>Save Bot Settings</strong> below to initialize{' '}
+                      <code className="rounded bg-white/10 px-1 py-0.5">
+                        community_bot_config/settings
+                      </code>{' '}
+                      in Firestore before running the Google Apps Script automation.
+                    </span>
+                  </div>
+                )}
+
+                {botsError && (
+                  <div className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+                    {botsError}
+                  </div>
+                )}
+
+                {botConfig.lastErrorMessage && (
+                  <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                    <span>
+                      Last automation error: {botConfig.lastErrorMessage}
+                    </span>
+                  </div>
+                )}
+
+                {/* Telemetry Grid */}
+                <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5">
+                    <p className="text-[11px] text-slate-400">Last Topic Fetch</p>
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <StatusBadge status={botConfig.lastTopicFetchStatus} />
+                    </div>
+                    <p className="mt-1.5 text-[11px] text-slate-400">
+                      {formatDateTime(botConfig.lastTopicFetchAtIso)}
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5">
+                    <p className="text-[11px] text-slate-400">Topics Collected Today</p>
+                    <p className="tabular-nums mt-1 font-display text-xl font-bold text-white">
+                      {botConfig.topicsCollectedToday}
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      Run date: {botConfig.lastRunDate || 'Not run yet'}
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5">
+                    <p className="text-[11px] text-slate-400">Bot Posts / Replies Today</p>
+                    <p className="tabular-nums mt-1 font-display text-xl font-bold text-white">
+                      {botConfig.postsCreatedToday} / {botConfig.repliesCreatedToday}
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      Daily caps: {botConfig.dailyPostLimit} posts, {botConfig.dailyReplyLimit} replies
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5">
+                    <p className="text-[11px] text-slate-400">UrlFetch & Quota Status</p>
+                    <p className="tabular-nums mt-1 font-display text-xl font-bold text-white">
+                      {botConfig.urlFetchCallsToday} calls
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-400 uppercase">
+                      Quota: {botConfig.lastQuotaStatus}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bot Personas & Limits Configuration Form */}
+              <form
+                onSubmit={handleSaveBotSettings}
+                className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5 space-y-5"
+              >
+                <div className="flex flex-col justify-between gap-3 border-b border-white/[0.08] pb-4 sm:flex-row sm:items-center">
+                  <div>
+                    <h3 className="font-display text-base font-semibold text-white">
+                      Bot Personas & Daily Limits
+                    </h3>
+                    <p className="mt-0.5 text-xs text-slate-400">
+                      Every bot thread and reply always displays an AI Bot label and
+                      never posts fake likes, reviews, or player profiles.
+                    </p>
+                  </div>
+
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/10 bg-[#090B10] px-3 py-2 text-xs font-semibold text-slate-200">
+                    <input
+                      type="checkbox"
+                      checked={botDraft.masterEnabled}
+                      onChange={(e) =>
+                        setBotDraft((prev) => ({
+                          ...prev,
+                          masterEnabled: e.target.checked,
+                        }))
+                      }
+                      className="h-4 w-4 rounded border-white/20 bg-[#10141F] text-violet-600 focus:ring-violet-500"
+                    />
+                    <span>Master Automation Enabled</span>
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {BOT_PERSONA_LIST.map((persona) => {
+                    const enabled = botDraft.bots[persona.botId];
+                    return (
+                      <label
+                        key={persona.botId}
+                        className={`flex cursor-pointer items-start justify-between gap-3 rounded-lg border p-3.5 transition-colors ${
+                          enabled
+                            ? 'border-cyan-500/35 bg-cyan-500/[0.05]'
+                            : 'border-white/[0.08] bg-[#090B10]/70 opacity-75'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold text-white">
+                              {persona.displayName}
+                            </span>
+                            <span className="rounded border border-cyan-500/35 bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-cyan-200">
+                              {persona.label}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-400">
+                            @{persona.username} · {persona.primaryCategory}
+                          </p>
+                          <p className="mt-1 text-xs text-slate-300">
+                            {persona.specialty}
+                          </p>
+                        </div>
+
+                        <input
+                          type="checkbox"
+                          checked={enabled}
+                          onChange={(e) =>
+                            setBotDraft((prev) => ({
+                              ...prev,
+                              bots: {
+                                ...prev.bots,
+                                [persona.botId]: e.target.checked,
+                              },
+                            }))
+                          }
+                          aria-label={`Enable ${persona.displayName} bot`}
+                          className="mt-1 h-4 w-4 shrink-0 rounded border-white/20 bg-[#10141F] text-cyan-500 focus:ring-cyan-500"
+                        />
+                      </label>
+                    );
+                  })}
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div>
+                    <label
+                      htmlFor="bot-daily-post-limit"
+                      className="block text-xs font-semibold text-slate-200"
+                    >
+                      Daily Post Limit (1–12)
+                    </label>
+                    <input
+                      id="bot-daily-post-limit"
+                      type="number"
+                      min={1}
+                      max={12}
+                      value={botDraft.dailyPostLimit}
+                      onChange={(e) =>
+                        setBotDraft((prev) => ({
+                          ...prev,
+                          dailyPostLimit: Number(e.target.value) || 1,
+                        }))
+                      }
+                      className="tabular-nums mt-1.5 h-9 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs text-white focus:border-violet-500 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="bot-daily-reply-limit"
+                      className="block text-xs font-semibold text-slate-200"
+                    >
+                      Daily Reply Limit (0–12)
+                    </label>
+                    <input
+                      id="bot-daily-reply-limit"
+                      type="number"
+                      min={0}
+                      max={12}
+                      value={botDraft.dailyReplyLimit}
+                      onChange={(e) =>
+                        setBotDraft((prev) => ({
+                          ...prev,
+                          dailyReplyLimit: Math.max(0, Number(e.target.value) || 0),
+                        }))
+                      }
+                      className="tabular-nums mt-1.5 h-9 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs text-white focus:border-violet-500 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="bot-max-replies-thread"
+                      className="block text-xs font-semibold text-slate-200"
+                    >
+                      Max Bot Replies / Thread (1–3)
+                    </label>
+                    <input
+                      id="bot-max-replies-thread"
+                      type="number"
+                      min={1}
+                      max={3}
+                      value={botDraft.maxBotRepliesPerThread}
+                      onChange={(e) =>
+                        setBotDraft((prev) => ({
+                          ...prev,
+                          maxBotRepliesPerThread: Math.min(
+                            3,
+                            Math.max(1, Number(e.target.value) || 1)
+                          ),
+                        }))
+                      }
+                      className="tabular-nums mt-1.5 h-9 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs text-white focus:border-violet-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
+                  <p className="text-[11px] text-slate-400">
+                    Changes take effect on the next scheduled or manual Apps Script run
+                    and are recorded in the admin audit log.
+                  </p>
+                  <button
+                    type="submit"
+                    disabled={botsSaving}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                  >
+                    {botsSaving ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    Save Bot Settings
+                  </button>
+                </div>
+              </form>
+
+              {/* Logs & Bot Post Inspection */}
+              <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5">
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      { id: 'posts', label: `Bot Posts (${botPosts.length})` },
+                      { id: 'topics', label: `Collected Topics (${botTopics.length})` },
+                      { id: 'activity', label: `Activity Log (${botActivity.length})` },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setBotsTab(tab.id)}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        botsTab === tab.id
+                          ? 'bg-violet-600 text-white'
+                          : 'border border-white/10 bg-[#090B10] text-slate-300 hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {botsLoading ? (
+                  <div className="mt-4 space-y-2.5">
+                    {[1, 2, 3].map((idx) => (
+                      <div
+                        key={idx}
+                        className="h-16 animate-pulse rounded-lg bg-white/[0.04]"
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="mt-4 space-y-3">
+                    {botsTab === 'posts' &&
+                      (botPosts.length > 0 ? (
+                        botPosts.map((post) => (
+                          <div
+                            key={post.postId}
+                            className="flex flex-col justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5 sm:flex-row sm:items-center"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <StatusBadge status={post.status} />
+                                <span className="rounded border border-cyan-500/35 bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-cyan-200">
+                                  AI Bot · {post.authorDisplayName}
+                                </span>
+                                <span className="text-[11px] font-medium text-violet-300">
+                                  {post.category}
+                                </span>
+                                {post.gameName && (
+                                  <span className="text-[11px] text-slate-400">
+                                    · {post.gameName}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-1 truncate text-xs font-semibold text-white">
+                                {post.title}
+                              </p>
+                              <p className="text-[11px] text-slate-400">
+                                {post.isEvergreenFallback || !post.sourceUrl
+                                  ? 'General Discussion prompt'
+                                  : `Source: ${post.sourceTitle || 'Public RSS feed'}`}{' '}
+                                · {post.commentCount} comments ({post.botReplyCount} bot
+                                replies) · {formatShortDate(post.createdAtIso)}
+                              </p>
+                            </div>
+
+                            <div className="flex shrink-0 flex-wrap items-center gap-2">
+                              <a
+                                href={routeToPath({
+                                  page: 'communityPost',
+                                  postId: post.postId,
+                                })}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  onNavigate({
+                                    page: 'communityPost',
+                                    postId: post.postId,
+                                  });
+                                }}
+                                className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/[0.08]"
+                              >
+                                <MessageSquare className="h-3 w-3" />
+                                Open
+                              </a>
+                              {post.status !== 'hidden' && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    requestCommunityPostModeration(post, 'hidden')
+                                  }
+                                  className="rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-medium text-rose-200 hover:bg-rose-500/20"
+                                >
+                                  Hide
+                                </button>
+                              )}
+                              {post.status !== 'removed' && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    requestCommunityPostModeration(post, 'removed')
+                                  }
+                                  className="rounded-md border border-rose-500/40 bg-rose-600/20 px-2.5 py-1.5 text-[11px] font-medium text-rose-100 hover:bg-rose-600/30"
+                                >
+                                  Remove
+                                </button>
+                              )}
+                              {post.status !== 'published' && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    requestCommunityPostModeration(post, 'published')
+                                  }
+                                  className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/20"
+                                >
+                                  Restore
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))
+                      ) : (
+                        <p className="py-8 text-center text-xs text-slate-400">
+                          No bot-created discussions recorded yet.
+                        </p>
+                      ))}
+
+                    {botsTab === 'topics' &&
+                      (botTopics.length > 0 ? (
+                        botTopics.map((topic) => (
+                          <div
+                            key={topic.topicId}
+                            className="flex flex-col justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5 sm:flex-row sm:items-center"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <StatusBadge status={topic.status} />
+                                <span className="rounded bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold uppercase text-cyan-200">
+                                  {topic.botId}
+                                </span>
+                                <span className="text-[11px] text-slate-400">
+                                  {topic.isEvergreen
+                                    ? 'Evergreen Prompt'
+                                    : topic.sourceTitle || 'RSS Topic'}
+                                </span>
+                                {topic.gameName && (
+                                  <span className="text-[11px] text-violet-300">
+                                    · {topic.gameName}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-1 text-xs font-semibold text-white">
+                                {topic.title}
+                              </p>
+                              <p className="mt-0.5 text-[11px] text-slate-400">
+                                Collected {formatDateTime(topic.retrievedAtIso)}
+                                {topic.publishedAtIso
+                                  ? ` · Source published ${formatShortDate(topic.publishedAtIso)}`
+                                  : ''}
+                              </p>
+                            </div>
+
+                            <div className="flex shrink-0 flex-wrap items-center gap-2">
+                              {topic.sourceUrl && isSafeHttpsUrl(topic.sourceUrl) && (
+                                <a
+                                  href={topic.sourceUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer nofollow"
+                                  className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-cyan-300 hover:bg-white/[0.08]"
+                                >
+                                  Source
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              )}
+                              {topic.usedPostId && (
+                                <a
+                                  href={routeToPath({
+                                    page: 'communityPost',
+                                    postId: topic.usedPostId,
+                                  })}
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    onNavigate({
+                                      page: 'communityPost',
+                                      postId: topic.usedPostId,
+                                    });
+                                  }}
+                                  className="rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-slate-200 hover:bg-white/[0.08]"
+                                >
+                                  View Post
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        ))
+                      ) : (
+                        <p className="py-8 text-center text-xs text-slate-400">
+                          No daily topics collected yet.
+                        </p>
+                      ))}
+
+                    {botsTab === 'activity' &&
+                      (botActivity.length > 0 ? (
+                        botActivity.map((item) => (
+                          <div
+                            key={item.activityId}
+                            className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <StatusBadge status={item.status} />
+                                <span className="rounded bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-200">
+                                  {item.actionType.replace(/_/g, ' ')}
+                                </span>
+                                <span className="text-[11px] font-medium text-cyan-300">
+                                  {item.botId}
+                                </span>
+                              </div>
+                              <span className="text-[11px] text-slate-400">
+                                {formatDateTime(item.createdAtIso)}
+                              </span>
+                            </div>
+                            <p className="mt-1.5 text-xs text-slate-200">
+                              {item.summary}
+                            </p>
+                            {(item.urlFetchCalls > 0 || item.errorMessage) && (
+                              <p className="mt-1 text-[11px] text-slate-400">
+                                {item.urlFetchCalls > 0
+                                  ? `UrlFetch calls: ${item.urlFetchCalls}`
+                                  : ''}
+                                {item.errorMessage
+                                  ? ` · Error: ${item.errorMessage}`
+                                  : ''}
+                              </p>
+                            )}
+                          </div>
+                        ))
+                      ) : (
+                        <p className="py-8 text-center text-xs text-slate-400">
+                          No bot automation activity logs recorded yet.
+                        </p>
+                      ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </section>
