@@ -33,10 +33,14 @@ import type {
   AdminVideoItem,
   AdminVideoStatus,
   BotActivityActionType,
+  BotDiscoveryStats,
   BotPersonaId,
+  BotPersonaProfileOverride,
   BotQuotaStatus,
   BotRunFetchStatus,
   BotTopicStatus,
+  BotTopicTrendLabel,
+  BotTrendingTopicSummary,
   CommunityBotActivityItem,
   CommunityBotConfig,
   CommunityBotTopicItem,
@@ -55,6 +59,10 @@ import type {
 } from '../types';
 import { resolvePrimaryThumbnailUrl } from '../utils/youtubeThumbnails';
 import {
+  BOT_PERSONA_IDS,
+  BOT_PERSONAS,
+  createDefaultBotToggles,
+  createDefaultPersonaProfiles,
   mapCommunityCommentDoc,
   mapCommunityPostDoc,
   mapGameReviewDoc,
@@ -995,15 +1003,28 @@ export async function resolveContentReport(params: {
 
 export const COMMUNITY_BOT_CONFIG_DOC_ID = 'settings';
 
+export function createDefaultBotDiscoveryStats(): BotDiscoveryStats {
+  return {
+    sourcesScanned: 0,
+    sourcesErrored: 0,
+    headlinesCollected: 0,
+    topicsAccepted: 0,
+    topicsRejected: 0,
+    gamesDiscoveredCount: 0,
+    discoveredGames: [],
+    trendingTopics: [],
+    platformCounts: {},
+    genreCounts: {},
+    lastSuccessfulCollectionAtIso: '',
+    feedErrors: [],
+  };
+}
+
 export const DEFAULT_COMMUNITY_BOT_CONFIG: CommunityBotConfig = {
   masterEnabled: true,
   paused: false,
-  bots: {
-    gamepulse: true,
-    esportsx: true,
-    techgamer: true,
-    mobilearena: true,
-  },
+  bots: createDefaultBotToggles(),
+  personaProfiles: createDefaultPersonaProfiles(),
   dailyPostLimit: 4,
   dailyReplyLimit: 4,
   maxBotRepliesPerThread: 3,
@@ -1016,6 +1037,7 @@ export const DEFAULT_COMMUNITY_BOT_CONFIG: CommunityBotConfig = {
   urlFetchCallsToday: 0,
   lastErrorMessage: '',
   lastQuotaStatus: 'ok',
+  discoveryStats: createDefaultBotDiscoveryStats(),
   updatedAtIso: '',
   updatedBy: '',
   existsInFirestore: false,
@@ -1038,13 +1060,110 @@ function normalizeBotQuotaStatus(raw: unknown): BotQuotaStatus {
   return 'ok';
 }
 
-function normalizeBotPersonaId(raw: unknown): BotPersonaId {
+function normalizeBotTrendLabel(raw: unknown): BotTopicTrendLabel {
   if (
-    raw === 'esportsx' ||
-    raw === 'techgamer' ||
-    raw === 'mobilearena'
+    raw === 'corroborated_trend' ||
+    raw === 'official_or_major_event' ||
+    raw === 'evergreen'
   ) {
     return raw;
+  }
+  return 'recent_gaming_news';
+}
+
+function normalizeCountMap(raw: unknown): Record<string, number> {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {};
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const cleanKey = sanitizePlainText(k, 48, false);
+    if (!cleanKey) continue;
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+      out[cleanKey] = Math.round(v);
+    }
+  }
+  return out;
+}
+
+function normalizeDiscoveryStats(raw: unknown): BotDiscoveryStats {
+  const defaults = createDefaultBotDiscoveryStats();
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return defaults;
+  }
+  const obj = raw as Record<string, unknown>;
+
+  const discoveredGames = Array.isArray(obj.discoveredGames)
+    ? obj.discoveredGames
+        .map((item) => (typeof item === 'string' ? sanitizePlainText(item, 80, false) : ''))
+        .filter(Boolean)
+        .slice(0, 24)
+    : [];
+
+  const trendingTopics: BotTrendingTopicSummary[] = Array.isArray(obj.trendingTopics)
+    ? obj.trendingTopics
+        .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
+        .map((item) => ({
+          title: typeof item.title === 'string' ? sanitizePlainText(item.title, 160, false) : '',
+          gameName: typeof item.gameName === 'string' ? sanitizePlainText(item.gameName, 80, false) : '',
+          sourceTitle: typeof item.sourceTitle === 'string' ? sanitizePlainText(item.sourceTitle, 80, false) : '',
+          sourceCount:
+            typeof item.sourceCount === 'number' && Number.isFinite(item.sourceCount)
+              ? Math.max(1, Math.round(item.sourceCount))
+              : 1,
+          trendLabel: normalizeBotTrendLabel(item.trendLabel),
+          platformTag: typeof item.platformTag === 'string' ? sanitizePlainText(item.platformTag, 40, false) : '',
+          genreTag: typeof item.genreTag === 'string' ? sanitizePlainText(item.genreTag, 48, false) : '',
+        }))
+        .filter((item) => Boolean(item.title))
+        .slice(0, 10)
+    : [];
+
+  const feedErrors = Array.isArray(obj.feedErrors)
+    ? obj.feedErrors
+        .map((item) => (typeof item === 'string' ? sanitizePlainText(item, 180, false) : ''))
+        .filter(Boolean)
+        .slice(0, 15)
+    : [];
+
+  return {
+    sourcesScanned:
+      typeof obj.sourcesScanned === 'number' && Number.isFinite(obj.sourcesScanned)
+        ? Math.max(0, Math.round(obj.sourcesScanned))
+        : 0,
+    sourcesErrored:
+      typeof obj.sourcesErrored === 'number' && Number.isFinite(obj.sourcesErrored)
+        ? Math.max(0, Math.round(obj.sourcesErrored))
+        : 0,
+    headlinesCollected:
+      typeof obj.headlinesCollected === 'number' && Number.isFinite(obj.headlinesCollected)
+        ? Math.max(0, Math.round(obj.headlinesCollected))
+        : 0,
+    topicsAccepted:
+      typeof obj.topicsAccepted === 'number' && Number.isFinite(obj.topicsAccepted)
+        ? Math.max(0, Math.round(obj.topicsAccepted))
+        : 0,
+    topicsRejected:
+      typeof obj.topicsRejected === 'number' && Number.isFinite(obj.topicsRejected)
+        ? Math.max(0, Math.round(obj.topicsRejected))
+        : 0,
+    gamesDiscoveredCount:
+      typeof obj.gamesDiscoveredCount === 'number' && Number.isFinite(obj.gamesDiscoveredCount)
+        ? Math.max(0, Math.round(obj.gamesDiscoveredCount))
+        : discoveredGames.length,
+    discoveredGames,
+    trendingTopics,
+    platformCounts: normalizeCountMap(obj.platformCounts),
+    genreCounts: normalizeCountMap(obj.genreCounts),
+    lastSuccessfulCollectionAtIso: toIsoString(obj.lastSuccessfulCollectionAt),
+    feedErrors,
+  };
+}
+
+function normalizeBotPersonaId(raw: unknown): BotPersonaId {
+  if (typeof raw === 'string') {
+    const normalized = raw.trim().toLowerCase() as BotPersonaId;
+    if (BOT_PERSONA_IDS.includes(normalized)) {
+      return normalized;
+    }
   }
   return 'gamepulse';
 }
@@ -1087,7 +1206,9 @@ export async function fetchCommunityBotConfig(): Promise<CommunityBotConfig> {
     if (!snap.exists()) {
       return {
         ...DEFAULT_COMMUNITY_BOT_CONFIG,
-        bots: { ...DEFAULT_COMMUNITY_BOT_CONFIG.bots },
+        bots: createDefaultBotToggles(),
+        personaProfiles: createDefaultPersonaProfiles(),
+        discoveryStats: createDefaultBotDiscoveryStats(),
       };
     }
 
@@ -1096,6 +1217,35 @@ export async function fetchCommunityBotConfig(): Promise<CommunityBotConfig> {
       typeof data.bots === 'object' && data.bots !== null
         ? (data.bots as Record<string, unknown>)
         : {};
+    const rawProfiles =
+      typeof data.personaProfiles === 'object' && data.personaProfiles !== null
+        ? (data.personaProfiles as Record<string, unknown>)
+        : {};
+
+    const bots = createDefaultBotToggles();
+    const personaProfiles = createDefaultPersonaProfiles();
+
+    for (const id of BOT_PERSONA_IDS) {
+      bots[id] = rawBots[id] !== false;
+      const entry =
+        typeof rawProfiles[id] === 'object' && rawProfiles[id] !== null
+          ? (rawProfiles[id] as Record<string, unknown>)
+          : {};
+      const defaultPersona = BOT_PERSONAS[id];
+      const cleanName =
+        typeof entry.displayName === 'string'
+          ? sanitizePlainText(entry.displayName, 40, false)
+          : '';
+      const cleanBio =
+        typeof entry.bio === 'string'
+          ? sanitizePlainText(entry.bio, 240, false)
+          : '';
+      personaProfiles[id] = {
+        displayName: cleanName.length >= 2 ? cleanName : defaultPersona.displayName,
+        bio: cleanBio || defaultPersona.bio,
+        avatarUrl: sanitizeHttpsUrl(entry.avatarUrl) || defaultPersona.defaultAvatarUrl,
+      };
+    }
 
     return {
       masterEnabled:
@@ -1103,12 +1253,8 @@ export async function fetchCommunityBotConfig(): Promise<CommunityBotConfig> {
           ? data.masterEnabled
           : DEFAULT_COMMUNITY_BOT_CONFIG.masterEnabled,
       paused: Boolean(data.paused),
-      bots: {
-        gamepulse: rawBots.gamepulse !== false,
-        esportsx: rawBots.esportsx !== false,
-        techgamer: rawBots.techgamer !== false,
-        mobilearena: rawBots.mobilearena !== false,
-      },
+      bots,
+      personaProfiles,
       dailyPostLimit:
         typeof data.dailyPostLimit === 'number'
           ? Math.min(12, Math.max(1, Math.round(data.dailyPostLimit)))
@@ -1142,6 +1288,7 @@ export async function fetchCommunityBotConfig(): Promise<CommunityBotConfig> {
           : 0,
       lastErrorMessage: String(data.lastErrorMessage ?? ''),
       lastQuotaStatus: normalizeBotQuotaStatus(data.lastQuotaStatus),
+      discoveryStats: normalizeDiscoveryStats(data.discoveryStats),
       updatedAtIso: toIsoString(data.updatedAt),
       updatedBy: String(data.updatedBy ?? ''),
       existsInFirestore: true,
@@ -1155,6 +1302,7 @@ export async function saveCommunityBotConfig(params: {
   masterEnabled: boolean;
   paused: boolean;
   bots: Record<BotPersonaId, boolean>;
+  personaProfiles?: Record<BotPersonaId, BotPersonaProfileOverride>;
   dailyPostLimit: number;
   dailyReplyLimit: number;
   maxBotRepliesPerThread: number;
@@ -1184,12 +1332,26 @@ export async function saveCommunityBotConfig(params: {
     3,
     Math.max(1, Math.round(rawMaxThreadReplies))
   );
-  const cleanBots: Record<BotPersonaId, boolean> = {
-    gamepulse: Boolean(params.bots.gamepulse),
-    esportsx: Boolean(params.bots.esportsx),
-    techgamer: Boolean(params.bots.techgamer),
-    mobilearena: Boolean(params.bots.mobilearena),
-  };
+
+  const cleanBots = createDefaultBotToggles();
+  const cleanProfiles = createDefaultPersonaProfiles();
+
+  for (const id of BOT_PERSONA_IDS) {
+    cleanBots[id] = params.bots[id] !== false;
+    const rawProfile = params.personaProfiles?.[id];
+    const defaultPersona = BOT_PERSONAS[id];
+    const cleanName = rawProfile
+      ? sanitizePlainText(rawProfile.displayName, 40, false)
+      : '';
+    const cleanBio = rawProfile
+      ? sanitizePlainText(rawProfile.bio, 240, false)
+      : defaultPersona.bio;
+    cleanProfiles[id] = {
+      displayName: cleanName.length >= 2 ? cleanName : defaultPersona.displayName,
+      bio: cleanBio,
+      avatarUrl: rawProfile ? sanitizeHttpsUrl(rawProfile.avatarUrl) : '',
+    };
+  }
 
   let existingExists = false;
   try {
@@ -1203,6 +1365,7 @@ export async function saveCommunityBotConfig(params: {
     masterEnabled: Boolean(params.masterEnabled),
     paused: Boolean(params.paused),
     bots: cleanBots,
+    personaProfiles: cleanProfiles,
     dailyPostLimit,
     dailyReplyLimit,
     maxBotRepliesPerThread,
@@ -1235,11 +1398,10 @@ export async function saveCommunityBotConfig(params: {
     }
   }
 
-  const enabledList = (Object.keys(cleanBots) as BotPersonaId[])
-    .filter((key) => cleanBots[key])
-    .join(', ');
+  const enabledCount = BOT_PERSONA_IDS.filter((key) => cleanBots[key]).length;
+  const enabledList = BOT_PERSONA_IDS.filter((key) => cleanBots[key]).join(', ');
   const details = sanitizePlainText(
-    `Updated community bots (master: ${params.masterEnabled ? 'on' : 'off'}, paused: ${params.paused ? 'yes' : 'no'}, active: [${enabledList || 'none'}], limits: ${dailyPostLimit} posts / ${dailyReplyLimit} replies / ${maxBotRepliesPerThread} per thread).`,
+    `Updated community bots (master: ${params.masterEnabled ? 'on' : 'off'}, paused: ${params.paused ? 'yes' : 'no'}, active: ${enabledCount}/${BOT_PERSONA_IDS.length} [${enabledList || 'none'}], limits: ${dailyPostLimit} posts / ${dailyReplyLimit} replies / ${maxBotRepliesPerThread} per thread).`,
     400,
     false
   );
@@ -1292,6 +1454,21 @@ export async function fetchAdminCommunityBotTopics(
         botId: normalizeBotPersonaId(data.botId),
         gameSlug: String(data.gameSlug ?? ''),
         gameName: String(data.gameName ?? ''),
+        platformTag: String(data.platformTag ?? ''),
+        genreTag: String(data.genreTag ?? ''),
+        trendLabel: normalizeBotTrendLabel(
+          data.isEvergreen ? 'evergreen' : data.trendLabel
+        ),
+        corroborationCount:
+          typeof data.corroborationCount === 'number' &&
+          Number.isFinite(data.corroborationCount)
+            ? Math.max(1, Math.round(data.corroborationCount))
+            : 1,
+        qualityScore:
+          typeof data.qualityScore === 'number' && Number.isFinite(data.qualityScore)
+            ? Math.max(0, Math.round(data.qualityScore))
+            : 0,
+        rejectionReason: String(data.rejectionReason ?? ''),
         isEvergreen: Boolean(data.isEvergreen),
         status: normalizeBotTopicStatus(data.status),
         usedPostId: String(data.usedPostId ?? ''),

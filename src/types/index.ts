@@ -80,6 +80,7 @@ export type PageRoute =
   | { page: 'community' }
   | { page: 'communityPost'; postId: string }
   | { page: 'publicProfile'; username: string }
+  | { page: 'affiliateProducts' }
   | { page: 'notFound'; path: string };
 
 export interface GameCategory {
@@ -295,6 +296,7 @@ export interface FirestoreCollectionPaths {
   communityBotConfig: string;
   communityBotTopics: string;
   communityBotActivity: string;
+  affiliateProducts: string;
 }
 
 export interface FirestoreUserDoc {
@@ -571,17 +573,42 @@ export type CommunityContentStatus = 'published' | 'hidden' | 'removed';
 
 export type CommunitySortOption = 'latest' | 'trending';
 
-export type BotPersonaId = 'gamepulse' | 'esportsx' | 'techgamer' | 'mobilearena';
+export type BotPersonaId =
+  | 'gamepulse'
+  | 'esportsx'
+  | 'techgamer'
+  | 'mobilearena'
+  | 'pixelrift'
+  | 'nexusstrike'
+  | 'techvortex'
+  | 'mobileninja'
+  | 'questhunter'
+  | 'driftzone'
+  | 'indiescope'
+  | 'retrobyte'
+  | 'strategycore'
+  | 'consolesphere'
+  | 'battleforge';
 
 export interface BotPersonaInfo {
   botId: BotPersonaId;
   authorUid: string;
   username: string;
   displayName: string;
-  label: 'AI Bot';
   specialty: string;
+  bio: string;
+  discussionStyle: string;
+  interests: string[];
   primaryCategory: CommunityCategory;
   accentHex: string;
+  avatarInitials: string;
+  defaultAvatarUrl: string;
+}
+
+export interface BotPersonaProfileOverride {
+  displayName: string;
+  bio: string;
+  avatarUrl: string;
 }
 
 export interface CommunityPostItem {
@@ -714,11 +741,42 @@ export interface ContentReportItem {
 
 export type BotRunFetchStatus = 'idle' | 'success' | 'partial' | 'error' | 'paused';
 export type BotQuotaStatus = 'ok' | 'warning' | 'exceeded';
+export type BotTopicTrendLabel =
+  | 'corroborated_trend'
+  | 'official_or_major_event'
+  | 'recent_gaming_news'
+  | 'evergreen';
+
+export interface BotTrendingTopicSummary {
+  title: string;
+  gameName: string;
+  sourceTitle: string;
+  sourceCount: number;
+  trendLabel: BotTopicTrendLabel;
+  platformTag: string;
+  genreTag: string;
+}
+
+export interface BotDiscoveryStats {
+  sourcesScanned: number;
+  sourcesErrored: number;
+  headlinesCollected: number;
+  topicsAccepted: number;
+  topicsRejected: number;
+  gamesDiscoveredCount: number;
+  discoveredGames: string[];
+  trendingTopics: BotTrendingTopicSummary[];
+  platformCounts: Record<string, number>;
+  genreCounts: Record<string, number>;
+  lastSuccessfulCollectionAtIso: string;
+  feedErrors: string[];
+}
 
 export interface CommunityBotConfig {
   masterEnabled: boolean;
   paused: boolean;
   bots: Record<BotPersonaId, boolean>;
+  personaProfiles: Record<BotPersonaId, BotPersonaProfileOverride>;
   dailyPostLimit: number;
   dailyReplyLimit: number;
   maxBotRepliesPerThread: number;
@@ -731,6 +789,7 @@ export interface CommunityBotConfig {
   urlFetchCallsToday: number;
   lastErrorMessage: string;
   lastQuotaStatus: BotQuotaStatus;
+  discoveryStats: BotDiscoveryStats;
   updatedAtIso: string;
   updatedBy: string;
   existsInFirestore: boolean;
@@ -756,6 +815,12 @@ export interface CommunityBotTopicItem {
   botId: BotPersonaId;
   gameSlug: string;
   gameName: string;
+  platformTag: string;
+  genreTag: string;
+  trendLabel: BotTopicTrendLabel;
+  corroborationCount: number;
+  qualityScore: number;
+  rejectionReason: string;
   isEvergreen: boolean;
   status: BotTopicStatus;
   usedPostId: string;
@@ -782,4 +847,51 @@ export interface CommunityBotActivityItem {
   errorMessage: string;
   createdAtIso: string;
 }
+
+// ---------------------------------------------------------------------------
+// Phase 5: Affiliate Products System
+// ---------------------------------------------------------------------------
+
+export type AffiliateNetwork = 'AliExpress' | 'Amazon' | 'eBay' | 'Other';
+
+export type AffiliateProductStatus = 'published' | 'unpublished';
+
+export interface AffiliateProductItem {
+  id: string;
+  productId: string;
+  title: string;
+  description: string;
+  affiliateUrl: string;
+  imageUrl: string;
+  category: string;
+  price: string;
+  currency: string;
+  originalPrice: string;
+  network: AffiliateNetwork;
+  targetRegion: string;
+  tags: string[];
+  status: AffiliateProductStatus;
+  createdBy: string;
+  updatedBy: string;
+  createdAtIso: string;
+  updatedAtIso: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface AffiliateProductInput {
+  title: string;
+  description?: string;
+  affiliateUrl: string;
+  imageUrl: string;
+  category: string;
+  price?: string;
+  currency?: string;
+  originalPrice?: string;
+  network: AffiliateNetwork;
+  targetRegion?: string;
+  tags?: string[];
+  status: AffiliateProductStatus;
+}
+
 

@@ -604,6 +604,23 @@ export function buildSeoMetadata(
         ],
       };
 
+    case 'affiliateProducts':
+      return {
+        title: 'Gaming Gear — Accessories, Hardware & Deals | StreamWorld',
+        description:
+          'Discover gaming accessories, hardware and gear worth checking out, including headsets, keyboards, monitors, PC components, and creator setups on StreamWorld.',
+        canonicalUrl,
+        ogType: 'website',
+        ogImage: defaultOgImage,
+        ogImageAlt: defaultOgImageAlt,
+        structuredData: [
+          buildBreadcrumbSchema(origin, [
+            { name: 'Home', path: '/' },
+            { name: 'Gaming Gear', path: '/affiliate-products' },
+          ]),
+        ],
+      };
+
     case 'notFound':
       return {
         title: 'Page Not Found | StreamWorld',

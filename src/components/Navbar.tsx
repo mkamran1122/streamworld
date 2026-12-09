@@ -9,6 +9,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
   Trash2,
   Tv,
@@ -28,7 +29,12 @@ interface NavbarProps {
   onSearchSubmit: (query: string) => void;
 }
 
-const NAV_ITEMS: Array<{ label: string; route: PageRoute; matchPages: string[] }> = [
+const NAV_ITEMS: Array<{
+  label: string;
+  route: PageRoute;
+  matchPages: string[];
+  featured?: boolean;
+}> = [
   { label: 'Home', route: { page: 'home' }, matchPages: ['home'] },
   { label: 'Live Streams', route: { page: 'live' }, matchPages: ['live'] },
   { label: 'Trending', route: { page: 'videos' }, matchPages: ['videos', 'trending'] },
@@ -42,6 +48,12 @@ const NAV_ITEMS: Array<{ label: string; route: PageRoute; matchPages: string[] }
     label: 'Explore',
     route: { page: 'explore' },
     matchPages: ['explore', 'countries', 'country', 'creators'],
+  },
+  {
+    label: 'Gaming Gear',
+    route: { page: 'affiliateProducts' },
+    matchPages: ['affiliateProducts'],
+    featured: true,
   },
 ];
 
@@ -164,7 +176,7 @@ export function Navbar({
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#090B10]/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:gap-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:gap-4 lg:px-8 xl:gap-6">
         {/* Zone 1: Single-line brand wordmark */}
         <a
           href="/"
@@ -182,13 +194,39 @@ export function Navbar({
           </span>
         </a>
 
-        {/* Zone 2: 5 concise single-line navigation links */}
+        {/* Zone 2: Concise single-line navigation links */}
         <nav
           aria-label="Primary Navigation"
-          className="hidden items-center gap-5 lg:flex xl:gap-6"
+          className="hidden items-center gap-4 lg:flex xl:gap-5"
         >
           {NAV_ITEMS.map((item) => {
             const isActive = item.matchPages.includes(currentRoute.page);
+            if (item.featured) {
+              return (
+                <a
+                  key={item.label}
+                  href={routeToPath(item.route)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNavClick(item.route);
+                  }}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${
+                    isActive
+                      ? 'border-violet-400/70 bg-violet-600/25 text-white'
+                      : 'border-violet-500/35 bg-violet-500/10 text-violet-100 hover:border-violet-400/55 hover:bg-violet-500/20 hover:text-white'
+                  }`}
+                >
+                  <ShoppingBag
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      isActive ? 'text-violet-200' : 'text-violet-300'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>{item.label}</span>
+                </a>
+              );
+            }
             return (
               <a
                 key={item.label}
@@ -218,7 +256,7 @@ export function Navbar({
         <div className="flex flex-1 items-center justify-end gap-2.5 lg:flex-initial">
           <form
             onSubmit={handleSubmit}
-            className="relative w-full max-w-[220px] sm:max-w-[240px]"
+            className="relative w-full max-w-[200px] sm:max-w-[220px] xl:max-w-[235px]"
           >
             <Search
               className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
@@ -530,6 +568,35 @@ export function Navbar({
           <nav aria-label="Mobile Navigation" className="flex flex-col gap-1">
             {NAV_ITEMS.map((item) => {
               const isActive = item.matchPages.includes(currentRoute.page);
+              if (item.featured) {
+                return (
+                  <a
+                    key={item.label}
+                    href={routeToPath(item.route)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleNavClick(item.route);
+                    }}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`flex min-h-[44px] items-center justify-between rounded-lg border px-3 text-left text-sm font-semibold transition-colors ${
+                      isActive
+                        ? 'border-violet-400/60 bg-violet-600/25 text-white'
+                        : 'border-violet-500/35 bg-violet-500/10 text-violet-100 hover:bg-violet-500/20'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <ShoppingBag
+                        className="h-4 w-4 text-violet-300"
+                        aria-hidden="true"
+                      />
+                      <span>{item.label}</span>
+                    </span>
+                    {isActive && (
+                      <span className="text-xs font-medium text-violet-300">Active</span>
+                    )}
+                  </a>
+                );
+              }
               return (
                 <a
                   key={item.label}

@@ -90,6 +90,11 @@ const CommunityPostDetailPage = lazy(() =>
     default: mod.CommunityPostDetailPage,
   }))
 );
+const AffiliateProductsPage = lazy(() =>
+  import('./pages/AffiliateProductsPage').then((mod) => ({
+    default: mod.AffiliateProductsPage,
+  }))
+);
 
 const INITIAL_FILTERS: StreamFilterState = {
   searchQuery: '',
@@ -476,6 +481,12 @@ export default function App() {
         {route.page === 'communityPost' && (
           <Suspense fallback={<RouteFallback />}>
             <CommunityPostDetailPage postId={route.postId} onNavigate={navigate} />
+          </Suspense>
+        )}
+
+        {route.page === 'affiliateProducts' && (
+          <Suspense fallback={<RouteFallback />}>
+            <AffiliateProductsPage />
           </Suspense>
         )}
 

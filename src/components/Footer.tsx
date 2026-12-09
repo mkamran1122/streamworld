@@ -67,6 +67,9 @@ export function Footer({ onNavigate }: FooterProps) {
               <li>
                 <a {...linkProps({ page: 'creators' })}>Gaming Creators</a>
               </li>
+              <li>
+                <a {...linkProps({ page: 'affiliateProducts' })}>Gaming Gear</a>
+              </li>
             </ul>
           </div>
 

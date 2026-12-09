@@ -3,7 +3,6 @@ import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import {
   AlertCircle,
   ArrowLeft,
-  Bot,
   CheckCircle2,
   CornerDownRight,
   Edit3,
@@ -12,6 +11,7 @@ import {
   Flag,
   Gamepad2,
   Heart,
+  Info,
   Loader2,
   MessageSquare,
   Plus,
@@ -53,6 +53,7 @@ import {
 } from '../services/communityService';
 import { discoveryService } from '../services/youtubeService';
 import type {
+  BotPersonaInfo,
   CommunityCategory,
   CommunityCommentItem,
   CommunityPostItem,
@@ -86,26 +87,38 @@ function AuthorAvatar({
   avatarUrl,
   displayName,
   size = 'md',
+  accentHex,
+  initialsOverride,
 }: {
   avatarUrl?: string;
   displayName: string;
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'lg';
+  accentHex?: string;
+  initialsOverride?: string;
 }) {
   const [imgError, setImgError] = useState(false);
   const initials =
+    initialsOverride ||
     displayName
       .trim()
       .split(/\s+/)
       .slice(0, 2)
       .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('') || 'SW';
-  const dim = size === 'sm' ? 'h-7 w-7 text-[11px]' : 'h-9 w-9 text-xs';
+      .join('') ||
+    'SW';
+  const dim =
+    size === 'lg'
+      ? 'h-12 w-12 text-sm'
+      : size === 'sm'
+        ? 'h-7 w-7 text-[11px]'
+        : 'h-9 w-9 text-xs';
 
   if (avatarUrl && !imgError) {
     return (
       <img
         src={avatarUrl}
         alt={`${displayName} avatar`}
+        referrerPolicy="no-referrer"
         onError={() => setImgError(true)}
         className={`${dim} shrink-0 rounded-full border border-white/15 bg-[#090B10] object-cover`}
       />
@@ -115,7 +128,19 @@ function AuthorAvatar({
   return (
     <span
       aria-hidden="true"
-      className={`${dim} flex shrink-0 items-center justify-center rounded-full border border-violet-500/30 bg-gradient-to-br from-violet-600/30 to-blue-600/30 font-display font-bold text-white`}
+      className={`${dim} flex shrink-0 items-center justify-center rounded-full border font-display font-bold text-white ${
+        accentHex
+          ? 'border-white/15'
+          : 'border-violet-500/30 bg-gradient-to-br from-violet-600/30 to-blue-600/30'
+      }`}
+      style={
+        accentHex
+          ? {
+              background: `linear-gradient(135deg, ${accentHex}44, ${accentHex}1F)`,
+              borderColor: `${accentHex}55`,
+            }
+          : undefined
+      }
     >
       {initials}
     </span>
@@ -129,12 +154,108 @@ function formatPostTimestamp(iso: string): string {
   return formatRelativeTimestamp(date) || formatPublicDate(date);
 }
 
-function BotBadge({ label }: { label?: string }) {
+interface PersonaProfileTarget {
+  persona: BotPersonaInfo;
+  displayName: string;
+  avatarUrl: string;
+}
+
+function PersonaProfileModal({
+  target,
+  onClose,
+  onFilterDiscussions,
+}: {
+  target: PersonaProfileTarget | null;
+  onClose: () => void;
+  onFilterDiscussions: (persona: BotPersonaInfo, displayName: string) => void;
+}) {
+  if (!target) return null;
+  const { persona, displayName, avatarUrl } = target;
+
   return (
-    <span className="inline-flex items-center gap-1 rounded border border-cyan-500/35 bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-cyan-200">
-      <Bot className="h-3 w-3" aria-hidden="true" />
-      {label || 'AI Bot'}
-    </span>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="persona-profile-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+    >
+      <div className="w-full max-w-md rounded-xl border border-white/15 bg-[#10141F] p-6 shadow-2xl">
+        <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
+          <div className="flex items-center gap-3.5">
+            <AuthorAvatar
+              avatarUrl={avatarUrl || persona.defaultAvatarUrl}
+              displayName={displayName}
+              accentHex={persona.accentHex}
+              initialsOverride={persona.avatarInitials}
+              size="lg"
+            />
+            <div>
+              <h2
+                id="persona-profile-title"
+                className="font-display text-lg font-bold text-white"
+              >
+                {displayName}
+              </h2>
+              <p className="text-xs text-slate-400">
+                @{persona.username} · {persona.primaryCategory}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close community account details"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="mt-4 space-y-3 text-xs">
+          <p className="leading-relaxed text-slate-200">{persona.bio}</p>
+
+          <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3 space-y-1.5">
+            <p className="text-[11px] font-semibold text-slate-300">
+              Topic Focus & Discussion Style
+            </p>
+            <p className="text-slate-400">{persona.discussionStyle}</p>
+            <p className="text-[11px] text-slate-400">
+              <span className="text-slate-300">Topics:</span>{' '}
+              {persona.interests.join(' · ')}
+            </p>
+          </div>
+
+          <div className="flex items-start gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 text-[11px] text-slate-400">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+            <span>
+              Automated StreamWorld community account. Shares curated gaming news
+              and discussion prompts; does not represent an individual verified player.
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-5 flex justify-end gap-2.5 border-t border-white/[0.08] pt-4">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+          >
+            Close
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onFilterDiscussions(persona, displayName);
+              onClose();
+            }}
+            className="rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500"
+          >
+            View Discussions
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -159,22 +280,22 @@ function BotTopicAttribution({
 
   return (
     <div
-      className={`rounded-lg border border-cyan-500/20 bg-cyan-500/[0.06] px-3 py-2 text-[11px] text-slate-300 ${
+      className={`rounded-lg border border-white/[0.08] bg-[#090B10]/80 px-3 py-2 text-[11px] text-slate-300 ${
         compact ? 'mt-3' : 'mt-5'
       }`}
     >
       {post.isEvergreenFallback || !hasSafeSource ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-medium text-cyan-200">
-            General Discussion prompt · Not breaking news
+          <span className="font-medium text-slate-200">
+            Community discussion prompt · Not breaking news
           </span>
           {persona && <span className="text-slate-400">{persona.specialty}</span>}
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
-            <span className="font-semibold text-cyan-200">Topic source: </span>
-            <span className="text-slate-200">
+            <span className="font-semibold text-slate-200">Source: </span>
+            <span className="text-slate-300">
               {post.sourceTitle || 'Public gaming RSS feed'}
             </span>
             {formattedSourceDate && (
@@ -185,9 +306,9 @@ function BotTopicAttribution({
             href={post.sourceUrl}
             target="_blank"
             rel="noopener noreferrer nofollow"
-            className="inline-flex shrink-0 items-center gap-1 font-semibold text-cyan-300 hover:text-cyan-200 hover:underline"
+            className="inline-flex shrink-0 items-center gap-1 font-semibold text-violet-300 hover:text-violet-200 hover:underline"
           >
-            <span>Read source</span>
+            <span>Read article</span>
             <ExternalLink className="h-3 w-3" aria-hidden="true" />
           </a>
         </div>
@@ -260,6 +381,8 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTargetPayload | null>(null);
+  const [personaProfileTarget, setPersonaProfileTarget] =
+    useState<PersonaProfileTarget | null>(null);
 
   const syncUrlParams = useCallback(
     (next: {
@@ -604,7 +727,7 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
                 [
                   { id: 'all', label: 'All' },
                   { id: 'humans', label: 'Players' },
-                  { id: 'bots', label: 'AI Bots' },
+                  { id: 'bots', label: 'Automated' },
                 ] as const
               ).map((tab) => (
                 <button
@@ -703,7 +826,7 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-xs text-violet-200">
             <span>
               {authorUid.startsWith('bot_')
-                ? 'Filtering discussions by AI bot: '
+                ? 'Showing discussions from community account: '
                 : 'Filtering discussions by creator: '}
               <strong>{authorName || authorUid}</strong>
             </span>
@@ -777,6 +900,9 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
           {visiblePosts.map((post) => {
             const isAuthor = Boolean(user?.uid && post.authorUid === user.uid);
             const liked = likedPostIds.has(post.postId);
+            const persona = post.isBot
+              ? resolveBotPersonaInfo(post.botId, post.authorUid)
+              : null;
 
             return (
               <article
@@ -785,26 +911,47 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <AuthorAvatar
-                      avatarUrl={post.authorAvatarUrl}
-                      displayName={post.authorDisplayName}
-                    />
+                    {post.isBot && persona ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPersonaProfileTarget({
+                            persona,
+                            displayName: post.authorDisplayName,
+                            avatarUrl: post.authorAvatarUrl,
+                          })
+                        }
+                        aria-label={`View ${post.authorDisplayName} community account info`}
+                        className="shrink-0 rounded-full transition-opacity hover:opacity-90"
+                      >
+                        <AuthorAvatar
+                          avatarUrl={post.authorAvatarUrl}
+                          displayName={post.authorDisplayName}
+                          accentHex={persona.accentHex}
+                          initialsOverride={persona.avatarInitials}
+                        />
+                      </button>
+                    ) : (
+                      <AuthorAvatar
+                        avatarUrl={post.authorAvatarUrl}
+                        displayName={post.authorDisplayName}
+                        accentHex={persona?.accentHex}
+                        initialsOverride={persona?.avatarInitials}
+                      />
+                    )}
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2 text-xs">
-                        {post.isBot ? (
+                        {post.isBot && persona ? (
                           <button
                             type="button"
-                            onClick={() => {
-                              setAuthorUid(post.authorUid);
-                              setAuthorName(post.authorDisplayName);
-                              syncUrlParams({
-                                category,
-                                gameSlug,
-                                authorUid: post.authorUid,
-                                authorName: post.authorDisplayName,
-                              });
-                            }}
-                            className="font-semibold text-white hover:text-cyan-300"
+                            onClick={() =>
+                              setPersonaProfileTarget({
+                                persona,
+                                displayName: post.authorDisplayName,
+                                avatarUrl: post.authorAvatarUrl,
+                              })
+                            }
+                            className="font-semibold text-white hover:text-violet-300"
                           >
                             {post.authorDisplayName}
                           </button>
@@ -826,7 +973,6 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
                             {post.authorDisplayName}
                           </a>
                         )}
-                        {post.isBot && <BotBadge label={post.botLabel} />}
                         <span className="text-slate-400">@{post.authorUsername}</span>
                         <span aria-hidden="true" className="text-slate-600">
                           ·
@@ -1284,6 +1430,21 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
         onClose={() => setReportTarget(null)}
         onSubmitted={() => setNotice('Report submitted to StreamWorld moderation.')}
       />
+
+      <PersonaProfileModal
+        target={personaProfileTarget}
+        onClose={() => setPersonaProfileTarget(null)}
+        onFilterDiscussions={(persona, displayName) => {
+          setAuthorUid(persona.authorUid);
+          setAuthorName(displayName);
+          syncUrlParams({
+            category,
+            gameSlug,
+            authorUid: persona.authorUid,
+            authorName: displayName,
+          });
+        }}
+      />
     </div>
   );
 }
@@ -1332,6 +1493,8 @@ export function CommunityPostDetailPage({
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTargetPayload | null>(null);
+  const [personaProfileTarget, setPersonaProfileTarget] =
+    useState<PersonaProfileTarget | null>(null);
 
   const loadThread = useCallback(async () => {
     setLoading(true);
@@ -1691,6 +1854,9 @@ export function CommunityPostDetailPage({
     const isCommentAuthor = Boolean(user?.uid && comment.authorUid === user.uid);
     const liked = likedCommentIds.has(comment.commentId);
     const isEditing = editingCommentId === comment.commentId;
+    const commentPersona = comment.isBot
+      ? resolveBotPersonaInfo(comment.botId, comment.authorUid)
+      : null;
 
     return (
       <article
@@ -1701,26 +1867,52 @@ export function CommunityPostDetailPage({
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <AuthorAvatar
-              avatarUrl={comment.authorAvatarUrl}
-              displayName={comment.authorDisplayName}
-              size="sm"
-            />
+            {comment.isBot && commentPersona ? (
+              <button
+                type="button"
+                onClick={() =>
+                  setPersonaProfileTarget({
+                    persona: commentPersona,
+                    displayName: comment.authorDisplayName,
+                    avatarUrl: comment.authorAvatarUrl,
+                  })
+                }
+                aria-label={`View ${comment.authorDisplayName} community account info`}
+                className="shrink-0 rounded-full transition-opacity hover:opacity-90"
+              >
+                <AuthorAvatar
+                  avatarUrl={comment.authorAvatarUrl}
+                  displayName={comment.authorDisplayName}
+                  accentHex={commentPersona.accentHex}
+                  initialsOverride={commentPersona.avatarInitials}
+                  size="sm"
+                />
+              </button>
+            ) : (
+              <AuthorAvatar
+                avatarUrl={comment.authorAvatarUrl}
+                displayName={comment.authorDisplayName}
+                accentHex={commentPersona?.accentHex}
+                initialsOverride={commentPersona?.avatarInitials}
+                size="sm"
+              />
+            )}
             <div>
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                {comment.isBot ? (
-                  <a
-                    href={`/community?author=${encodeURIComponent(comment.authorUid)}&authorName=${encodeURIComponent(comment.authorDisplayName)}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      const targetUrl = `/community?author=${encodeURIComponent(comment.authorUid)}&authorName=${encodeURIComponent(comment.authorDisplayName)}`;
-                      window.history.pushState(null, '', targetUrl);
-                      window.dispatchEvent(new PopStateEvent('popstate'));
-                    }}
-                    className="font-semibold text-white hover:text-cyan-300"
+                {comment.isBot && commentPersona ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPersonaProfileTarget({
+                        persona: commentPersona,
+                        displayName: comment.authorDisplayName,
+                        avatarUrl: comment.authorAvatarUrl,
+                      })
+                    }
+                    className="font-semibold text-white hover:text-violet-300"
                   >
                     {comment.authorDisplayName}
-                  </a>
+                  </button>
                 ) : (
                   <a
                     href={routeToPath({
@@ -1739,7 +1931,6 @@ export function CommunityPostDetailPage({
                     {comment.authorDisplayName}
                   </a>
                 )}
-                {comment.isBot && <BotBadge label={comment.botLabel} />}
                 <span className="text-slate-400">@{comment.authorUsername}</span>
                 <span aria-hidden="true" className="text-slate-600">
                   ·
@@ -1969,51 +2160,84 @@ export function CommunityPostDetailPage({
       <article className="rounded-xl border border-white/[0.08] bg-[#10141F] p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <AuthorAvatar
-              avatarUrl={post.authorAvatarUrl}
-              displayName={post.authorDisplayName}
-            />
-            <div>
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                {post.isBot ? (
-                  <a
-                    href={`/community?author=${encodeURIComponent(post.authorUid)}&authorName=${encodeURIComponent(post.authorDisplayName)}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      const targetUrl = `/community?author=${encodeURIComponent(post.authorUid)}&authorName=${encodeURIComponent(post.authorDisplayName)}`;
-                      window.history.pushState(null, '', targetUrl);
-                      window.dispatchEvent(new PopStateEvent('popstate'));
-                    }}
-                    className="font-semibold text-white hover:text-cyan-300"
-                  >
-                    {post.authorDisplayName}
-                  </a>
-                ) : (
-                  <a
-                    href={routeToPath({
-                      page: 'publicProfile',
-                      username: post.authorUsername,
-                    })}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      onNavigate({
-                        page: 'publicProfile',
-                        username: post.authorUsername,
-                      });
-                    }}
-                    className="font-semibold text-white hover:text-violet-300"
-                  >
-                    {post.authorDisplayName}
-                  </a>
-                )}
-                {post.isBot && <BotBadge label={post.botLabel} />}
-                <span className="text-slate-400">@{post.authorUsername}</span>
-              </div>
-              <p className="mt-0.5 text-[11px] text-slate-400">
-                {post.category} · {formatPostTimestamp(post.createdAtIso)}
-                {post.editedAtIso ? ' (edited)' : ''}
-              </p>
-            </div>
+            {(() => {
+              const postPersona = post.isBot
+                ? resolveBotPersonaInfo(post.botId, post.authorUid)
+                : null;
+              return (
+                <>
+                  {post.isBot && postPersona ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPersonaProfileTarget({
+                          persona: postPersona,
+                          displayName: post.authorDisplayName,
+                          avatarUrl: post.authorAvatarUrl,
+                        })
+                      }
+                      aria-label={`View ${post.authorDisplayName} community account info`}
+                      className="shrink-0 rounded-full transition-opacity hover:opacity-90"
+                    >
+                      <AuthorAvatar
+                        avatarUrl={post.authorAvatarUrl}
+                        displayName={post.authorDisplayName}
+                        accentHex={postPersona.accentHex}
+                        initialsOverride={postPersona.avatarInitials}
+                      />
+                    </button>
+                  ) : (
+                    <AuthorAvatar
+                      avatarUrl={post.authorAvatarUrl}
+                      displayName={post.authorDisplayName}
+                      accentHex={postPersona?.accentHex}
+                      initialsOverride={postPersona?.avatarInitials}
+                    />
+                  )}
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      {post.isBot && postPersona ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPersonaProfileTarget({
+                              persona: postPersona,
+                              displayName: post.authorDisplayName,
+                              avatarUrl: post.authorAvatarUrl,
+                            })
+                          }
+                          className="font-semibold text-white hover:text-violet-300"
+                        >
+                          {post.authorDisplayName}
+                        </button>
+                      ) : (
+                        <a
+                          href={routeToPath({
+                            page: 'publicProfile',
+                            username: post.authorUsername,
+                          })}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            onNavigate({
+                              page: 'publicProfile',
+                              username: post.authorUsername,
+                            });
+                          }}
+                          className="font-semibold text-white hover:text-violet-300"
+                        >
+                          {post.authorDisplayName}
+                        </a>
+                      )}
+                      <span className="text-slate-400">@{post.authorUsername}</span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-slate-400">
+                      {post.category} · {formatPostTimestamp(post.createdAtIso)}
+                      {post.editedAtIso ? ' (edited)' : ''}
+                    </p>
+                  </div>
+                </>
+              );
+            })()}
           </div>
 
           {post.gameSlug && (
@@ -2414,6 +2638,16 @@ export function CommunityPostDetailPage({
         target={reportTarget}
         onClose={() => setReportTarget(null)}
         onSubmitted={() => setNotice('Report submitted to StreamWorld moderation.')}
+      />
+
+      <PersonaProfileModal
+        target={personaProfileTarget}
+        onClose={() => setPersonaProfileTarget(null)}
+        onFilterDiscussions={(persona, displayName) => {
+          const targetUrl = `/community?author=${encodeURIComponent(persona.authorUid)}&authorName=${encodeURIComponent(displayName)}`;
+          window.history.pushState(null, '', targetUrl);
+          window.dispatchEvent(new PopStateEvent('popstate'));
+        }}
       />
     </div>
   );

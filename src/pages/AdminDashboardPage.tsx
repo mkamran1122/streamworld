@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Activity,
   AlertCircle,
   Bot,
   CheckCircle2,
+  Edit3,
   ExternalLink,
   Eye,
   EyeOff,
   Film,
   Flag,
+  Globe,
   Info,
   KeyRound,
   LayoutDashboard,
@@ -16,8 +18,10 @@ import {
   MailCheck,
   MailWarning,
   MessageSquare,
+  Package,
   PauseCircle,
   PlayCircle,
+  Plus,
   Radio,
   RefreshCw,
   Save,
@@ -25,12 +29,24 @@ import {
   Shield,
   ShieldAlert,
   ShieldCheck,
+  ShoppingBag,
   Star,
   Trash2,
   Users,
   X,
 } from 'lucide-react';
+import { AffiliateProductForm } from '../components/AffiliateProductForm';
 import { useAuth } from '../contexts/AuthContext';
+import {
+  AFFILIATE_NETWORKS,
+  createAffiliateProduct,
+  deleteAffiliateProduct,
+  fetchAdminAffiliateProducts,
+  formatAffiliatePrice,
+  isSafeExternalHttpsUrl,
+  setAffiliateProductStatus,
+  updateAffiliateProduct,
+} from '../services/affiliateProductService';
 import {
   AUTHORIZED_INITIAL_SUPER_ADMIN_EMAIL,
   DEFAULT_COMMUNITY_BOT_CONFIG,
@@ -56,7 +72,15 @@ import {
   updateAdminStreamStatus,
   updateAdminVideoStatus,
 } from '../services/adminService';
-import { BOT_PERSONA_LIST, isSafeHttpsUrl } from '../services/communityService';
+import {
+  BOT_PERSONA_IDS,
+  BOT_PERSONA_LIST,
+  BOT_PERSONAS,
+  createDefaultBotToggles,
+  createDefaultPersonaProfiles,
+  isSafeHttpsUrl,
+  resolveBotPersonaInfo,
+} from '../services/communityService';
 import type {
   AdminAuditEntry,
   AdminDashboardStats,
@@ -65,7 +89,12 @@ import type {
   AdminUserItem,
   AdminVideoItem,
   AdminVideoStatus,
+  AffiliateNetwork,
+  AffiliateProductInput,
+  AffiliateProductItem,
+  AffiliateProductStatus,
   BotPersonaId,
+  BotPersonaProfileOverride,
   CommunityBotActivityItem,
   CommunityBotConfig,
   CommunityBotTopicItem,
@@ -80,7 +109,7 @@ import type {
 } from '../types';
 import { routeToPath } from '../utils/routes';
 
-type AdminSection = 'overview' | 'users' | 'content' | 'community' | 'bots';
+type AdminSection = 'overview' | 'users' | 'content' | 'community' | 'bots' | 'affiliates';
 type ContentTab = 'live' | 'ended' | 'videos' | 'hidden';
 type CommunityAdminTab = 'reports' | 'posts' | 'comments' | 'reviews';
 type BotsAdminTab = 'posts' | 'topics' | 'activity';
@@ -177,6 +206,21 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+function formatBotTrendLabel(label?: string, corroborationCount?: number): string {
+  if (label === 'corroborated_trend') {
+    return corroborationCount && corroborationCount > 1
+      ? `Corroborated Trend (${corroborationCount} sources)`
+      : 'Corroborated Trend';
+  }
+  if (label === 'official_or_major_event') {
+    return 'Official / Major Event';
+  }
+  if (label === 'evergreen') {
+    return 'Evergreen Prompt';
+  }
+  return 'Recent Gaming News';
+}
+
 export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
   const {
     user,
@@ -240,23 +284,129 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
     masterEnabled: boolean;
     paused: boolean;
     bots: Record<BotPersonaId, boolean>;
+    personaProfiles: Record<BotPersonaId, BotPersonaProfileOverride>;
     dailyPostLimit: number;
     dailyReplyLimit: number;
     maxBotRepliesPerThread: number;
   }>({
     masterEnabled: DEFAULT_COMMUNITY_BOT_CONFIG.masterEnabled,
     paused: DEFAULT_COMMUNITY_BOT_CONFIG.paused,
-    bots: { ...DEFAULT_COMMUNITY_BOT_CONFIG.bots },
+    bots: createDefaultBotToggles(),
+    personaProfiles: createDefaultPersonaProfiles(),
     dailyPostLimit: DEFAULT_COMMUNITY_BOT_CONFIG.dailyPostLimit,
     dailyReplyLimit: DEFAULT_COMMUNITY_BOT_CONFIG.dailyReplyLimit,
     maxBotRepliesPerThread: DEFAULT_COMMUNITY_BOT_CONFIG.maxBotRepliesPerThread,
   });
+  const [personaSearch, setPersonaSearch] = useState('');
+  const [editingPersonaId, setEditingPersonaId] = useState<BotPersonaId | null>(null);
   const [botPosts, setBotPosts] = useState<CommunityPostItem[]>([]);
   const [botTopics, setBotTopics] = useState<CommunityBotTopicItem[]>([]);
   const [botActivity, setBotActivity] = useState<CommunityBotActivityItem[]>([]);
   const [botsLoading, setBotsLoading] = useState(false);
   const [botsSaving, setBotsSaving] = useState(false);
   const [botsError, setBotsError] = useState<string | null>(null);
+
+  const personaStats = useMemo(() => {
+    const stats = {} as Record<
+      BotPersonaId,
+      {
+        postsCount: number;
+        repliesCount: number;
+        topicsCount: number;
+        lastActiveIso: string;
+      }
+    >;
+    for (const id of BOT_PERSONA_IDS) {
+      stats[id] = {
+        postsCount: 0,
+        repliesCount: 0,
+        topicsCount: 0,
+        lastActiveIso: '',
+      };
+    }
+
+    const updateLatest = (id: BotPersonaId, iso: string) => {
+      if (!iso) return;
+      if (!stats[id].lastActiveIso || iso > stats[id].lastActiveIso) {
+        stats[id].lastActiveIso = iso;
+      }
+    };
+
+    for (const post of botPosts) {
+      const persona = resolveBotPersonaInfo(post.botId, post.authorUid);
+      if (!persona) continue;
+      stats[persona.botId].postsCount += 1;
+      updateLatest(persona.botId, post.createdAtIso);
+    }
+    for (const topic of botTopics) {
+      const persona = resolveBotPersonaInfo(topic.botId);
+      if (!persona) continue;
+      stats[persona.botId].topicsCount += 1;
+      updateLatest(persona.botId, topic.retrievedAtIso);
+    }
+    for (const item of botActivity) {
+      const persona = resolveBotPersonaInfo(item.botId);
+      if (!persona) continue;
+      if (item.actionType === 'bot_reply' && item.status === 'success') {
+        stats[persona.botId].repliesCount += 1;
+      }
+      updateLatest(persona.botId, item.createdAtIso);
+    }
+
+    return stats;
+  }, [botActivity, botPosts, botTopics]);
+
+  // Phase 5: Affiliate Products management state
+  const [affiliateProducts, setAffiliateProducts] = useState<AffiliateProductItem[]>([]);
+  const [affiliatesLoading, setAffiliatesLoading] = useState(false);
+  const [affiliatesError, setAffiliatesError] = useState<string | null>(null);
+  const [affiliateSearch, setAffiliateSearch] = useState('');
+  const [affiliateStatusFilter, setAffiliateStatusFilter] = useState<
+    'all' | AffiliateProductStatus
+  >('all');
+  const [affiliateNetworkFilter, setAffiliateNetworkFilter] = useState<
+    'all' | AffiliateNetwork
+  >('all');
+  const [affiliateCategoryFilter, setAffiliateCategoryFilter] = useState<string>('all');
+  const [affiliateFormOpen, setAffiliateFormOpen] = useState(false);
+  const [editingAffiliateProduct, setEditingAffiliateProduct] =
+    useState<AffiliateProductItem | null>(null);
+  const [affiliateFormSaving, setAffiliateFormSaving] = useState(false);
+  const [affiliateFormError, setAffiliateFormError] = useState<string | null>(null);
+  const [affiliateTogglingId, setAffiliateTogglingId] = useState<string | null>(null);
+
+  const affiliateCategories = useMemo(() => {
+    const unique = new Set<string>();
+    for (const item of affiliateProducts) {
+      if (item.category) unique.add(item.category);
+    }
+    return Array.from(unique).sort((a, b) => a.localeCompare(b));
+  }, [affiliateProducts]);
+
+  const filteredAffiliateProducts = useMemo(() => {
+    const q = affiliateSearch.trim().toLowerCase();
+    return affiliateProducts.filter((item) => {
+      if (affiliateStatusFilter !== 'all' && item.status !== affiliateStatusFilter) {
+        return false;
+      }
+      if (affiliateNetworkFilter !== 'all' && item.network !== affiliateNetworkFilter) {
+        return false;
+      }
+      if (affiliateCategoryFilter !== 'all' && item.category !== affiliateCategoryFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return `${item.title} ${item.category} ${item.network} ${item.targetRegion} ${item.tags.join(' ')}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [
+    affiliateCategoryFilter,
+    affiliateNetworkFilter,
+    affiliateProducts,
+    affiliateSearch,
+    affiliateStatusFilter,
+  ]);
 
   // Shared feedback & confirmation dialog
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
@@ -392,6 +542,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
         masterEnabled: cfg.masterEnabled,
         paused: cfg.paused,
         bots: { ...cfg.bots },
+        personaProfiles: { ...cfg.personaProfiles },
         dailyPostLimit: cfg.dailyPostLimit,
         dailyReplyLimit: cfg.dailyReplyLimit,
         maxBotRepliesPerThread: cfg.maxBotRepliesPerThread,
@@ -403,6 +554,20 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
       setBotsError(mapAdminServiceError(err));
     } finally {
       setBotsLoading(false);
+    }
+  }, [isSuperAdmin]);
+
+  const loadAffiliateProducts = useCallback(async () => {
+    if (!isSuperAdmin) return;
+    setAffiliatesLoading(true);
+    setAffiliatesError(null);
+    try {
+      const items = await fetchAdminAffiliateProducts(100);
+      setAffiliateProducts(items);
+    } catch (err) {
+      setAffiliatesError(mapAdminServiceError(err));
+    } finally {
+      setAffiliatesLoading(false);
     }
   }, [isSuperAdmin]);
 
@@ -423,6 +588,8 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
       );
     } else if (section === 'bots' && isSuperAdmin) {
       void loadBotsPanel();
+    } else if (section === 'affiliates' && isSuperAdmin) {
+      void loadAffiliateProducts();
     }
   }, [
     communitySearch,
@@ -432,6 +599,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
     contentTab,
     isAdmin,
     isSuperAdmin,
+    loadAffiliateProducts,
     loadBotsPanel,
     loadCommunityModeration,
     loadContent,
@@ -716,6 +884,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
         masterEnabled: saved.masterEnabled,
         paused: saved.paused,
         bots: { ...saved.bots },
+        personaProfiles: { ...saved.personaProfiles },
         dailyPostLimit: saved.dailyPostLimit,
         dailyReplyLimit: saved.dailyReplyLimit,
         maxBotRepliesPerThread: saved.maxBotRepliesPerThread,
@@ -748,6 +917,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
         masterEnabled: saved.masterEnabled,
         paused: saved.paused,
         bots: { ...saved.bots },
+        personaProfiles: { ...saved.personaProfiles },
         dailyPostLimit: saved.dailyPostLimit,
         dailyReplyLimit: saved.dailyReplyLimit,
         maxBotRepliesPerThread: saved.maxBotRepliesPerThread,
@@ -762,6 +932,99 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
     } finally {
       setBotsSaving(false);
     }
+  };
+
+  const openAddAffiliateModal = () => {
+    setEditingAffiliateProduct(null);
+    setAffiliateFormError(null);
+    setAffiliateFormOpen(true);
+  };
+
+  const openEditAffiliateModal = (product: AffiliateProductItem) => {
+    setEditingAffiliateProduct(product);
+    setAffiliateFormError(null);
+    setAffiliateFormOpen(true);
+  };
+
+  const handleAffiliateFormSubmit = async (input: AffiliateProductInput) => {
+    if (!user || !role || !isSuperAdmin) return;
+    setAffiliateFormSaving(true);
+    setAffiliateFormError(null);
+    setActionError(null);
+    setActionSuccess(null);
+
+    const actor = {
+      actorUid: user.uid,
+      actorEmail: user.email ?? '',
+      actorRole: role,
+    };
+
+    try {
+      if (editingAffiliateProduct) {
+        await updateAffiliateProduct(editingAffiliateProduct.productId, input, actor);
+        setActionSuccess(`Affiliate product "${input.title.trim()}" updated.`);
+      } else {
+        await createAffiliateProduct(input, actor);
+        setActionSuccess(`Affiliate product "${input.title.trim()}" created.`);
+      }
+      setAffiliateFormOpen(false);
+      setEditingAffiliateProduct(null);
+      await loadAffiliateProducts();
+    } catch (err) {
+      setAffiliateFormError(
+        err instanceof Error && !err.message.startsWith('{')
+          ? err.message
+          : mapAdminServiceError(err)
+      );
+    } finally {
+      setAffiliateFormSaving(false);
+    }
+  };
+
+  const handleToggleAffiliateStatus = async (product: AffiliateProductItem) => {
+    if (!user || !role || !isSuperAdmin) return;
+    const nextStatus: AffiliateProductStatus =
+      product.status === 'published' ? 'unpublished' : 'published';
+    setAffiliateTogglingId(product.productId);
+    setActionError(null);
+    setActionSuccess(null);
+
+    try {
+      await setAffiliateProductStatus(product.productId, nextStatus, product.title, {
+        actorUid: user.uid,
+        actorEmail: user.email ?? '',
+        actorRole: role,
+      });
+      setActionSuccess(
+        nextStatus === 'published'
+          ? `"${product.title}" is now published on Gaming Gear.`
+          : `"${product.title}" moved to unpublished draft.`
+      );
+      await loadAffiliateProducts();
+    } catch (err) {
+      setActionError(mapAdminServiceError(err));
+    } finally {
+      setAffiliateTogglingId(null);
+    }
+  };
+
+  const requestDeleteAffiliateProduct = (product: AffiliateProductItem) => {
+    if (!user || !role || !isSuperAdmin) return;
+    openConfirmModal({
+      title: 'Delete Gear Product',
+      description: `Permanently delete "${product.title}" (${product.network})? This cannot be undone.`,
+      confirmLabel: 'Delete Product',
+      tone: 'danger',
+      onConfirm: async () => {
+        await deleteAffiliateProduct(product.productId, product.title, {
+          actorUid: user.uid,
+          actorEmail: user.email ?? '',
+          actorRole: role,
+        });
+        setActionSuccess(`Deleted gear product "${product.title}".`);
+        await loadAffiliateProducts();
+      },
+    });
   };
 
   if (authLoading || (user && roleLoading)) {
@@ -1028,6 +1291,11 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     label: 'Community Bots',
                     icon: Bot,
                   },
+                  {
+                    id: 'affiliates' as const,
+                    label: 'Gear Products',
+                    icon: ShoppingBag,
+                  },
                 ]
               : []),
           ] as Array<{ id: AdminSection; label: string; icon: typeof LayoutDashboard }>
@@ -1093,6 +1361,12 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                         label: 'Daily Community Bots',
                         desc: '4 personas, limits & RSS logs',
                         icon: Bot,
+                      },
+                      {
+                        id: 'affiliates' as const,
+                        label: 'Gear Products',
+                        desc: 'Gaming gear, retailers & catalog',
+                        icon: ShoppingBag,
                       },
                     ]
                   : []),
@@ -2369,6 +2643,196 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     </p>
                   </div>
                 </div>
+
+                {/* Global Game Discovery & Trends Telemetry */}
+                <div className="mt-5 rounded-xl border border-white/[0.08] bg-[#090B10]/80 p-4 space-y-4">
+                  <div className="flex flex-col justify-between gap-2 border-b border-white/[0.06] pb-3 sm:flex-row sm:items-center">
+                    <div className="flex items-center gap-2">
+                      <Globe className="h-4 w-4 text-cyan-400" aria-hidden="true" />
+                      <h3 className="font-display text-sm font-semibold text-white">
+                        Global Game Discovery &amp; Trend Intelligence
+                      </h3>
+                    </div>
+                    <span className="tabular-nums text-[11px] text-slate-400">
+                      Last successful collection:{' '}
+                      {botConfig.discoveryStats.lastSuccessfulCollectionAtIso
+                        ? formatDateTime(botConfig.discoveryStats.lastSuccessfulCollectionAtIso)
+                        : 'Pending first live discovery run'}
+                    </span>
+                  </div>
+
+                  {/* Discovery Pipeline Counts */}
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <div className="rounded-lg border border-white/[0.06] bg-[#10141F]/60 px-3 py-2.5">
+                      <p className="text-[11px] text-slate-400">Sources Scanned</p>
+                      <p className="tabular-nums mt-0.5 text-sm font-semibold text-white">
+                        {botConfig.discoveryStats.sourcesScanned} feeds
+                        {botConfig.discoveryStats.sourcesErrored > 0 ? (
+                          <span className="ml-1.5 text-xs font-normal text-amber-300">
+                            ({botConfig.discoveryStats.sourcesErrored} errored)
+                          </span>
+                        ) : null}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-white/[0.06] bg-[#10141F]/60 px-3 py-2.5">
+                      <p className="text-[11px] text-slate-400">Headlines Collected</p>
+                      <p className="tabular-nums mt-0.5 text-sm font-semibold text-white">
+                        {botConfig.discoveryStats.headlinesCollected}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-white/[0.06] bg-[#10141F]/60 px-3 py-2.5">
+                      <p className="text-[11px] text-slate-400">Accepted / Rejected</p>
+                      <p className="tabular-nums mt-0.5 text-sm font-semibold text-white">
+                        <span className="text-emerald-300">
+                          {botConfig.discoveryStats.topicsAccepted}
+                        </span>
+                        <span className="mx-1 text-slate-500">/</span>
+                        <span className="text-slate-300">
+                          {botConfig.discoveryStats.topicsRejected}
+                        </span>
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-white/[0.06] bg-[#10141F]/60 px-3 py-2.5">
+                      <p className="text-[11px] text-slate-400">Games Discovered</p>
+                      <p className="tabular-nums mt-0.5 text-sm font-semibold text-cyan-300">
+                        {botConfig.discoveryStats.gamesDiscoveredCount} outside catalog
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Discovered Games Index */}
+                  <div>
+                    <p className="text-[11px] font-medium text-slate-400">
+                      Dynamically Discovered Games (Latest Run)
+                    </p>
+                    {botConfig.discoveryStats.discoveredGames.length > 0 ? (
+                      <p className="mt-1 text-xs leading-relaxed text-slate-200">
+                        {botConfig.discoveryStats.discoveredGames.join(' · ')}
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-xs text-slate-500">
+                        No non-catalog games logged yet — runs discover upcoming, indie, and regional releases dynamically from feed headlines.
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Platform & Genre Distribution */}
+                  {(Object.keys(botConfig.discoveryStats.platformCounts).length > 0 ||
+                    Object.keys(botConfig.discoveryStats.genreCounts).length > 0) && (
+                    <div className="grid grid-cols-1 gap-4 pt-1 md:grid-cols-2">
+                      <div className="space-y-2">
+                        <p className="text-[11px] font-medium text-slate-400">
+                          Platform Breakdown
+                        </p>
+                        {(() => {
+                          const entries = Object.entries(
+                            botConfig.discoveryStats.platformCounts
+                          ).sort((a, b) => b[1] - a[1]);
+                          const maxVal = entries[0]?.[1] || 1;
+                          return entries.slice(0, 6).map(([name, count]) => (
+                            <div key={name} className="space-y-1">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="text-slate-200">{name}</span>
+                                <span className="tabular-nums text-slate-400">{count}</span>
+                              </div>
+                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                                <div
+                                  className="h-full rounded-full bg-cyan-500/80"
+                                  style={{
+                                    width: `${Math.max(8, Math.round((count / maxVal) * 100))}%`,
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          ));
+                        })()}
+                      </div>
+
+                      <div className="space-y-2">
+                        <p className="text-[11px] font-medium text-slate-400">
+                          Genre Breakdown
+                        </p>
+                        {(() => {
+                          const entries = Object.entries(
+                            botConfig.discoveryStats.genreCounts
+                          ).sort((a, b) => b[1] - a[1]);
+                          const maxVal = entries[0]?.[1] || 1;
+                          return entries.slice(0, 6).map(([name, count]) => (
+                            <div key={name} className="space-y-1">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="text-slate-200">{name}</span>
+                                <span className="tabular-nums text-slate-400">{count}</span>
+                              </div>
+                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                                <div
+                                  className="h-full rounded-full bg-violet-500/80"
+                                  style={{
+                                    width: `${Math.max(8, Math.round((count / maxVal) * 100))}%`,
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          ));
+                        })()}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Honest Trending & Corroborated Topics */}
+                  {botConfig.discoveryStats.trendingTopics.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                      <p className="text-[11px] font-medium text-slate-400">
+                        Top Corroborated &amp; Major Gaming Topics
+                      </p>
+                      <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+                        {botConfig.discoveryStats.trendingTopics.map((trend, idx) => (
+                          <div
+                            key={`${trend.title}-${idx}`}
+                            className="rounded-lg border border-white/[0.06] bg-[#10141F]/60 px-3 py-2"
+                          >
+                            <div className="flex items-center justify-between gap-2 text-[11px]">
+                              <span
+                                className={
+                                  trend.trendLabel === 'corroborated_trend'
+                                    ? 'font-semibold text-emerald-300'
+                                    : trend.trendLabel === 'official_or_major_event'
+                                      ? 'font-semibold text-cyan-300'
+                                      : 'text-slate-400'
+                                }
+                              >
+                                {formatBotTrendLabel(trend.trendLabel, trend.sourceCount)}
+                              </span>
+                              <span className="tabular-nums text-slate-400">
+                                {trend.platformTag} · {trend.genreTag}
+                              </span>
+                            </div>
+                            <p className="mt-1 truncate text-xs font-medium text-white">
+                              {trend.title}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-slate-400">
+                              {trend.gameName ? `${trend.gameName} · ` : ''}
+                              {trend.sourceTitle}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Feed Health / Errors */}
+                  <div className="border-t border-white/[0.06] pt-2.5 text-[11px]">
+                    {botConfig.discoveryStats.feedErrors.length > 0 ? (
+                      <p className="text-amber-300">
+                        Feed warnings ({botConfig.discoveryStats.feedErrors.length}):{' '}
+                        {botConfig.discoveryStats.feedErrors.join(' | ')}
+                      </p>
+                    ) : (
+                      <p className="text-slate-400">
+                        Feed health: All scanned public RSS/Atom sources responded cleanly.
+                      </p>
+                    )}
+                  </div>
+                </div>
               </div>
 
               {/* Bot Personas & Limits Configuration Form */}
@@ -2378,12 +2842,18 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
               >
                 <div className="flex flex-col justify-between gap-3 border-b border-white/[0.08] pb-4 sm:flex-row sm:items-center">
                   <div>
-                    <h3 className="font-display text-base font-semibold text-white">
-                      Bot Personas & Daily Limits
-                    </h3>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <h3 className="font-display text-base font-semibold text-white">
+                        Community Personas & Daily Limits
+                      </h3>
+                      <span className="tabular-nums text-xs font-medium text-slate-400">
+                        {BOT_PERSONA_IDS.filter((id) => botDraft.bots[id]).length} /{' '}
+                        {BOT_PERSONA_IDS.length} enabled
+                      </span>
+                    </div>
                     <p className="mt-0.5 text-xs text-slate-400">
-                      Every bot thread and reply always displays an AI Bot label and
-                      never posts fake likes, reviews, or player profiles.
+                      Each daily run selects ~3–5 topic-relevant personas with rotation
+                      and never creates fake likes, reviews, or player profiles.
                     </p>
                   </div>
 
@@ -2403,51 +2873,282 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                   </label>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {BOT_PERSONA_LIST.map((persona) => {
+                {/* Persona Filter Bar */}
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="relative flex-1 sm:max-w-xs">
+                    <Search
+                      className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="search"
+                      value={personaSearch}
+                      onChange={(e) => setPersonaSearch(e.target.value)}
+                      placeholder="Filter 15 personas by name or topic..."
+                      aria-label="Filter community personas"
+                      className="h-8 w-full rounded-lg border border-white/10 bg-[#090B10] pr-3 pl-8 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBotDraft((prev) => ({
+                          ...prev,
+                          bots: createDefaultBotToggles(),
+                        }))
+                      }
+                      className="rounded-md border border-white/10 bg-[#090B10] px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:text-white"
+                    >
+                      Enable All 15
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  {BOT_PERSONA_LIST.filter((persona) => {
+                    const q = personaSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    const profileDraft = botDraft.personaProfiles[persona.botId];
+                    return `${profileDraft?.displayName ?? persona.displayName} ${persona.username} ${persona.primaryCategory} ${profileDraft?.bio ?? persona.bio} ${persona.specialty}`
+                      .toLowerCase()
+                      .includes(q);
+                  }).map((persona) => {
                     const enabled = botDraft.bots[persona.botId];
+                    const profileOverride = botDraft.personaProfiles[persona.botId] ?? {
+                      displayName: persona.displayName,
+                      bio: persona.bio,
+                      avatarUrl: persona.defaultAvatarUrl,
+                    };
+                    const statsForPersona = personaStats[persona.botId];
+                    const isEditing = editingPersonaId === persona.botId;
+                    const hasSafeCustomAvatar = Boolean(
+                      profileOverride.avatarUrl &&
+                        isSafeHttpsUrl(profileOverride.avatarUrl)
+                    );
+
                     return (
-                      <label
+                      <div
                         key={persona.botId}
-                        className={`flex cursor-pointer items-start justify-between gap-3 rounded-lg border p-3.5 transition-colors ${
+                        className={`rounded-lg border p-3.5 transition-colors ${
                           enabled
-                            ? 'border-cyan-500/35 bg-cyan-500/[0.05]'
-                            : 'border-white/[0.08] bg-[#090B10]/70 opacity-75'
+                            ? 'border-white/15 bg-[#090B10]/90'
+                            : 'border-white/[0.06] bg-[#090B10]/45 opacity-70'
                         }`}
                       >
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-semibold text-white">
-                              {persona.displayName}
-                            </span>
-                            <span className="rounded border border-cyan-500/35 bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-cyan-200">
-                              {persona.label}
-                            </span>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex min-w-0 items-start gap-3">
+                            {hasSafeCustomAvatar ? (
+                              <img
+                                src={profileOverride.avatarUrl}
+                                alt={`${profileOverride.displayName} avatar`}
+                                referrerPolicy="no-referrer"
+                                className="h-9 w-9 shrink-0 rounded-full border border-white/15 bg-[#10141F] object-cover"
+                              />
+                            ) : (
+                              <span
+                                aria-hidden="true"
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border font-display text-xs font-bold text-white"
+                                style={{
+                                  background: `linear-gradient(135deg, ${persona.accentHex}44, ${persona.accentHex}1A)`,
+                                  borderColor: `${persona.accentHex}55`,
+                                }}
+                              >
+                                {persona.avatarInitials}
+                              </span>
+                            )}
+
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="truncate text-sm font-semibold text-white">
+                                  {profileOverride.displayName || persona.displayName}
+                                </span>
+                                <span className="text-[11px] text-slate-400">
+                                  @{persona.username}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-slate-400">
+                                {persona.primaryCategory} · {persona.specialty}
+                              </p>
+                              <p className="mt-1 line-clamp-2 text-xs text-slate-300">
+                                {profileOverride.bio || persona.bio}
+                              </p>
+
+                              <div className="tabular-nums mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
+                                <span>
+                                  Posts:{' '}
+                                  <strong className="text-slate-200">
+                                    {statsForPersona.postsCount}
+                                  </strong>
+                                </span>
+                                <span>
+                                  Replies:{' '}
+                                  <strong className="text-slate-200">
+                                    {statsForPersona.repliesCount}
+                                  </strong>
+                                </span>
+                                <span>
+                                  Topics:{' '}
+                                  <strong className="text-slate-200">
+                                    {statsForPersona.topicsCount}
+                                  </strong>
+                                </span>
+                                <span>
+                                  Last active:{' '}
+                                  <strong className="text-slate-200">
+                                    {statsForPersona.lastActiveIso
+                                      ? formatShortDate(statsForPersona.lastActiveIso)
+                                      : 'Never'}
+                                  </strong>
+                                </span>
+                              </div>
+                            </div>
                           </div>
-                          <p className="text-[11px] text-slate-400">
-                            @{persona.username} · {persona.primaryCategory}
-                          </p>
-                          <p className="mt-1 text-xs text-slate-300">
-                            {persona.specialty}
-                          </p>
+
+                          <div className="flex shrink-0 flex-col items-end gap-2">
+                            <input
+                              type="checkbox"
+                              checked={enabled}
+                              onChange={(e) =>
+                                setBotDraft((prev) => ({
+                                  ...prev,
+                                  bots: {
+                                    ...prev.bots,
+                                    [persona.botId]: e.target.checked,
+                                  },
+                                }))
+                              }
+                              aria-label={`Enable ${profileOverride.displayName || persona.displayName}`}
+                              className="h-4 w-4 rounded border-white/20 bg-[#10141F] text-violet-500 focus:ring-violet-500"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditingPersonaId((prev) =>
+                                  prev === persona.botId ? null : persona.botId
+                                )
+                              }
+                              className="inline-flex items-center gap-1 rounded border border-white/10 bg-white/[0.04] px-2 py-1 text-[11px] font-medium text-slate-300 hover:text-white"
+                            >
+                              <Edit3 className="h-3 w-3" aria-hidden="true" />
+                              {isEditing ? 'Done' : 'Edit'}
+                            </button>
+                          </div>
                         </div>
 
-                        <input
-                          type="checkbox"
-                          checked={enabled}
-                          onChange={(e) =>
-                            setBotDraft((prev) => ({
-                              ...prev,
-                              bots: {
-                                ...prev.bots,
-                                [persona.botId]: e.target.checked,
-                              },
-                            }))
-                          }
-                          aria-label={`Enable ${persona.displayName} bot`}
-                          className="mt-1 h-4 w-4 shrink-0 rounded border-white/20 bg-[#10141F] text-cyan-500 focus:ring-cyan-500"
-                        />
-                      </label>
+                        {isEditing && (
+                          <div className="mt-3 space-y-2.5 border-t border-white/[0.08] pt-3">
+                            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                              <div>
+                                <label
+                                  htmlFor={`persona-name-${persona.botId}`}
+                                  className="block text-[11px] font-medium text-slate-300"
+                                >
+                                  Display Name (2–40 chars)
+                                </label>
+                                <input
+                                  id={`persona-name-${persona.botId}`}
+                                  type="text"
+                                  maxLength={40}
+                                  value={profileOverride.displayName}
+                                  onChange={(e) =>
+                                    setBotDraft((prev) => ({
+                                      ...prev,
+                                      personaProfiles: {
+                                        ...prev.personaProfiles,
+                                        [persona.botId]: {
+                                          ...profileOverride,
+                                          displayName: e.target.value,
+                                        },
+                                      },
+                                    }))
+                                  }
+                                  className="mt-1 h-8 w-full rounded border border-white/10 bg-[#10141F] px-2.5 text-xs text-white focus:border-violet-500 focus:outline-none"
+                                />
+                              </div>
+
+                              <div>
+                                <label
+                                  htmlFor={`persona-avatar-${persona.botId}`}
+                                  className="block text-[11px] font-medium text-slate-300"
+                                >
+                                  Avatar URL (optional https://)
+                                </label>
+                                <input
+                                  id={`persona-avatar-${persona.botId}`}
+                                  type="url"
+                                  maxLength={500}
+                                  placeholder="Leave blank for initials avatar"
+                                  value={profileOverride.avatarUrl}
+                                  onChange={(e) =>
+                                    setBotDraft((prev) => ({
+                                      ...prev,
+                                      personaProfiles: {
+                                        ...prev.personaProfiles,
+                                        [persona.botId]: {
+                                          ...profileOverride,
+                                          avatarUrl: e.target.value,
+                                        },
+                                      },
+                                    }))
+                                  }
+                                  className="mt-1 h-8 w-full rounded border border-white/10 bg-[#10141F] px-2.5 text-xs text-white placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
+                                />
+                              </div>
+                            </div>
+
+                            <div>
+                              <div className="flex items-center justify-between">
+                                <label
+                                  htmlFor={`persona-bio-${persona.botId}`}
+                                  className="block text-[11px] font-medium text-slate-300"
+                                >
+                                  Bio (max 240 chars)
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const def = BOT_PERSONAS[persona.botId];
+                                    setBotDraft((prev) => ({
+                                      ...prev,
+                                      personaProfiles: {
+                                        ...prev.personaProfiles,
+                                        [persona.botId]: {
+                                          displayName: def.displayName,
+                                          bio: def.bio,
+                                          avatarUrl: def.defaultAvatarUrl,
+                                        },
+                                      },
+                                    }));
+                                  }}
+                                  className="text-[11px] text-slate-400 hover:text-violet-300"
+                                >
+                                  Reset default
+                                </button>
+                              </div>
+                              <textarea
+                                id={`persona-bio-${persona.botId}`}
+                                rows={2}
+                                maxLength={240}
+                                value={profileOverride.bio}
+                                onChange={(e) =>
+                                  setBotDraft((prev) => ({
+                                    ...prev,
+                                    personaProfiles: {
+                                      ...prev.personaProfiles,
+                                      [persona.botId]: {
+                                        ...profileOverride,
+                                        bio: e.target.value,
+                                      },
+                                    },
+                                  }))
+                                }
+                                className="mt-1 w-full rounded border border-white/10 bg-[#10141F] px-2.5 py-1.5 text-xs text-white focus:border-violet-500 focus:outline-none"
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
@@ -2592,11 +3293,14 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
                                 <StatusBadge status={post.status} />
-                                <span className="rounded border border-cyan-500/35 bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-cyan-200">
-                                  AI Bot · {post.authorDisplayName}
+                                <span className="text-xs font-semibold text-slate-200">
+                                  {post.authorDisplayName}
+                                </span>
+                                <span className="text-[11px] text-slate-400">
+                                  @{post.authorUsername}
                                 </span>
                                 <span className="text-[11px] font-medium text-violet-300">
-                                  {post.category}
+                                  · {post.category}
                                 </span>
                                 {post.gameName && (
                                   <span className="text-[11px] text-slate-400">
@@ -2699,14 +3403,33 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                                     · {topic.gameName}
                                   </span>
                                 )}
+                                {topic.platformTag && (
+                                  <span className="text-[11px] text-slate-400">
+                                    · {topic.platformTag}
+                                  </span>
+                                )}
+                                {topic.genreTag && (
+                                  <span className="text-[11px] text-slate-400">
+                                    · {topic.genreTag}
+                                  </span>
+                                )}
                               </div>
                               <p className="mt-1 text-xs font-semibold text-white">
                                 {topic.title}
                               </p>
-                              <p className="mt-0.5 text-[11px] text-slate-400">
+                              <p className="tabular-nums mt-0.5 text-[11px] text-slate-400">
                                 Collected {formatDateTime(topic.retrievedAtIso)}
                                 {topic.publishedAtIso
                                   ? ` · Source published ${formatShortDate(topic.publishedAtIso)}`
+                                  : ''}
+                                {topic.trendLabel
+                                  ? ` · ${formatBotTrendLabel(topic.trendLabel, topic.corroborationCount)}`
+                                  : ''}
+                                {typeof topic.qualityScore === 'number' && topic.qualityScore > 0
+                                  ? ` · Score ${topic.qualityScore}`
+                                  : ''}
+                                {topic.rejectionReason
+                                  ? ` · Filtered (${topic.rejectionReason.replace(/_/g, ' ')})`
                                   : ''}
                               </p>
                             </div>
@@ -2796,8 +3519,348 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
               </div>
             </div>
           )}
+
+          {section === 'affiliates' && isSuperAdmin && (
+            <div className="space-y-6">
+              <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5">
+                <div className="flex flex-col justify-between gap-4 border-b border-white/[0.08] pb-4 sm:flex-row sm:items-center">
+                  <div>
+                    <h2 className="font-display text-lg font-bold text-white">
+                      Gear Products
+                    </h2>
+                    <p className="mt-1 text-xs text-slate-400">
+                      Create, edit, publish, unpublish, or remove partner deals shown on{' '}
+                      <a
+                        href={routeToPath({ page: 'affiliateProducts' })}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          onNavigate({ page: 'affiliateProducts' });
+                        }}
+                        className="font-semibold text-violet-300 hover:text-violet-200 hover:underline"
+                      >
+                        Gaming Gear
+                      </a>
+                      . Exact HTTPS URLs are saved verbatim.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => void loadAffiliateProducts()}
+                      disabled={affiliatesLoading}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08] disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${affiliatesLoading ? 'animate-spin' : ''}`}
+                        aria-hidden="true"
+                      />
+                      Refresh
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openAddAffiliateModal}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-4 py-2 text-xs font-semibold text-white hover:opacity-95"
+                    >
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      Add Product
+                    </button>
+                  </div>
+                </div>
+
+                {/* Summary Metrics */}
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5">
+                    <p className="text-[11px] font-medium text-slate-400">
+                      Total Catalog Items
+                    </p>
+                    <p className="tabular-nums mt-1 font-display text-xl font-bold text-white">
+                      {affiliatesLoading ? '—' : affiliateProducts.length}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5">
+                    <p className="text-[11px] font-medium text-slate-400">
+                      Published (Live)
+                    </p>
+                    <p className="tabular-nums mt-1 font-display text-xl font-bold text-emerald-300">
+                      {affiliatesLoading
+                        ? '—'
+                        : affiliateProducts.filter((p) => p.status === 'published').length}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5">
+                    <p className="text-[11px] font-medium text-slate-400">
+                      Unpublished Drafts
+                    </p>
+                    <p className="tabular-nums mt-1 font-display text-xl font-bold text-amber-300">
+                      {affiliatesLoading
+                        ? '—'
+                        : affiliateProducts.filter((p) => p.status === 'unpublished')
+                            .length}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Search & Filters */}
+                <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-12">
+                  <div className="relative md:col-span-5">
+                    <Search
+                      className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="search"
+                      value={affiliateSearch}
+                      onChange={(e) => setAffiliateSearch(e.target.value)}
+                      placeholder="Search title, retailer, category, or tags..."
+                      aria-label="Search gear products"
+                      className="h-9 w-full rounded-lg border border-white/10 bg-[#090B10] pr-3 pl-9 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <select
+                      aria-label="Filter by publish status"
+                      value={affiliateStatusFilter}
+                      onChange={(e) =>
+                        setAffiliateStatusFilter(
+                          e.target.value as 'all' | AffiliateProductStatus
+                        )
+                      }
+                      className="h-9 w-full rounded-lg border border-white/10 bg-[#090B10] px-2.5 text-xs text-slate-200 focus:border-violet-500 focus:outline-none"
+                    >
+                      <option value="all">All Statuses</option>
+                      <option value="published">Published</option>
+                      <option value="unpublished">Unpublished</option>
+                    </select>
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <select
+                      aria-label="Filter by retailer network"
+                      value={affiliateNetworkFilter}
+                      onChange={(e) =>
+                        setAffiliateNetworkFilter(
+                          e.target.value as 'all' | AffiliateNetwork
+                        )
+                      }
+                      className="h-9 w-full rounded-lg border border-white/10 bg-[#090B10] px-2.5 text-xs text-slate-200 focus:border-violet-500 focus:outline-none"
+                    >
+                      <option value="all">All Networks</option>
+                      {AFFILIATE_NETWORKS.map((net) => (
+                        <option key={net} value={net}>
+                          {net}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="md:col-span-3">
+                    <select
+                      aria-label="Filter by product category"
+                      value={affiliateCategoryFilter}
+                      onChange={(e) => setAffiliateCategoryFilter(e.target.value)}
+                      className="h-9 w-full rounded-lg border border-white/10 bg-[#090B10] px-2.5 text-xs text-slate-200 focus:border-violet-500 focus:outline-none"
+                    >
+                      <option value="all">All Categories</option>
+                      {affiliateCategories.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {affiliatesError && (
+                  <div className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+                    {affiliatesError}
+                  </div>
+                )}
+
+                {affiliatesLoading ? (
+                  <div className="mt-4 space-y-3">
+                    {Array.from({ length: 4 }).map((_, idx) => (
+                      <div
+                        key={idx}
+                        className="h-24 animate-pulse rounded-lg border border-white/[0.06] bg-white/[0.04]"
+                      />
+                    ))}
+                  </div>
+                ) : filteredAffiliateProducts.length > 0 ? (
+                  <div className="mt-4 space-y-3">
+                    {filteredAffiliateProducts.map((product) => {
+                      const priceText = formatAffiliatePrice(
+                        product.price,
+                        product.currency
+                      );
+                      const originalText = formatAffiliatePrice(
+                        product.originalPrice,
+                        product.currency
+                      );
+                      const isToggling = affiliateTogglingId === product.productId;
+                      const safeImg = isSafeExternalHttpsUrl(product.imageUrl)
+                        ? product.imageUrl
+                        : '';
+                      const safeLink = isSafeExternalHttpsUrl(product.affiliateUrl)
+                        ? product.affiliateUrl
+                        : '';
+
+                      return (
+                        <div
+                          key={product.productId}
+                          className="flex flex-col justify-between gap-4 rounded-lg border border-white/[0.08] bg-[#090B10]/85 p-4 sm:flex-row sm:items-center"
+                        >
+                          <div className="flex min-w-0 items-start gap-3.5">
+                            <div className="flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden rounded-md border border-white/10 bg-[#10141F]">
+                              {safeImg ? (
+                                <img
+                                  src={safeImg}
+                                  alt={product.title}
+                                  referrerPolicy="no-referrer"
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <Package
+                                  className="h-5 w-5 text-slate-600"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </div>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  className={`inline-flex items-center rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                    product.status === 'published'
+                                      ? 'border border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
+                                      : 'border border-amber-500/30 bg-amber-500/15 text-amber-200'
+                                  }`}
+                                >
+                                  {product.status}
+                                </span>
+                                <span className="text-[11px] font-medium text-slate-300">
+                                  {product.network} · {product.category}
+                                  {product.targetRegion
+                                    ? ` · ${product.targetRegion}`
+                                    : ''}
+                                </span>
+                              </div>
+
+                              <p className="mt-1 truncate text-sm font-semibold text-white">
+                                {product.title}
+                              </p>
+
+                              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
+                                {priceText && (
+                                  <span className="tabular-nums font-semibold text-slate-200">
+                                    {priceText}
+                                    {originalText ? (
+                                      <span className="ml-1.5 font-normal text-slate-500 line-through">
+                                        {originalText}
+                                      </span>
+                                    ) : null}
+                                  </span>
+                                )}
+                                <span>
+                                  Updated {formatDateTime(product.updatedAtIso)}
+                                </span>
+                                {safeLink && (
+                                  <a
+                                    href={safeLink}
+                                    target="_blank"
+                                    rel="sponsored noopener noreferrer"
+                                    className="inline-flex items-center gap-1 font-medium text-violet-300 hover:text-violet-200"
+                                  >
+                                    Test URL
+                                    <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex shrink-0 flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openEditAffiliateModal(product)}
+                              className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/[0.08]"
+                            >
+                              <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                              Edit
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isToggling}
+                              onClick={() => void handleToggleAffiliateStatus(product)}
+                              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50 ${
+                                product.status === 'published'
+                                  ? 'border border-amber-500/30 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20'
+                                  : 'border border-emerald-500/30 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                              }`}
+                            >
+                              {isToggling ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : product.status === 'published' ? (
+                                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                              ) : (
+                                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                              {product.status === 'published' ? 'Unpublish' : 'Publish'}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => requestDeleteAffiliateProduct(product)}
+                              className="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/20"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="mt-5 rounded-lg border border-white/[0.06] bg-[#090B10]/60 py-10 text-center">
+                    <ShoppingBag
+                      className="mx-auto h-8 w-8 text-slate-600"
+                      aria-hidden="true"
+                    />
+                    <p className="mt-2.5 text-sm font-semibold text-white">
+                      {affiliateProducts.length === 0
+                        ? 'No Gear Products Added Yet'
+                        : 'No Products Match Current Filters'}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      {affiliateProducts.length === 0
+                        ? 'Click "Add Product" above to publish your first partner deal.'
+                        : 'Adjust search keywords or clear filters to see all products.'}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </section>
       </div>
+
+      {affiliateFormOpen && (
+        <AffiliateProductForm
+          initialProduct={editingAffiliateProduct}
+          saving={affiliateFormSaving}
+          errorMessage={affiliateFormError}
+          onCancel={() => {
+            if (affiliateFormSaving) return;
+            setAffiliateFormOpen(false);
+            setEditingAffiliateProduct(null);
+            setAffiliateFormError(null);
+          }}
+          onSubmit={handleAffiliateFormSubmit}
+        />
+      )}
 
       {/* User Details Modal */}
       {selectedUser && (

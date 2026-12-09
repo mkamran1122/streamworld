@@ -749,8 +749,23 @@
             "gamepulse": { "type": "boolean" },
             "esportsx": { "type": "boolean" },
             "techgamer": { "type": "boolean" },
-            "mobilearena": { "type": "boolean" }
+            "mobilearena": { "type": "boolean" },
+            "pixelrift": { "type": "boolean" },
+            "nexusstrike": { "type": "boolean" },
+            "techvortex": { "type": "boolean" },
+            "mobileninja": { "type": "boolean" },
+            "questhunter": { "type": "boolean" },
+            "driftzone": { "type": "boolean" },
+            "indiescope": { "type": "boolean" },
+            "retrobyte": { "type": "boolean" },
+            "strategycore": { "type": "boolean" },
+            "consolesphere": { "type": "boolean" },
+            "battleforge": { "type": "boolean" }
           }
+        },
+        "personaProfiles": {
+          "type": "object",
+          "description": "Optional Super Admin displayName, bio, and avatarUrl overrides keyed by botId."
         },
         "dailyPostLimit": { "type": "integer" },
         "dailyReplyLimit": { "type": "integer" },
@@ -764,6 +779,24 @@
         "urlFetchCallsToday": { "type": "integer" },
         "lastErrorMessage": { "type": "string", "maxLength": 400 },
         "lastQuotaStatus": { "type": "string", "enum": ["ok", "warning", "exceeded"] },
+        "discoveryStats": {
+          "type": "object",
+          "description": "Global game discovery, source health, platform/genre breakdown, and trending topic summary updated by Apps Script.",
+          "properties": {
+            "sourcesScanned": { "type": "integer" },
+            "sourcesErrored": { "type": "integer" },
+            "headlinesCollected": { "type": "integer" },
+            "topicsAccepted": { "type": "integer" },
+            "topicsRejected": { "type": "integer" },
+            "gamesDiscoveredCount": { "type": "integer" },
+            "discoveredGames": { "type": "array" },
+            "trendingTopics": { "type": "array" },
+            "platformCounts": { "type": "object" },
+            "genreCounts": { "type": "object" },
+            "lastSuccessfulCollectionAt": { "type": "string", "format": "date-time" },
+            "feedErrors": { "type": "array" }
+          }
+        },
         "updatedAt": { "type": "string", "format": "date-time" },
         "updatedBy": { "type": "string", "maxLength": 128 }
       },
@@ -792,9 +825,37 @@
         "retrievedDate": { "type": "string", "maxLength": 16 },
         "retrievedAt": { "type": "string", "format": "date-time" },
         "category": { "type": "string", "maxLength": 64 },
-        "botId": { "type": "string", "enum": ["gamepulse", "esportsx", "techgamer", "mobilearena"] },
+        "botId": {
+          "type": "string",
+          "enum": [
+            "gamepulse",
+            "esportsx",
+            "techgamer",
+            "mobilearena",
+            "pixelrift",
+            "nexusstrike",
+            "techvortex",
+            "mobileninja",
+            "questhunter",
+            "driftzone",
+            "indiescope",
+            "retrobyte",
+            "strategycore",
+            "consolesphere",
+            "battleforge"
+          ]
+        },
         "gameSlug": { "type": "string", "maxLength": 64 },
         "gameName": { "type": "string", "maxLength": 120 },
+        "platformTag": { "type": "string", "maxLength": 64 },
+        "genreTag": { "type": "string", "maxLength": 64 },
+        "trendLabel": {
+          "type": "string",
+          "enum": ["corroborated_trend", "official_or_major_event", "recent_gaming_news", "evergreen"]
+        },
+        "corroborationCount": { "type": "integer" },
+        "qualityScore": { "type": "integer" },
+        "rejectionReason": { "type": "string", "maxLength": 120 },
         "isEvergreen": { "type": "boolean" },
         "status": {
           "type": "string",
@@ -834,6 +895,53 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["activityId", "runDate", "actionType", "botId", "summary", "status", "createdAt"]
+    },
+    "AffiliateProduct": {
+      "title": "AffiliateProduct",
+      "description": "Curated affiliate product listing managed strictly by Super Admin and publicly readable when published.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 600 },
+        "affiliateUrl": { "type": "string", "minLength": 10, "maxLength": 1000 },
+        "imageUrl": { "type": "string", "minLength": 10, "maxLength": 1000 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "price": { "type": "string", "maxLength": 32 },
+        "currency": { "type": "string", "maxLength": 10 },
+        "originalPrice": { "type": "string", "maxLength": 32 },
+        "network": { "type": "string", "enum": ["AliExpress", "Amazon", "eBay", "Other"] },
+        "targetRegion": { "type": "string", "maxLength": 64 },
+        "tags": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "type": "string" }
+        },
+        "status": { "type": "string", "enum": ["published", "unpublished"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "productId",
+        "title",
+        "description",
+        "affiliateUrl",
+        "imageUrl",
+        "category",
+        "price",
+        "currency",
+        "originalPrice",
+        "network",
+        "targetRegion",
+        "tags",
+        "status",
+        "createdBy",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -980,6 +1088,12 @@
         "$ref": "#/entities/CommunityBotActivity"
       },
       "description": "Bot execution and error log written by Google Apps Script; readable by Super Admin only."
+    },
+    "/affiliate_products/{productId}": {
+      "schema": {
+        "$ref": "#/entities/AffiliateProduct"
+      },
+      "description": "Affiliate products catalog curated by Super Admin; public users can read published items only."
     }
   }
 }

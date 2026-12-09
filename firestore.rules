@@ -105,7 +105,8 @@ service cloud.firestore {
           'community_comment',
           'game_review',
           'content_report',
-          'community_bot_config'
+          'community_bot_config',
+          'affiliate_product'
         ]
         && data.targetId is string
         && data.targetId.size() >= 1
@@ -753,10 +754,32 @@ service cloud.firestore {
           'esportsx',
           'techgamer',
           'mobilearena',
+          'pixelrift',
+          'nexusstrike',
+          'techvortex',
+          'mobileninja',
+          'questhunter',
+          'driftzone',
+          'indiescope',
+          'retrobyte',
+          'strategycore',
+          'consolesphere',
+          'battleforge',
           'gamepulse_bot',
           'esportsx_bot',
           'techgamer_bot',
-          'mobilearena_bot'
+          'mobilearena_bot',
+          'pixelrift_bot',
+          'nexusstrike_bot',
+          'techvortex_bot',
+          'mobileninja_bot',
+          'questhunter_bot',
+          'driftzone_bot',
+          'indiescope_bot',
+          'retrobyte_bot',
+          'strategycore_bot',
+          'consolesphere_bot',
+          'battleforge_bot'
         ])
         && (!('isBot' in data) || data.isBot == false)
         && (!('botId' in data) || data.botId == '')
@@ -1787,6 +1810,91 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    function isValidBotPersonaToggleMap(bots) {
+      return bots is map
+        && bots.keys().hasAll(['gamepulse', 'esportsx', 'techgamer', 'mobilearena'])
+        && bots.keys().hasOnly([
+          'gamepulse',
+          'esportsx',
+          'techgamer',
+          'mobilearena',
+          'pixelrift',
+          'nexusstrike',
+          'techvortex',
+          'mobileninja',
+          'questhunter',
+          'driftzone',
+          'indiescope',
+          'retrobyte',
+          'strategycore',
+          'consolesphere',
+          'battleforge'
+        ])
+        && bots.gamepulse is bool
+        && bots.esportsx is bool
+        && bots.techgamer is bool
+        && bots.mobilearena is bool
+        && (!('pixelrift' in bots) || bots.pixelrift is bool)
+        && (!('nexusstrike' in bots) || bots.nexusstrike is bool)
+        && (!('techvortex' in bots) || bots.techvortex is bool)
+        && (!('mobileninja' in bots) || bots.mobileninja is bool)
+        && (!('questhunter' in bots) || bots.questhunter is bool)
+        && (!('driftzone' in bots) || bots.driftzone is bool)
+        && (!('indiescope' in bots) || bots.indiescope is bool)
+        && (!('retrobyte' in bots) || bots.retrobyte is bool)
+        && (!('strategycore' in bots) || bots.strategycore is bool)
+        && (!('consolesphere' in bots) || bots.consolesphere is bool)
+        && (!('battleforge' in bots) || bots.battleforge is bool);
+    }
+
+    function isValidBotPersonaProfileOverride(entry) {
+      return entry is map
+        && entry.keys().hasOnly(['displayName', 'bio', 'avatarUrl'])
+        && (!('displayName' in entry)
+            || (entry.displayName is string
+                && entry.displayName.size() >= 2
+                && entry.displayName.size() <= 40))
+        && (!('bio' in entry)
+            || (entry.bio is string && entry.bio.size() <= 240))
+        && (!('avatarUrl' in entry) || isValidPhotoUrl(entry.avatarUrl));
+    }
+
+    function isValidBotPersonaProfilesMap(profiles) {
+      return profiles is map
+        && profiles.keys().hasOnly([
+          'gamepulse',
+          'esportsx',
+          'techgamer',
+          'mobilearena',
+          'pixelrift',
+          'nexusstrike',
+          'techvortex',
+          'mobileninja',
+          'questhunter',
+          'driftzone',
+          'indiescope',
+          'retrobyte',
+          'strategycore',
+          'consolesphere',
+          'battleforge'
+        ])
+        && (!('gamepulse' in profiles) || isValidBotPersonaProfileOverride(profiles.gamepulse))
+        && (!('esportsx' in profiles) || isValidBotPersonaProfileOverride(profiles.esportsx))
+        && (!('techgamer' in profiles) || isValidBotPersonaProfileOverride(profiles.techgamer))
+        && (!('mobilearena' in profiles) || isValidBotPersonaProfileOverride(profiles.mobilearena))
+        && (!('pixelrift' in profiles) || isValidBotPersonaProfileOverride(profiles.pixelrift))
+        && (!('nexusstrike' in profiles) || isValidBotPersonaProfileOverride(profiles.nexusstrike))
+        && (!('techvortex' in profiles) || isValidBotPersonaProfileOverride(profiles.techvortex))
+        && (!('mobileninja' in profiles) || isValidBotPersonaProfileOverride(profiles.mobileninja))
+        && (!('questhunter' in profiles) || isValidBotPersonaProfileOverride(profiles.questhunter))
+        && (!('driftzone' in profiles) || isValidBotPersonaProfileOverride(profiles.driftzone))
+        && (!('indiescope' in profiles) || isValidBotPersonaProfileOverride(profiles.indiescope))
+        && (!('retrobyte' in profiles) || isValidBotPersonaProfileOverride(profiles.retrobyte))
+        && (!('strategycore' in profiles) || isValidBotPersonaProfileOverride(profiles.strategycore))
+        && (!('consolesphere' in profiles) || isValidBotPersonaProfileOverride(profiles.consolesphere))
+        && (!('battleforge' in profiles) || isValidBotPersonaProfileOverride(profiles.battleforge));
+    }
+
     function hasValidBotConfigCoreFields(data) {
       return data.keys().hasAll([
           'masterEnabled',
@@ -1800,13 +1908,8 @@ service cloud.firestore {
         ])
         && data.masterEnabled is bool
         && data.paused is bool
-        && data.bots is map
-        && data.bots.keys().hasAll(['gamepulse', 'esportsx', 'techgamer', 'mobilearena'])
-        && data.bots.keys().hasOnly(['gamepulse', 'esportsx', 'techgamer', 'mobilearena'])
-        && data.bots.gamepulse is bool
-        && data.bots.esportsx is bool
-        && data.bots.techgamer is bool
-        && data.bots.mobilearena is bool
+        && isValidBotPersonaToggleMap(data.bots)
+        && (!('personaProfiles' in data) || isValidBotPersonaProfilesMap(data.personaProfiles))
         && data.dailyPostLimit is int
         && data.dailyPostLimit >= 1
         && data.dailyPostLimit <= 12
@@ -1826,6 +1929,7 @@ service cloud.firestore {
           'masterEnabled',
           'paused',
           'bots',
+          'personaProfiles',
           'dailyPostLimit',
           'dailyReplyLimit',
           'maxBotRepliesPerThread',
@@ -1849,6 +1953,7 @@ service cloud.firestore {
           'masterEnabled',
           'paused',
           'bots',
+          'personaProfiles',
           'dailyPostLimit',
           'dailyReplyLimit',
           'maxBotRepliesPerThread',
@@ -1886,6 +1991,117 @@ service cloud.firestore {
                   && request.query.limit != null
                   && request.query.limit <= 100;
       allow create, update, delete: if false;
+    }
+
+    // -----------------------------------------------------------------------
+    // Phase 5: Affiliate Products (Strictly Super Admin CRUD; public reads published only)
+    // -----------------------------------------------------------------------
+
+    function isValidAffiliateHttpsUrl(url) {
+      return url is string
+        && url.size() >= 10
+        && url.size() <= 1000
+        && url.matches('^https://[^\\s]+$');
+    }
+
+    function isValidAffiliateProductData(data) {
+      return data.keys().hasAll([
+          'productId',
+          'title',
+          'description',
+          'affiliateUrl',
+          'imageUrl',
+          'category',
+          'price',
+          'currency',
+          'originalPrice',
+          'network',
+          'targetRegion',
+          'tags',
+          'status',
+          'createdBy',
+          'updatedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'productId',
+          'title',
+          'description',
+          'affiliateUrl',
+          'imageUrl',
+          'category',
+          'price',
+          'currency',
+          'originalPrice',
+          'network',
+          'targetRegion',
+          'tags',
+          'status',
+          'createdBy',
+          'updatedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.title is string
+        && data.title.size() >= 2
+        && data.title.size() <= 160
+        && data.description is string
+        && data.description.size() <= 600
+        && isValidAffiliateHttpsUrl(data.affiliateUrl)
+        && isValidAffiliateHttpsUrl(data.imageUrl)
+        && data.category is string
+        && data.category.size() >= 2
+        && data.category.size() <= 64
+        && data.price is string
+        && data.price.size() <= 32
+        && data.currency is string
+        && data.currency.size() <= 10
+        && data.originalPrice is string
+        && data.originalPrice.size() <= 32
+        && data.network in ['AliExpress', 'Amazon', 'eBay', 'Other']
+        && data.targetRegion is string
+        && data.targetRegion.size() <= 64
+        && data.tags is list
+        && data.tags.size() <= 10
+        && (data.tags.size() == 0 || data.tags[0] is string)
+        && data.status in ['published', 'unpublished'];
+    }
+
+    function isValidAffiliateProductCreate(data, productId) {
+      return isValidAffiliateProductData(data)
+        && data.productId == productId
+        && data.createdBy == request.auth.uid
+        && data.updatedBy == request.auth.uid
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAffiliateProductUpdate(incoming, existing, productId) {
+      return isValidAffiliateProductData(incoming)
+        && incoming.productId == existing.productId
+        && incoming.productId == productId
+        && incoming.createdBy == existing.createdBy
+        && incoming.createdAt == existing.createdAt
+        && incoming.updatedBy == request.auth.uid
+        && incoming.updatedAt == request.time;
+    }
+
+    match /affiliate_products/{productId} {
+      allow get: if isValidId(productId)
+                 && ((resource != null && resource.data.status == 'published')
+                     || isSuperAdmin());
+      allow list: if ((resource.data.status == 'published') || isSuperAdmin())
+                  && request.query.limit != null
+                  && request.query.limit <= 100;
+      allow create: if isSuperAdmin()
+                    && isValidId(productId)
+                    && isValidAffiliateProductCreate(request.resource.data, productId);
+      allow update: if isSuperAdmin()
+                    && isValidId(productId)
+                    && isValidAffiliateProductUpdate(request.resource.data, resource.data, productId);
+      allow delete: if isSuperAdmin()
+                    && isValidId(productId);
     }
   }
 }
