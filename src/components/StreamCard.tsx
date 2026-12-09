@@ -82,7 +82,7 @@ export function StreamCard({ item, onWatch, onNavigate }: StreamCardProps) {
       </a>
 
       {/* Card Body */}
-      <div className="flex flex-1 flex-col justify-between p-4">
+      <div className="flex flex-1 flex-col justify-between p-3 sm:p-4">
         <div>
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
             <a
@@ -101,7 +101,7 @@ export function StreamCard({ item, onWatch, onNavigate }: StreamCardProps) {
             <span>{item.language}</span>
           </div>
 
-          <h3 className="mt-2 line-clamp-2 font-display text-[15px] font-semibold leading-snug text-white">
+          <h3 className="mt-1.5 line-clamp-2 font-display text-sm font-semibold leading-snug text-white sm:mt-2 sm:text-[15px]">
             <a
               href={watchHref}
               onClick={(e) => {
@@ -114,14 +114,14 @@ export function StreamCard({ item, onWatch, onNavigate }: StreamCardProps) {
             </a>
           </h3>
 
-          <p className="mt-1.5 truncate text-sm text-slate-300">{item.channelName}</p>
+          <p className="mt-1 truncate text-xs text-slate-300 sm:mt-1.5 sm:text-sm">{item.channelName}</p>
         </div>
 
         {/* Footer row */}
-        <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/[0.06] pt-3">
-          <div className="flex items-center gap-1.5 text-xs text-slate-400">
-            <Calendar className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-            <span>{item.publishedLabel}</span>
+        <div className="mt-3 flex items-center justify-between gap-2.5 border-t border-white/[0.06] pt-2.5 sm:mt-4 sm:gap-3 sm:pt-3">
+          <div className="flex min-w-0 items-center gap-1.5 text-xs text-slate-400">
+            <Calendar className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+            <span className="truncate">{item.publishedLabel}</span>
           </div>
 
           <a
@@ -130,7 +130,7 @@ export function StreamCard({ item, onWatch, onNavigate }: StreamCardProps) {
               e.preventDefault();
               onWatch(item.id);
             }}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-violet-600/90 px-3 py-1.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-violet-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+            className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-violet-600/90 px-3 py-1.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-violet-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 sm:min-h-[32px]"
           >
             <Play className="h-3 w-3 fill-current" aria-hidden="true" />
             Watch

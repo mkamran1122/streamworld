@@ -123,13 +123,13 @@ export function ReportContentModal({
       aria-labelledby="report-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
     >
-      <div className="w-full max-w-md rounded-xl border border-white/15 bg-[#10141F] p-6 shadow-2xl">
+      <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-xl border border-white/15 bg-[#10141F] p-5 shadow-2xl sm:p-6">
         <div className="flex items-start justify-between gap-3 border-b border-white/[0.08] pb-4">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-rose-500/30 bg-rose-500/15 text-rose-300">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-rose-500/30 bg-rose-500/15 text-rose-300">
               <Flag className="h-4 w-4" aria-hidden="true" />
             </span>
-            <div>
+            <div className="min-w-0">
               <h2
                 id="report-modal-title"
                 className="font-display text-base font-bold text-white"
@@ -146,7 +146,7 @@ export function ReportContentModal({
             type="button"
             onClick={onClose}
             aria-label="Close report dialog"
-            className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -156,7 +156,7 @@ export function ReportContentModal({
           <p className="font-medium text-slate-300">
             Author: {target.targetAuthorName || 'Community Member'}
           </p>
-          <p className="mt-1 line-clamp-2 text-slate-400">{target.targetPreview}</p>
+          <p className="mt-1 line-clamp-2 break-words text-slate-400">{target.targetPreview}</p>
         </div>
 
         {checkingExisting ? (
@@ -177,7 +177,7 @@ export function ReportContentModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500"
+                className="min-h-[44px] w-full rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 sm:min-h-[38px] sm:w-auto"
               >
                 Done
               </button>
@@ -196,7 +196,7 @@ export function ReportContentModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500"
+                className="min-h-[44px] w-full rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 sm:min-h-[38px] sm:w-auto"
               >
                 Close
               </button>
@@ -218,11 +218,11 @@ export function ReportContentModal({
               <legend className="text-xs font-semibold text-slate-200">
                 Select a reason
               </legend>
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 {REPORT_REASONS.map((option) => (
                   <label
                     key={option.value}
-                    className={`flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2 text-xs transition-colors ${
+                    className={`flex min-h-[44px] cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2.5 text-xs transition-colors ${
                       reason === option.value
                         ? 'border-violet-500/60 bg-violet-600/15 text-white'
                         : 'border-white/[0.08] bg-[#090B10]/70 text-slate-300 hover:border-white/20'
@@ -234,7 +234,7 @@ export function ReportContentModal({
                       value={option.value}
                       checked={reason === option.value}
                       onChange={() => setReason(option.value)}
-                      className="mt-0.5 accent-violet-500"
+                      className="mt-0.5 h-4 w-4 accent-violet-500"
                     />
                     <span>
                       <span className="block font-semibold">{option.label}</span>
@@ -263,23 +263,23 @@ export function ReportContentModal({
                 value={details}
                 onChange={(e) => setDetails(e.target.value)}
                 placeholder="Provide brief context for moderators..."
-                className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
+                className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none sm:text-xs"
               />
             </div>
 
-            <div className="flex justify-end gap-2.5 border-t border-white/[0.08] pt-4">
+            <div className="flex flex-col-reverse gap-2.5 border-t border-white/[0.08] pt-4 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 disabled={submitting}
                 onClick={onClose}
-                className="rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+                className="min-h-[44px] w-full rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08] sm:min-h-[38px] sm:w-auto"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-50 sm:min-h-[38px] sm:w-auto"
               >
                 {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 Submit Report

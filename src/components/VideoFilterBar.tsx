@@ -22,9 +22,9 @@ export function VideoFilterBar({
     filters.sortBy !== 'latest_published';
 
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="relative sm:col-span-2">
+    <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3 sm:p-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+        <div className="relative col-span-2">
           <Search
             className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
             aria-hidden="true"
@@ -35,9 +35,9 @@ export function VideoFilterBar({
             onChange={(e) =>
               onChange({ ...filters, searchQuery: e.target.value })
             }
-            placeholder="Search gaming videos by title, channel, or game..."
+            placeholder="Search videos, channel, or game..."
             aria-label="Search gaming videos by title, channel, or game"
-            className="h-10 w-full rounded-lg border border-white/10 bg-[#090B10] pr-3 pl-9 text-sm text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
+            className="h-10 w-full rounded-lg border border-white/10 bg-[#090B10] pr-3 pl-9 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none sm:text-sm"
           />
         </div>
 
@@ -48,9 +48,9 @@ export function VideoFilterBar({
               onChange({ ...filters, gameCategory: e.target.value })
             }
             aria-label="Filter gaming videos by category"
-            className="h-10 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-sm text-slate-200 focus:border-violet-500 focus:outline-none"
+            className="h-10 w-full rounded-lg border border-white/10 bg-[#090B10] px-2.5 text-xs text-slate-200 focus:border-violet-500 focus:outline-none sm:px-3 sm:text-sm"
           >
-            <option value="all">All Game Categories</option>
+            <option value="all">All Categories</option>
             {showGeneralOption && (
               <option value="__general__">General Gaming</option>
             )}
@@ -69,17 +69,21 @@ export function VideoFilterBar({
               onChange({ ...filters, sortBy: e.target.value as VideoSortOption })
             }
             aria-label="Sort gaming videos"
-            className="h-10 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-sm text-slate-200 focus:border-violet-500 focus:outline-none"
+            className="h-10 w-full rounded-lg border border-white/10 bg-[#090B10] px-2.5 text-xs text-slate-200 focus:border-violet-500 focus:outline-none sm:px-3 sm:text-sm"
           >
-            <option value="latest_published">Sort: Latest Published</option>
-            <option value="latest_archived">Sort: Recently Ended Streams</option>
-            <option value="title_asc">Sort: Title (A–Z)</option>
+            <option value="latest_published">Latest Published</option>
+            <option value="latest_archived">Recently Ended</option>
+            <option value="title_asc">Title (A–Z)</option>
           </select>
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-3">
-        <span className="text-xs text-slate-400">
+      <div
+        className={`${
+          hasActiveFilter ? 'mt-2.5 flex border-t border-white/[0.06] pt-2.5' : 'hidden sm:mt-3 sm:flex sm:border-t sm:border-white/[0.06] sm:pt-3'
+        } flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between`}
+      >
+        <span className="hidden text-xs text-slate-400 sm:inline">
           Completed livestream replays and trending gaming videos
         </span>
 
@@ -87,7 +91,7 @@ export function VideoFilterBar({
           <button
             type="button"
             onClick={onReset}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs font-medium text-slate-300 transition-colors hover:border-white/20 hover:text-white"
+            className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-lg border border-white/10 px-3 text-xs font-medium text-slate-300 transition-colors hover:border-white/20 hover:text-white sm:min-h-[34px] sm:w-auto"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             Reset Filters

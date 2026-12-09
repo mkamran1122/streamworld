@@ -7,6 +7,11 @@
 }
 
 @layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
   html {
     font-family: var(--font-sans);
     background-color: #090b10;
@@ -18,10 +23,55 @@
     font-family: var(--font-display);
   }
 
+  :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid rgba(139, 92, 246, 0.85);
+    outline-offset: 2px;
+  }
+
   /* Optical compensation for dark surfaces & crisp tabular numerals */
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* Reusable mobile-first layout primitives (compact <640px, preserved >=640px) */
+@layer components {
+  .sw-page {
+    @apply mx-auto max-w-7xl px-3.5 py-4 sm:px-6 sm:py-8 lg:px-8;
+  }
+
+  .sw-page-narrow {
+    @apply mx-auto max-w-5xl px-3.5 py-4 sm:px-6 sm:py-10 lg:px-8;
+  }
+
+  .sw-page-header {
+    @apply border-b border-white/[0.08] pb-3 sm:pb-6;
+  }
+
+  .sw-page-title {
+    @apply font-display text-xl font-bold tracking-tight text-white sm:text-3xl;
+  }
+
+  .sw-page-subtitle {
+    @apply mt-1 line-clamp-2 text-xs leading-snug text-slate-400 sm:mt-2 sm:line-clamp-none sm:text-sm sm:leading-normal;
+  }
+
+  .sw-section-stack {
+    @apply space-y-5 sm:space-y-10;
+  }
+
+  .sw-card-surface {
+    @apply rounded-xl border border-white/[0.08] bg-[#10141F] p-3.5 sm:p-5;
+  }
+}
+
+.no-scrollbar {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

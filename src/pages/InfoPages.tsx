@@ -9,17 +9,17 @@ interface InfoPageProps {
 
 export function AboutPage({ onNavigate }: InfoPageProps) {
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-4 py-12 sm:px-6 lg:px-8">
-      <div>
-        <p className="text-xs font-medium text-violet-300">
+    <div className="mx-auto max-w-4xl space-y-4 px-3.5 py-4 sm:space-y-8 sm:px-6 sm:py-12 lg:px-8">
+      <div className="border-b border-white/[0.08] pb-3 sm:border-none sm:pb-0">
+        <p className="hidden text-xs font-medium text-violet-300 sm:block">
           One Platform. Every Game. Live Around the World.
         </p>
-        <h1 className="mt-2 font-display text-3xl font-bold text-white sm:text-4xl">
+        <h1 className="font-display text-xl font-bold text-white sm:mt-2 sm:text-3xl lg:text-4xl">
           About StreamWorld
         </h1>
       </div>
 
-      <div className="space-y-6 rounded-xl border border-white/[0.08] bg-[#10141F] p-6 text-sm leading-relaxed text-slate-300 sm:p-8">
+      <div className="space-y-4 rounded-xl border border-white/[0.08] bg-[#10141F] p-4 text-xs leading-relaxed text-slate-300 sm:space-y-6 sm:p-8 sm:text-sm">
         <p>
           StreamWorld is a global gaming discovery platform built to help players and
           fans find live gaming broadcasts, recent stream replays, trending videos, and
@@ -47,14 +47,14 @@ export function AboutPage({ onNavigate }: InfoPageProps) {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-3 pt-2">
+        <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:flex-wrap">
           <a
             href={routeToPath({ page: 'live' })}
             onClick={(e) => {
               e.preventDefault();
               onNavigate({ page: 'live' });
             }}
-            className="rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-violet-500"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-violet-500 sm:min-h-[38px]"
           >
             Browse Live Streams
           </a>
@@ -64,7 +64,7 @@ export function AboutPage({ onNavigate }: InfoPageProps) {
               e.preventDefault();
               onNavigate({ page: 'videos' });
             }}
-            className="rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-slate-100 transition-colors hover:bg-white/[0.08]"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-slate-100 transition-colors hover:bg-white/[0.08] sm:min-h-[38px]"
           >
             Explore Gaming Videos
           </a>
@@ -88,51 +88,57 @@ export function ContactPage({ onNavigate }: InfoPageProps) {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-4 py-12 sm:px-6 lg:px-8">
-      <div>
-        <p className="text-xs font-medium text-violet-300">Support &amp; Community</p>
-        <h1 className="mt-2 font-display text-3xl font-bold text-white sm:text-4xl">
+    <div className="mx-auto max-w-4xl space-y-4 px-3.5 py-4 sm:space-y-8 sm:px-6 sm:py-12 lg:px-8">
+      <div className="border-b border-white/[0.08] pb-3 sm:border-none sm:pb-0">
+        <p className="hidden text-xs font-medium text-violet-300 sm:block">Support &amp; Community</p>
+        <h1 className="font-display text-xl font-bold text-white sm:mt-2 sm:text-3xl lg:text-4xl">
           Contact StreamWorld
         </h1>
-        <p className="mt-2 max-w-2xl text-sm text-slate-400">
+        <p className="mt-1 line-clamp-2 max-w-2xl text-xs text-slate-400 sm:mt-2 sm:line-clamp-none sm:text-sm">
           Have a question about creator listings, game hubs, or regional discovery on
           StreamWorld? Send us a note below.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-        <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5">
-          <Mail className="h-5 w-5 text-violet-400" aria-hidden="true" />
-          <h2 className="mt-3 font-display text-sm font-semibold text-white">
-            Creator Inquiries
-          </h2>
+      <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3 md:gap-6">
+        <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3 sm:p-5">
+          <div className="flex items-center gap-2 md:block">
+            <Mail className="h-4 w-4 shrink-0 text-violet-400 sm:h-5 sm:w-5" aria-hidden="true" />
+            <h2 className="font-display text-sm font-semibold text-white md:mt-3">
+              Creator Inquiries
+            </h2>
+          </div>
           <p className="mt-1 text-xs leading-relaxed text-slate-400">
             Suggest channels, regional communities, or tournament events to highlight.
           </p>
         </div>
 
-        <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5">
-          <Globe2 className="h-5 w-5 text-blue-400" aria-hidden="true" />
-          <h2 className="mt-3 font-display text-sm font-semibold text-white">
-            Game Categories
-          </h2>
+        <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3 sm:p-5">
+          <div className="flex items-center gap-2 md:block">
+            <Globe2 className="h-4 w-4 shrink-0 text-blue-400 sm:h-5 sm:w-5" aria-hidden="true" />
+            <h2 className="font-display text-sm font-semibold text-white md:mt-3">
+              Game Categories
+            </h2>
+          </div>
           <p className="mt-1 text-xs leading-relaxed text-slate-400">
             Request coverage for emerging titles, competitive leagues, and new regions.
           </p>
         </div>
 
-        <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5">
-          <MessageSquare className="h-5 w-5 text-emerald-400" aria-hidden="true" />
-          <h2 className="mt-3 font-display text-sm font-semibold text-white">
-            Platform Feedback
-          </h2>
+        <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3 sm:p-5">
+          <div className="flex items-center gap-2 md:block">
+            <MessageSquare className="h-4 w-4 shrink-0 text-emerald-400 sm:h-5 sm:w-5" aria-hidden="true" />
+            <h2 className="font-display text-sm font-semibold text-white md:mt-3">
+              Platform Feedback
+            </h2>
+          </div>
           <p className="mt-1 text-xs leading-relaxed text-slate-400">
             Report broken embeds, listing issues, or share ideas to improve discovery.
           </p>
         </div>
       </div>
 
-      <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-6 sm:p-8">
+      <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-4 sm:p-8">
         {submitted ? (
           <div className="space-y-3 py-4 text-center">
             <h2 className="font-display text-lg font-semibold text-white">
@@ -151,7 +157,7 @@ export function ContactPage({ onNavigate }: InfoPageProps) {
                   setMessage('');
                   setSubmitted(false);
                 }}
-                className="rounded-lg border border-white/15 bg-white/[0.05] px-4 py-2 text-xs font-semibold text-white hover:bg-white/[0.1]"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-white/15 bg-white/[0.05] px-4 py-2 text-xs font-semibold text-white hover:bg-white/[0.1] sm:min-h-[38px]"
               >
                 Send Another Message
               </button>
@@ -174,7 +180,7 @@ export function ContactPage({ onNavigate }: InfoPageProps) {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Your name"
-                  className="h-10 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
+                  className="h-11 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none sm:h-10"
                 />
               </div>
 
@@ -192,7 +198,7 @@ export function ContactPage({ onNavigate }: InfoPageProps) {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="h-10 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
+                  className="h-11 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none sm:h-10"
                 />
               </div>
             </div>
@@ -208,7 +214,7 @@ export function ContactPage({ onNavigate }: InfoPageProps) {
                 id="contact-topic"
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
-                className="h-10 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-sm text-slate-200 focus:border-violet-500 focus:outline-none"
+                className="h-11 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-sm text-slate-200 focus:border-violet-500 focus:outline-none sm:h-10"
               >
                 <option value="Creator Directory">Creator Directory</option>
                 <option value="Game Category Request">Game Category Request</option>
@@ -235,20 +241,20 @@ export function ContactPage({ onNavigate }: InfoPageProps) {
               />
             </div>
 
-            <div className="flex items-center justify-between pt-1">
+            <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
               <a
                 href={routeToPath({ page: 'about' })}
                 onClick={(e) => {
                   e.preventDefault();
                   onNavigate({ page: 'about' });
                 }}
-                className="text-xs font-medium text-slate-400 hover:text-white"
+                className="inline-flex min-h-[40px] items-center justify-center text-xs font-medium text-slate-400 hover:text-white sm:justify-start"
               >
                 Learn more about StreamWorld
               </a>
               <button
                 type="submit"
-                className="rounded-lg bg-violet-600 px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-violet-500"
+                className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-violet-600 px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-violet-500 sm:min-h-[40px] sm:w-auto"
               >
                 Submit Inquiry
               </button>
@@ -262,17 +268,17 @@ export function ContactPage({ onNavigate }: InfoPageProps) {
 
 export function PrivacyPolicyPage() {
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-4 py-12 sm:px-6 lg:px-8">
-      <div>
-        <p className="text-xs font-medium text-slate-400">Legal</p>
-        <h1 className="mt-2 font-display text-3xl font-bold text-white sm:text-4xl">
+    <div className="mx-auto max-w-4xl space-y-4 px-3.5 py-4 sm:space-y-8 sm:px-6 sm:py-12 lg:px-8">
+      <div className="border-b border-white/[0.08] pb-3 sm:border-none sm:pb-0">
+        <p className="hidden text-xs font-medium text-slate-400 sm:block">Legal</p>
+        <h1 className="font-display text-xl font-bold text-white sm:mt-2 sm:text-3xl lg:text-4xl">
           Privacy Policy
         </h1>
       </div>
 
-      <div className="space-y-5 rounded-xl border border-white/[0.08] bg-[#10141F] p-6 text-sm leading-relaxed text-slate-300 sm:p-8">
-        <section className="space-y-2">
-          <h2 className="font-display text-lg font-semibold text-white">
+      <div className="space-y-4 rounded-xl border border-white/[0.08] bg-[#10141F] p-4 text-xs leading-relaxed text-slate-300 sm:space-y-5 sm:p-8 sm:text-sm">
+        <section className="space-y-1.5 sm:space-y-2">
+          <h2 className="font-display text-base font-semibold text-white sm:text-lg">
             1. Public Browsing &amp; Search Preferences
           </h2>
           <p>
@@ -282,8 +288,8 @@ export function PrivacyPolicyPage() {
           </p>
         </section>
 
-        <section className="space-y-2">
-          <h2 className="font-display text-lg font-semibold text-white">
+        <section className="space-y-1.5 sm:space-y-2">
+          <h2 className="font-display text-base font-semibold text-white sm:text-lg">
             2. Embedded Video Playback
           </h2>
           <p>
@@ -294,8 +300,8 @@ export function PrivacyPolicyPage() {
           </p>
         </section>
 
-        <section className="space-y-2">
-          <h2 className="font-display text-lg font-semibold text-white">
+        <section className="space-y-1.5 sm:space-y-2">
+          <h2 className="font-display text-base font-semibold text-white sm:text-lg">
             3. Policy Updates
           </h2>
           <p>
@@ -310,17 +316,17 @@ export function PrivacyPolicyPage() {
 
 export function TermsOfServicePage() {
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-4 py-12 sm:px-6 lg:px-8">
-      <div>
-        <p className="text-xs font-medium text-slate-400">Legal</p>
-        <h1 className="mt-2 font-display text-3xl font-bold text-white sm:text-4xl">
+    <div className="mx-auto max-w-4xl space-y-4 px-3.5 py-4 sm:space-y-8 sm:px-6 sm:py-12 lg:px-8">
+      <div className="border-b border-white/[0.08] pb-3 sm:border-none sm:pb-0">
+        <p className="hidden text-xs font-medium text-slate-400 sm:block">Legal</p>
+        <h1 className="font-display text-xl font-bold text-white sm:mt-2 sm:text-3xl lg:text-4xl">
           Terms of Service
         </h1>
       </div>
 
-      <div className="space-y-5 rounded-xl border border-white/[0.08] bg-[#10141F] p-6 text-sm leading-relaxed text-slate-300 sm:p-8">
-        <section className="space-y-2">
-          <h2 className="font-display text-lg font-semibold text-white">
+      <div className="space-y-4 rounded-xl border border-white/[0.08] bg-[#10141F] p-4 text-xs leading-relaxed text-slate-300 sm:space-y-5 sm:p-8 sm:text-sm">
+        <section className="space-y-1.5 sm:space-y-2">
+          <h2 className="font-display text-base font-semibold text-white sm:text-lg">
             1. Platform Purpose
           </h2>
           <p>
@@ -330,8 +336,8 @@ export function TermsOfServicePage() {
           </p>
         </section>
 
-        <section className="space-y-2">
-          <h2 className="font-display text-lg font-semibold text-white">
+        <section className="space-y-1.5 sm:space-y-2">
+          <h2 className="font-display text-base font-semibold text-white sm:text-lg">
             2. Availability &amp; External Links
           </h2>
           <p>
@@ -341,8 +347,8 @@ export function TermsOfServicePage() {
           </p>
         </section>
 
-        <section className="space-y-2">
-          <h2 className="font-display text-lg font-semibold text-white">
+        <section className="space-y-1.5 sm:space-y-2">
+          <h2 className="font-display text-base font-semibold text-white sm:text-lg">
             3. Intellectual Property
           </h2>
           <p>

@@ -1029,10 +1029,10 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
 
   if (authLoading || (user && roleLoading)) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
-          <div className="h-64 animate-pulse rounded-xl border border-white/[0.08] bg-[#10141F]" />
-          <div className="h-96 animate-pulse rounded-xl border border-white/[0.08] bg-[#10141F] lg:col-span-3" />
+      <div className="mx-auto max-w-7xl px-3.5 py-5 sm:px-6 sm:py-12 lg:px-8">
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-4">
+          <div className="h-44 animate-pulse rounded-xl border border-white/[0.08] bg-[#10141F] sm:h-64" />
+          <div className="h-72 animate-pulse rounded-xl border border-white/[0.08] bg-[#10141F] sm:h-96 lg:col-span-3" />
         </div>
       </div>
     );
@@ -1040,23 +1040,23 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
 
   if (!user) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-16 sm:px-6">
-        <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-6 text-center sm:p-8">
-          <ShieldAlert className="mx-auto h-10 w-10 text-violet-400" aria-hidden="true" />
-          <h1 className="mt-4 font-display text-2xl font-bold text-white">
+      <div className="mx-auto max-w-lg px-3.5 py-6 sm:px-6 sm:py-16">
+        <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-4 text-center sm:p-8">
+          <ShieldAlert className="mx-auto h-9 w-9 text-violet-400 sm:h-10 sm:w-10" aria-hidden="true" />
+          <h1 className="mt-3 font-display text-xl font-bold text-white sm:mt-4 sm:text-2xl">
             Admin Authentication Required
           </h1>
-          <p className="mt-2 text-sm text-slate-400">
+          <p className="mt-1.5 text-xs text-slate-400 sm:mt-2 sm:text-sm">
             Sign in with an authorized administrator account to access StreamWorld Admin Controls.
           </p>
-          <div className="mt-6 flex justify-center gap-3">
+          <div className="mt-5 flex flex-col items-stretch justify-center gap-2.5 sm:mt-6 sm:flex-row sm:items-center sm:gap-3">
             <a
               href={routeToPath({ page: 'login' })}
               onClick={(e) => {
                 e.preventDefault();
                 onNavigate({ page: 'login' });
               }}
-              className="rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-95"
+              className="inline-flex min-h-[42px] w-full items-center justify-center rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-5 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-95 sm:min-h-[44px] sm:w-auto sm:py-2.5"
             >
               Sign In
             </a>
@@ -1066,7 +1066,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                 e.preventDefault();
                 onNavigate({ page: 'home' });
               }}
-              className="rounded-lg border border-white/15 bg-white/[0.04] px-5 py-2.5 text-sm font-semibold text-slate-200 transition-colors hover:bg-white/[0.08]"
+              className="inline-flex min-h-[42px] w-full items-center justify-center rounded-lg border border-white/15 bg-white/[0.04] px-5 py-2 text-sm font-semibold text-slate-200 transition-colors hover:bg-white/[0.08] sm:min-h-[44px] sm:w-auto sm:py-2.5"
             >
               Back to Home
             </a>
@@ -1081,19 +1081,19 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
 
   if (!isAdmin) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-14 sm:px-6">
-        <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-6 sm:p-8">
+      <div className="mx-auto max-w-xl px-3.5 py-6 sm:px-6 sm:py-14">
+        <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-4 sm:p-8">
           {isDesignatedSuperAdminEmail ? (
             <>
               <div className="flex items-center gap-3">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-violet-500/40 bg-violet-500/15 text-violet-300">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-violet-500/40 bg-violet-500/15 text-violet-300">
                   <KeyRound className="h-5 w-5" aria-hidden="true" />
                 </span>
-                <div>
+                <div className="min-w-0">
                   <h1 className="font-display text-xl font-bold text-white">
                     Manual Super Admin Initialization Required
                   </h1>
-                  <p className="text-xs text-slate-400">
+                  <p className="truncate text-xs text-slate-400">
                     Signed in as {user.email}
                   </p>
                 </div>
@@ -1142,20 +1142,20 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                 </li>
                 <li>
                   Add fields:{' '}
-                  <code className="text-slate-200">email: &quot;{AUTHORIZED_INITIAL_SUPER_ADMIN_EMAIL}&quot;</code>,{' '}
+                  <code className="break-all text-slate-200">email: &quot;{AUTHORIZED_INITIAL_SUPER_ADMIN_EMAIL}&quot;</code>,{' '}
                   <code className="text-slate-200">role: &quot;super_admin&quot;</code>,{' '}
                   <code className="text-slate-200">active: true</code>,{' '}
-                  <code className="text-slate-200">uid: &quot;{user.uid}&quot;</code>.
+                  <code className="break-all text-slate-200">uid: &quot;{user.uid}&quot;</code>.
                 </li>
                 <li>Click Re-check Admin Status below.</li>
               </ol>
 
-              <div className="mt-6 flex flex-wrap gap-3">
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <button
                   type="button"
                   onClick={handleRecheckRole}
                   disabled={checkingRole}
-                  className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-50 sm:w-auto"
                 >
                   <RefreshCw
                     className={`h-4 w-4 ${checkingRole ? 'animate-spin' : ''}`}
@@ -1168,7 +1168,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     e.preventDefault();
                     onNavigate({ page: 'home' });
                   }}
-                  className="rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-slate-200 transition-colors hover:bg-white/[0.08]"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-slate-200 transition-colors hover:bg-white/[0.08] sm:w-auto"
                 >
                   Back to Home
                 </a>
@@ -1189,7 +1189,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                   e.preventDefault();
                   onNavigate({ page: 'home' });
                 }}
-                className="mt-6 inline-block rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-violet-500"
+                className="mt-6 inline-flex min-h-[44px] items-center justify-center rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-violet-500"
               >
                 Return to StreamWorld
               </a>
@@ -1201,17 +1201,20 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-6 flex flex-col justify-between gap-4 border-b border-white/[0.08] pb-5 sm:flex-row sm:items-center">
-        <div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="font-display text-2xl font-bold text-white sm:text-3xl">
+    <div className="mx-auto max-w-7xl px-3.5 py-4 sm:px-6 sm:py-8 lg:px-8">
+      <div className="mb-4 flex flex-row items-start justify-between gap-3 border-b border-white/[0.08] pb-3.5 sm:mb-6 sm:items-center sm:gap-4 sm:pb-5">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            <h1 className="font-display text-xl font-bold text-white sm:text-3xl">
               Admin Dashboard
             </h1>
             <RoleBadge role={role ?? 'admin'} />
           </div>
-          <p className="mt-1 text-xs text-slate-400">
-            Signed in as {user.email} · Secured by Firestore allowlist rules (Firebase Spark)
+          <p className="mt-0.5 truncate text-xs text-slate-400 sm:mt-1 sm:whitespace-normal">
+            <span className="sm:hidden">{user.email}</span>
+            <span className="hidden sm:inline">
+              Signed in as {user.email} · Secured by Firestore allowlist rules (Firebase Spark)
+            </span>
           </p>
         </div>
 
@@ -1219,20 +1222,21 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
           type="button"
           onClick={handleRecheckRole}
           disabled={checkingRole}
-          className="inline-flex items-center gap-1.5 self-start rounded-lg border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.08] sm:self-auto"
+          className="inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.08] sm:min-h-[36px] sm:px-3.5 sm:py-2"
         >
           <RefreshCw
             className={`h-3.5 w-3.5 ${checkingRole ? 'animate-spin' : ''}`}
             aria-hidden="true"
           />
-          Verify Allowlist
+          <span className="sm:hidden">Verify</span>
+          <span className="hidden sm:inline">Verify Allowlist</span>
         </button>
       </div>
 
       {actionError && (
         <div
           role="alert"
-          className="mb-5 flex items-center justify-between gap-3 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200"
+          className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200 sm:mb-5"
         >
           <span className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
@@ -1242,7 +1246,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
             type="button"
             onClick={() => setActionError(null)}
             aria-label="Dismiss error"
-            className="rounded p-1 hover:bg-white/10"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded hover:bg-white/10"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -1252,7 +1256,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
       {actionSuccess && (
         <div
           role="status"
-          className="mb-5 flex items-center justify-between gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200"
+          className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200 sm:mb-5"
         >
           <span className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
@@ -1262,7 +1266,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
             type="button"
             onClick={() => setActionSuccess(null)}
             aria-label="Dismiss notice"
-            className="rounded p-1 hover:bg-white/10"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded hover:bg-white/10"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -1270,7 +1274,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
       )}
 
       {/* Mobile Navigation Tabs */}
-      <div className="mb-6 flex gap-2 overflow-x-auto pb-1 lg:hidden">
+      <div className="-mx-3.5 mb-4 flex gap-1.5 overflow-x-auto no-scrollbar px-3.5 pb-1 sm:-mx-6 sm:mb-6 sm:gap-2 sm:px-6 lg:hidden">
         {(
           [
             { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -1307,20 +1311,20 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
               key={item.id}
               type="button"
               onClick={() => setSection(item.id)}
-              className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+              className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:min-h-[44px] sm:gap-2 sm:px-3.5 sm:py-2 ${
                 active
                   ? 'bg-violet-600 text-white'
                   : 'border border-white/10 bg-[#10141F] text-slate-300 hover:bg-white/[0.06]'
               }`}
             >
-              <Icon className="h-4 w-4" aria-hidden="true" />
+              <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
               {item.label}
             </button>
           );
         })}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
         {/* Desktop Sidebar */}
         <aside className="hidden lg:col-span-3 lg:block">
           <nav
@@ -1416,52 +1420,52 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
         </aside>
 
         {/* Main Content Panel */}
-        <section className="space-y-6 lg:col-span-9">
+        <section className="space-y-4 sm:space-y-6 lg:col-span-9">
           {section === 'overview' && (
             <>
               {overviewError && (
-                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-200">
+                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-200 sm:p-4">
                   {overviewError}
                 </div>
               )}
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5">
-                  <div className="flex items-center justify-between text-xs text-slate-400">
-                    <span>Registered Users</span>
-                    <Users className="h-4 w-4 text-violet-400" aria-hidden="true" />
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
+                <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3 sm:p-5">
+                  <div className="flex items-center justify-between gap-1 text-[11px] text-slate-400 sm:text-xs">
+                    <span className="truncate">Registered Users</span>
+                    <Users className="h-3.5 w-3.5 shrink-0 text-violet-400 sm:h-4 sm:w-4" aria-hidden="true" />
                   </div>
-                  <p className="mt-2 font-display text-2xl font-bold text-white">
+                  <p className="tabular-nums mt-1.5 font-display text-xl font-bold text-white sm:mt-2 sm:text-2xl">
                     {overviewLoading ? '—' : (stats?.totalUsers ?? 0)}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5">
-                  <div className="flex items-center justify-between text-xs text-slate-400">
-                    <span>Active Live Streams</span>
-                    <Radio className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3 sm:p-5">
+                  <div className="flex items-center justify-between gap-1 text-[11px] text-slate-400 sm:text-xs">
+                    <span className="truncate">Active Live Streams</span>
+                    <Radio className="h-3.5 w-3.5 shrink-0 text-emerald-400 sm:h-4 sm:w-4" aria-hidden="true" />
                   </div>
-                  <p className="mt-2 font-display text-2xl font-bold text-white">
+                  <p className="tabular-nums mt-1.5 font-display text-xl font-bold text-white sm:mt-2 sm:text-2xl">
                     {overviewLoading ? '—' : (stats?.activeLiveStreams ?? 0)}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5">
-                  <div className="flex items-center justify-between text-xs text-slate-400">
-                    <span>Published Videos</span>
-                    <Film className="h-4 w-4 text-blue-400" aria-hidden="true" />
+                <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3 sm:p-5">
+                  <div className="flex items-center justify-between gap-1 text-[11px] text-slate-400 sm:text-xs">
+                    <span className="truncate">Published Videos</span>
+                    <Film className="h-3.5 w-3.5 shrink-0 text-blue-400 sm:h-4 sm:w-4" aria-hidden="true" />
                   </div>
-                  <p className="mt-2 font-display text-2xl font-bold text-white">
+                  <p className="tabular-nums mt-1.5 font-display text-xl font-bold text-white sm:mt-2 sm:text-2xl">
                     {overviewLoading ? '—' : (stats?.publishedVideos ?? 0)}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5">
-                  <div className="flex items-center justify-between text-xs text-slate-400">
-                    <span>Ended / Hidden</span>
-                    <Activity className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3 sm:p-5">
+                  <div className="flex items-center justify-between gap-1 text-[11px] text-slate-400 sm:text-xs">
+                    <span className="truncate">Ended / Hidden</span>
+                    <Activity className="h-3.5 w-3.5 shrink-0 text-amber-400 sm:h-4 sm:w-4" aria-hidden="true" />
                   </div>
-                  <p className="mt-2 font-display text-2xl font-bold text-white">
+                  <p className="tabular-nums mt-1.5 font-display text-xl font-bold text-white sm:mt-2 sm:text-2xl">
                     {overviewLoading
                       ? '—'
                       : `${stats?.endedStreams ?? 0} / ${(stats?.hiddenStreams ?? 0) + (stats?.hiddenVideos ?? 0)}`}
@@ -1470,18 +1474,18 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
               </div>
 
               {/* Quick Management Shortcuts */}
-              <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5">
-                <h2 className="font-display text-base font-semibold text-white">
+              <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3.5 sm:p-5">
+                <h2 className="font-display text-sm font-semibold text-white sm:text-base">
                   Quick Management Shortcuts
                 </h2>
-                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="mt-2.5 grid grid-cols-1 gap-2 sm:mt-4 sm:grid-cols-3 sm:gap-3">
                   <button
                     type="button"
                     onClick={() => setSection('users')}
-                    className="flex items-center justify-between rounded-lg border border-white/10 bg-[#090B10] px-4 py-3 text-left text-xs font-semibold text-slate-200 transition-colors hover:border-violet-500/40 hover:text-white"
+                    className="flex min-h-[40px] items-center justify-between rounded-lg border border-white/10 bg-[#090B10] px-3.5 py-2 text-left text-xs font-semibold text-slate-200 transition-colors hover:border-violet-500/40 hover:text-white sm:min-h-[48px] sm:px-4 sm:py-3"
                   >
                     <span>Browse Registered Users</span>
-                    <Users className="h-4 w-4 text-violet-400" />
+                    <Users className="h-4 w-4 shrink-0 text-violet-400" />
                   </button>
                   <button
                     type="button"
@@ -1489,10 +1493,10 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                       setContentTab('live');
                       setSection('content');
                     }}
-                    className="flex items-center justify-between rounded-lg border border-white/10 bg-[#090B10] px-4 py-3 text-left text-xs font-semibold text-slate-200 transition-colors hover:border-violet-500/40 hover:text-white"
+                    className="flex min-h-[40px] items-center justify-between rounded-lg border border-white/10 bg-[#090B10] px-3.5 py-2 text-left text-xs font-semibold text-slate-200 transition-colors hover:border-violet-500/40 hover:text-white sm:min-h-[48px] sm:px-4 sm:py-3"
                   >
                     <span>Moderate Live Streams</span>
-                    <Radio className="h-4 w-4 text-emerald-400" />
+                    <Radio className="h-4 w-4 shrink-0 text-emerald-400" />
                   </button>
                   <button
                     type="button"
@@ -1500,10 +1504,10 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                       setContentTab('videos');
                       setSection('content');
                     }}
-                    className="flex items-center justify-between rounded-lg border border-white/10 bg-[#090B10] px-4 py-3 text-left text-xs font-semibold text-slate-200 transition-colors hover:border-violet-500/40 hover:text-white"
+                    className="flex min-h-[40px] items-center justify-between rounded-lg border border-white/10 bg-[#090B10] px-3.5 py-2 text-left text-xs font-semibold text-slate-200 transition-colors hover:border-violet-500/40 hover:text-white sm:min-h-[48px] sm:px-4 sm:py-3"
                   >
                     <span>Review Published Videos</span>
-                    <Film className="h-4 w-4 text-blue-400" />
+                    <Film className="h-4 w-4 shrink-0 text-blue-400" />
                   </button>
                   {isSuperAdmin && (
                     <>
@@ -1513,21 +1517,21 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                           setCommunityTab('reports');
                           setSection('community');
                         }}
-                        className="flex items-center justify-between rounded-lg border border-white/10 bg-[#090B10] px-4 py-3 text-left text-xs font-semibold text-slate-200 transition-colors hover:border-rose-500/40 hover:text-white sm:col-span-2"
+                        className="flex min-h-[40px] items-center justify-between rounded-lg border border-white/10 bg-[#090B10] px-3.5 py-2 text-left text-xs font-semibold text-slate-200 transition-colors hover:border-rose-500/40 hover:text-white sm:col-span-2 sm:min-h-[48px] sm:px-4 sm:py-3"
                       >
                         <span>
                           Review Community Reports Queue
                           {openReportsCount > 0 ? ` (${openReportsCount} open)` : ''}
                         </span>
-                        <Flag className="h-4 w-4 text-rose-400" />
+                        <Flag className="h-4 w-4 shrink-0 text-rose-400" />
                       </button>
                       <button
                         type="button"
                         onClick={() => setSection('bots')}
-                        className="flex items-center justify-between rounded-lg border border-white/10 bg-[#090B10] px-4 py-3 text-left text-xs font-semibold text-slate-200 transition-colors hover:border-cyan-500/40 hover:text-white"
+                        className="flex min-h-[40px] items-center justify-between rounded-lg border border-white/10 bg-[#090B10] px-3.5 py-2 text-left text-xs font-semibold text-slate-200 transition-colors hover:border-cyan-500/40 hover:text-white sm:min-h-[48px] sm:px-4 sm:py-3"
                       >
                         <span>Daily Community Bots</span>
-                        <Bot className="h-4 w-4 text-cyan-400" />
+                        <Bot className="h-4 w-4 shrink-0 text-cyan-400" />
                       </button>
                     </>
                   )}
@@ -1535,16 +1539,16 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
               </div>
 
               {/* Recent Platform Activity */}
-              <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5">
+              <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3.5 sm:p-5">
                 <div className="flex items-center justify-between gap-3">
-                  <h2 className="font-display text-base font-semibold text-white">
+                  <h2 className="font-display text-sm font-semibold text-white sm:text-base">
                     Recent Moderation Activity
                   </h2>
                   <button
                     type="button"
                     onClick={() => void loadOverview()}
                     disabled={overviewLoading}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/[0.08]"
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/[0.08] sm:px-3"
                   >
                     <RefreshCw
                       className={`h-3.5 w-3.5 ${overviewLoading ? 'animate-spin' : ''}`}
@@ -1554,7 +1558,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                 </div>
 
                 {overviewLoading ? (
-                  <div className="mt-4 space-y-2.5">
+                  <div className="mt-3 space-y-2 sm:mt-4 sm:space-y-2.5">
                     {[1, 2, 3].map((idx) => (
                       <div
                         key={idx}
@@ -1563,15 +1567,15 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     ))}
                   </div>
                 ) : recentActivity.length === 0 ? (
-                  <p className="mt-4 text-xs text-slate-400">
+                  <p className="mt-3 text-xs text-slate-400 sm:mt-4">
                     No administrative moderation actions recorded yet.
                   </p>
                 ) : (
-                  <div className="mt-4 divide-y divide-white/[0.06]">
+                  <div className="mt-3 divide-y divide-white/[0.06] sm:mt-4">
                     {recentActivity.map((item) => (
                       <div
                         key={item.id}
-                        className="flex flex-col justify-between gap-1 py-3 text-xs sm:flex-row sm:items-center"
+                        className="flex flex-col justify-between gap-1 py-2.5 text-xs sm:flex-row sm:items-center sm:py-3"
                       >
                         <div>
                           <p className="font-medium text-slate-200">{item.details}</p>
@@ -1591,10 +1595,10 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
           )}
 
           {section === 'users' && (
-            <div className="space-y-4">
-              <div className="flex items-start gap-2.5 rounded-xl border border-blue-500/25 bg-blue-500/[0.07] p-4 text-xs leading-relaxed text-slate-300">
+            <div className="space-y-3.5 sm:space-y-4">
+              <div className="flex items-start gap-2.5 rounded-xl border border-blue-500/25 bg-blue-500/[0.07] p-3 text-xs leading-relaxed text-slate-300 sm:p-4">
                 <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" aria-hidden="true" />
-                <div>
+                <div className="line-clamp-3 sm:line-clamp-none">
                   <span className="font-semibold text-white">
                     Zero-Cost Firebase Spark Mode:
                   </span>{' '}
@@ -1607,10 +1611,10 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                 </div>
               </div>
 
-              <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5">
-                <div className="flex flex-col justify-between gap-3 border-b border-white/[0.08] pb-4 sm:flex-row sm:items-center">
+              <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3.5 sm:p-5">
+                <div className="flex flex-col justify-between gap-2.5 border-b border-white/[0.08] pb-3 sm:flex-row sm:items-center sm:gap-3 sm:pb-4">
                   <div>
-                    <h2 className="font-display text-lg font-semibold text-white">
+                    <h2 className="font-display text-base font-semibold text-white sm:text-lg">
                       Registered Users
                     </h2>
                     <p className="text-xs text-slate-400">
@@ -1623,16 +1627,16 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                       e.preventDefault();
                       void loadUsers(userSearch);
                     }}
-                    className="flex items-center gap-2"
+                    className="flex w-full items-center gap-2 sm:w-auto"
                   >
-                    <div className="relative">
+                    <div className="relative flex-1 sm:flex-none">
                       <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
                       <input
                         type="search"
                         value={userSearch}
                         onChange={(e) => setUserSearch(e.target.value)}
                         placeholder="Search email or username..."
-                        className="h-9 w-56 rounded-lg border border-white/10 bg-[#090B10] pr-3 pl-9 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
+                        className="h-9 w-full rounded-lg border border-white/10 bg-[#090B10] pr-3 pl-9 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none sm:w-56"
                       />
                     </div>
                     <button
@@ -1640,7 +1644,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                       onClick={() => void loadUsers(userSearch)}
                       disabled={usersLoading}
                       aria-label="Refresh users list"
-                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[#090B10] text-slate-300 hover:bg-white/[0.06]"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#090B10] text-slate-300 hover:bg-white/[0.06]"
                     >
                       <RefreshCw
                         className={`h-4 w-4 ${usersLoading ? 'animate-spin' : ''}`}
@@ -1650,13 +1654,13 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                 </div>
 
                 {usersError && (
-                  <div className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+                  <div className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200 sm:mt-4">
                     {usersError}
                   </div>
                 )}
 
                 {usersLoading ? (
-                  <div className="mt-4 space-y-2.5">
+                  <div className="mt-3 space-y-2 sm:mt-4 sm:space-y-2.5">
                     {[1, 2, 3, 4].map((idx) => (
                       <div
                         key={idx}
@@ -1665,93 +1669,144 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     ))}
                   </div>
                 ) : users.length === 0 ? (
-                  <p className="mt-6 text-center text-xs text-slate-400">
+                  <p className="mt-5 text-center text-xs text-slate-400 sm:mt-6">
                     No registered user profiles matched your filter.
                   </p>
                 ) : (
-                  <div className="mt-4 overflow-x-auto">
-                    <table className="w-full min-w-[640px] text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-white/[0.08] text-slate-400">
-                          <th className="pb-2.5 font-medium">User</th>
-                          <th className="pb-2.5 font-medium">Verification</th>
-                          <th className="pb-2.5 font-medium">Country</th>
-                          <th className="pb-2.5 font-medium">Created</th>
-                          <th className="pb-2.5 text-right font-medium">Details</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-white/[0.06]">
-                        {users.map((item) => (
-                          <tr key={item.uid} className="hover:bg-white/[0.02]">
-                            <td className="py-3 pr-3">
-                              <div className="flex items-center gap-2 font-medium text-white">
-                                <span>{item.displayName || item.username || 'Unnamed User'}</span>
-                                {item.role === 'super_admin' && <RoleBadge role="super_admin" />}
-                              </div>
-                              <div className="text-[11px] text-slate-400">
-                                {item.email}
-                                {item.username ? ` · @${item.username}` : ''}
-                              </div>
-                            </td>
-                            <td className="py-3 pr-3">
-                              {item.emailVerified ? (
-                                <span className="inline-flex items-center gap-1 text-emerald-300">
-                                  <MailCheck className="h-3.5 w-3.5" />
-                                  Verified
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 text-amber-300">
-                                  <MailWarning className="h-3.5 w-3.5" />
-                                  Unverified
-                                </span>
-                              )}
-                            </td>
-                            <td className="py-3 pr-3 text-slate-300">
-                              {item.country || '—'}
-                            </td>
-                            <td className="py-3 pr-3 text-slate-400">
-                              {formatShortDate(item.createdAtIso)}
-                            </td>
-                            <td className="py-3 text-right">
-                              <button
-                                type="button"
-                                onClick={() => setSelectedUser(item)}
-                                className="rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-white/[0.08]"
-                              >
-                                View Profile
-                              </button>
-                            </td>
+                  <>
+                    {/* Mobile User Cards */}
+                    <div className="mt-3 space-y-2.5 sm:mt-4 md:hidden">
+                      {users.map((item) => (
+                        <div
+                          key={`mobile-${item.uid}`}
+                          className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                              <span className="truncate text-sm font-semibold text-white">
+                                {item.displayName || item.username || 'Unnamed User'}
+                              </span>
+                              {item.role === 'super_admin' && <RoleBadge role="super_admin" />}
+                            </div>
+                            {item.emailVerified ? (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300">
+                                <MailCheck className="h-3.5 w-3.5" />
+                                Verified
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-300">
+                                <MailWarning className="h-3.5 w-3.5" />
+                                Unverified
+                              </span>
+                            )}
+                          </div>
+
+                          <p className="mt-1 break-all text-xs text-slate-400">
+                            {item.email}
+                            {item.username ? ` · @${item.username}` : ''}
+                          </p>
+
+                          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                            <span>{item.country || 'Country not set'}</span>
+                            <span>Joined {formatShortDate(item.createdAtIso)}</span>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => setSelectedUser(item)}
+                            className="mt-2.5 inline-flex min-h-[36px] w-full items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+                          >
+                            View Profile
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Desktop Users Table */}
+                    <div className="mt-4 hidden overflow-x-auto md:block">
+                      <table className="w-full min-w-[640px] text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-white/[0.08] text-slate-400">
+                            <th className="pb-2.5 font-medium">User</th>
+                            <th className="pb-2.5 font-medium">Verification</th>
+                            <th className="pb-2.5 font-medium">Country</th>
+                            <th className="pb-2.5 font-medium">Created</th>
+                            <th className="pb-2.5 text-right font-medium">Details</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody className="divide-y divide-white/[0.06]">
+                          {users.map((item) => (
+                            <tr key={item.uid} className="hover:bg-white/[0.02]">
+                              <td className="py-3 pr-3">
+                                <div className="flex items-center gap-2 font-medium text-white">
+                                  <span>{item.displayName || item.username || 'Unnamed User'}</span>
+                                  {item.role === 'super_admin' && <RoleBadge role="super_admin" />}
+                                </div>
+                                <div className="text-[11px] text-slate-400">
+                                  {item.email}
+                                  {item.username ? ` · @${item.username}` : ''}
+                                </div>
+                              </td>
+                              <td className="py-3 pr-3">
+                                {item.emailVerified ? (
+                                  <span className="inline-flex items-center gap-1 text-emerald-300">
+                                    <MailCheck className="h-3.5 w-3.5" />
+                                    Verified
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 text-amber-300">
+                                    <MailWarning className="h-3.5 w-3.5" />
+                                    Unverified
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-3 pr-3 text-slate-300">
+                                {item.country || '—'}
+                              </td>
+                              <td className="py-3 pr-3 text-slate-400">
+                                {formatShortDate(item.createdAtIso)}
+                              </td>
+                              <td className="py-3 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedUser(item)}
+                                  className="rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-white/[0.08]"
+                                >
+                                  View Profile
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
               </div>
             </div>
           )}
 
           {section === 'content' && (
-            <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5">
-              <div className="flex flex-col justify-between gap-3 border-b border-white/[0.08] pb-4 sm:flex-row sm:items-center">
+            <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3.5 sm:p-5">
+              <div className="flex flex-col justify-between gap-2.5 border-b border-white/[0.08] pb-3 sm:flex-row sm:items-center sm:gap-3 sm:pb-4">
                 <div>
-                  <h2 className="font-display text-lg font-semibold text-white">
+                  <h2 className="font-display text-base font-semibold text-white sm:text-lg">
                     Streams &amp; Videos Moderation
                   </h2>
-                  <p className="text-xs text-slate-400">
+                  <p className="line-clamp-2 text-xs text-slate-400 sm:line-clamp-none">
                     Moderate visibility and broadcast status directly under Firestore security rules while keeping Apps Script automation intact.
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <div className="relative">
+                <div className="flex w-full items-center gap-2 sm:w-auto">
+                  <div className="relative flex-1 sm:flex-none">
                     <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
                     <input
                       type="search"
                       value={contentSearch}
                       onChange={(e) => setContentSearch(e.target.value)}
                       placeholder="Filter title, channel, game..."
-                      className="h-9 w-56 rounded-lg border border-white/10 bg-[#090B10] pr-3 pl-9 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
+                      className="h-9 w-full rounded-lg border border-white/10 bg-[#090B10] pr-3 pl-9 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none sm:w-56"
                     />
                   </div>
                   <button
@@ -1759,7 +1814,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     onClick={() => void loadContent(contentTab, contentSearch)}
                     disabled={contentLoading}
                     aria-label="Refresh content list"
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[#090B10] text-slate-300 hover:bg-white/[0.06]"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#090B10] text-slate-300 hover:bg-white/[0.06]"
                   >
                     <RefreshCw
                       className={`h-4 w-4 ${contentLoading ? 'animate-spin' : ''}`}
@@ -1768,7 +1823,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                 </div>
               </div>
 
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="-mx-3.5 mt-3 flex gap-1.5 overflow-x-auto no-scrollbar px-3.5 pb-1 sm:mx-0 sm:mt-4 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
                 {(
                   [
                     { id: 'live', label: 'Live Streams' },
@@ -1781,7 +1836,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     key={tab.id}
                     type="button"
                     onClick={() => setContentTab(tab.id)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`inline-flex min-h-[36px] shrink-0 items-center whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:min-h-[34px] sm:px-3.5 ${
                       contentTab === tab.id
                         ? 'bg-violet-600 text-white'
                         : 'border border-white/10 bg-[#090B10] text-slate-300 hover:bg-white/[0.06]'
@@ -1793,13 +1848,13 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
               </div>
 
               {contentError && (
-                <div className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+                <div className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200 sm:mt-4">
                   {contentError}
                 </div>
               )}
 
               {contentLoading ? (
-                <div className="mt-4 space-y-2.5">
+                <div className="mt-3 space-y-2 sm:mt-4 sm:space-y-2.5">
                   {[1, 2, 3, 4].map((idx) => (
                     <div
                       key={idx}
@@ -1808,20 +1863,20 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                   ))}
                 </div>
               ) : (
-                <div className="mt-4 space-y-3">
+                <div className="mt-3 space-y-2.5 sm:mt-4 sm:space-y-3">
                   {(contentTab === 'live' ||
                     contentTab === 'ended' ||
                     contentTab === 'hidden') &&
                     streams.map((stream) => (
                       <div
                         key={`stream-${stream.id}`}
-                        className="flex flex-col justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5 sm:flex-row sm:items-center"
+                        className="flex flex-col justify-between gap-2.5 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-3.5"
                       >
-                        <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                           <img
                             src={stream.thumbnailUrl}
                             alt={stream.title}
-                            className="h-12 w-20 shrink-0 rounded object-cover"
+                            className="h-11 w-16 shrink-0 rounded object-cover sm:h-12 sm:w-20"
                           />
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
@@ -1886,13 +1941,13 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     videos.map((video) => (
                       <div
                         key={`video-${video.id}`}
-                        className="flex flex-col justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5 sm:flex-row sm:items-center"
+                        className="flex flex-col justify-between gap-2.5 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-3.5"
                       >
-                        <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                           <img
                             src={video.thumbnailUrl}
                             alt={video.title}
-                            className="h-12 w-20 shrink-0 rounded object-cover"
+                            className="h-11 w-16 shrink-0 rounded object-cover sm:h-12 sm:w-20"
                           />
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
@@ -1960,29 +2015,29 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
           )}
 
           {section === 'community' && isSuperAdmin && (
-            <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5">
-              <div className="flex flex-col justify-between gap-3 border-b border-white/[0.08] pb-4 sm:flex-row sm:items-center">
+            <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3.5 sm:p-5">
+              <div className="flex flex-col justify-between gap-2.5 border-b border-white/[0.08] pb-3 sm:flex-row sm:items-center sm:gap-3 sm:pb-4">
                 <div>
-                  <h2 className="font-display text-lg font-semibold text-white">
+                  <h2 className="font-display text-base font-semibold text-white sm:text-lg">
                     Community &amp; Safety Moderation
                   </h2>
-                  <p className="text-xs text-slate-400">
+                  <p className="line-clamp-2 text-xs text-slate-400 sm:line-clamp-none">
                     Super Admin moderation queue for reported content, discussions,
                     comments, and game reviews.
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                   {communityTab !== 'reports' ? (
                     <>
-                      <div className="relative">
+                      <div className="relative min-w-[150px] flex-1 sm:flex-none">
                         <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
                         <input
                           type="search"
                           value={communitySearch}
                           onChange={(e) => setCommunitySearch(e.target.value)}
                           placeholder="Search content or @user..."
-                          className="h-9 w-52 rounded-lg border border-white/10 bg-[#090B10] pr-3 pl-9 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
+                          className="h-9 w-full rounded-lg border border-white/10 bg-[#090B10] pr-3 pl-9 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none sm:w-52"
                         />
                       </div>
                       <select
@@ -1993,7 +2048,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                           )
                         }
                         aria-label="Filter community content status"
-                        className="h-9 rounded-lg border border-white/10 bg-[#090B10] px-2.5 text-xs text-slate-200 focus:border-violet-500 focus:outline-none"
+                        className="h-9 flex-1 rounded-lg border border-white/10 bg-[#090B10] px-2.5 text-xs text-slate-200 focus:border-violet-500 focus:outline-none sm:flex-none"
                       >
                         <option value="all">All Statuses</option>
                         <option value="published">Published</option>
@@ -2010,7 +2065,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                         )
                       }
                       aria-label="Filter report queue status"
-                      className="h-9 rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs text-slate-200 focus:border-violet-500 focus:outline-none"
+                      className="h-9 flex-1 rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs text-slate-200 focus:border-violet-500 focus:outline-none sm:flex-none"
                     >
                       <option value="open">Open Reports</option>
                       <option value="under_review">Under Review</option>
@@ -2031,7 +2086,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     }
                     disabled={communityLoading}
                     aria-label="Refresh community moderation"
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[#090B10] text-slate-300 hover:bg-white/[0.06]"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#090B10] text-slate-300 hover:bg-white/[0.06]"
                   >
                     <RefreshCw
                       className={`h-4 w-4 ${communityLoading ? 'animate-spin' : ''}`}
@@ -2040,7 +2095,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                 </div>
               </div>
 
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="-mx-3.5 mt-3 flex gap-1.5 overflow-x-auto no-scrollbar px-3.5 pb-1 sm:mx-0 sm:mt-4 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
                 {(
                   [
                     {
@@ -2059,7 +2114,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     key={tab.id}
                     type="button"
                     onClick={() => setCommunityTab(tab.id)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`inline-flex min-h-[36px] shrink-0 items-center whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:min-h-[34px] sm:px-3.5 ${
                       communityTab === tab.id
                         ? 'bg-violet-600 text-white'
                         : 'border border-white/10 bg-[#090B10] text-slate-300 hover:bg-white/[0.06]'
@@ -2071,13 +2126,13 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
               </div>
 
               {communityError && (
-                <div className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+                <div className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200 sm:mt-4">
                   {communityError}
                 </div>
               )}
 
               {communityLoading ? (
-                <div className="mt-4 space-y-2.5">
+                <div className="mt-3 space-y-2 sm:mt-4 sm:space-y-2.5">
                   {[1, 2, 3].map((idx) => (
                     <div
                       key={idx}
@@ -2086,13 +2141,13 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                   ))}
                 </div>
               ) : (
-                <div className="mt-4 space-y-3">
+                <div className="mt-3 space-y-2.5 sm:mt-4 sm:space-y-3">
                   {communityTab === 'reports' &&
                     (contentReports.length > 0 ? (
                       contentReports.map((report) => (
                         <div
                           key={report.id}
-                          className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-4"
+                          className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3 sm:p-4"
                         >
                           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                             <div className="min-w-0 space-y-1.5">
@@ -2248,7 +2303,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                       communityPosts.map((post) => (
                         <div
                           key={post.postId}
-                          className="flex flex-col justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5 sm:flex-row sm:items-center"
+                          className="flex flex-col justify-between gap-2.5 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-3.5"
                         >
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
@@ -2337,7 +2392,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                       communityComments.map((comment) => (
                         <div
                           key={`${comment.postId}-${comment.commentId}`}
-                          className="flex flex-col justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5 sm:flex-row sm:items-center"
+                          className="flex flex-col justify-between gap-2.5 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-3.5"
                         >
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
@@ -2417,7 +2472,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                       gameReviews.map((review) => (
                         <div
                           key={review.reviewId}
-                          className="flex flex-col justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5 sm:flex-row sm:items-center"
+                          className="flex flex-col justify-between gap-2.5 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-3.5"
                         >
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
@@ -2508,14 +2563,14 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
           )}
 
           {section === 'bots' && isSuperAdmin && (
-            <div className="space-y-6">
+            <div className="space-y-4 sm:space-y-6">
               {/* Header & Pause Controls */}
-              <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5">
-                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3.5 sm:p-5">
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <Bot className="h-5 w-5 text-cyan-400" aria-hidden="true" />
-                      <h2 className="font-display text-lg font-semibold text-white">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+                      <Bot className="h-4 w-4 text-cyan-400 sm:h-5 sm:w-5" aria-hidden="true" />
+                      <h2 className="font-display text-base font-semibold text-white sm:text-lg">
                         Daily Trending Community Bots
                       </h2>
                       <StatusBadge
@@ -2528,7 +2583,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                         }
                       />
                     </div>
-                    <p className="mt-1 text-xs text-slate-400">
+                    <p className="mt-1 line-clamp-2 text-xs text-slate-400 sm:line-clamp-none">
                       Transparent AI community bots powered by Google Apps Script + free
                       public gaming RSS feeds on Firebase Spark ($0).
                     </p>
@@ -2539,7 +2594,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                       type="button"
                       onClick={() => void handleTogglePauseAllBots()}
                       disabled={botsSaving || botsLoading}
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 sm:min-h-[36px] sm:px-3.5 sm:py-2 ${
                         botDraft.paused
                           ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
                           : 'border-amber-500/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
@@ -2563,7 +2618,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                       onClick={() => void loadBotsPanel()}
                       disabled={botsLoading}
                       aria-label="Refresh bot status and logs"
-                      className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-[#090B10] text-slate-300 hover:bg-white/[0.06]"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#090B10] text-slate-300 hover:bg-white/[0.06]"
                     >
                       <RefreshCw
                         className={`h-4 w-4 ${botsLoading ? 'animate-spin' : ''}`}
@@ -2573,7 +2628,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                 </div>
 
                 {!botConfig.existsInFirestore && !botsLoading && (
-                  <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 p-3 text-xs text-cyan-200">
+                  <div className="mt-3.5 flex items-start gap-2.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 p-3 text-xs text-cyan-200 sm:mt-4">
                     <Info className="mt-0.5 h-4 w-4 shrink-0 text-cyan-300" />
                     <span>
                       Default bot configuration is shown. Click{' '}
@@ -2587,13 +2642,13 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                 )}
 
                 {botsError && (
-                  <div className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+                  <div className="mt-3.5 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200 sm:mt-4">
                     {botsError}
                   </div>
                 )}
 
                 {botConfig.lastErrorMessage && (
-                  <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+                  <div className="mt-3.5 flex items-start gap-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200 sm:mt-4">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
                     <span>
                       Last automation error: {botConfig.lastErrorMessage}
@@ -2602,54 +2657,54 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                 )}
 
                 {/* Telemetry Grid */}
-                <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5">
+                <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:mt-5 sm:gap-3 xl:grid-cols-4">
+                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3 sm:p-3.5">
                     <p className="text-[11px] text-slate-400">Last Topic Fetch</p>
-                    <div className="mt-1.5 flex items-center gap-2">
+                    <div className="mt-1 flex items-center gap-2 sm:mt-1.5">
                       <StatusBadge status={botConfig.lastTopicFetchStatus} />
                     </div>
-                    <p className="mt-1.5 text-[11px] text-slate-400">
+                    <p className="mt-1 truncate text-[11px] text-slate-400 sm:mt-1.5 sm:whitespace-normal">
                       {formatDateTime(botConfig.lastTopicFetchAtIso)}
                     </p>
                   </div>
 
-                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5">
+                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3 sm:p-3.5">
                     <p className="text-[11px] text-slate-400">Topics Collected Today</p>
-                    <p className="tabular-nums mt-1 font-display text-xl font-bold text-white">
+                    <p className="tabular-nums mt-1 font-display text-lg font-bold text-white sm:text-xl">
                       {botConfig.topicsCollectedToday}
                     </p>
-                    <p className="mt-1 text-[11px] text-slate-400">
+                    <p className="mt-1 truncate text-[11px] text-slate-400">
                       Run date: {botConfig.lastRunDate || 'Not run yet'}
                     </p>
                   </div>
 
-                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5">
+                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3 sm:p-3.5">
                     <p className="text-[11px] text-slate-400">Bot Posts / Replies Today</p>
-                    <p className="tabular-nums mt-1 font-display text-xl font-bold text-white">
+                    <p className="tabular-nums mt-1 font-display text-lg font-bold text-white sm:text-xl">
                       {botConfig.postsCreatedToday} / {botConfig.repliesCreatedToday}
                     </p>
-                    <p className="mt-1 text-[11px] text-slate-400">
+                    <p className="mt-1 truncate text-[11px] text-slate-400">
                       Daily caps: {botConfig.dailyPostLimit} posts, {botConfig.dailyReplyLimit} replies
                     </p>
                   </div>
 
-                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5">
+                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3 sm:p-3.5">
                     <p className="text-[11px] text-slate-400">UrlFetch & Quota Status</p>
-                    <p className="tabular-nums mt-1 font-display text-xl font-bold text-white">
+                    <p className="tabular-nums mt-1 font-display text-lg font-bold text-white sm:text-xl">
                       {botConfig.urlFetchCallsToday} calls
                     </p>
-                    <p className="mt-1 text-[11px] text-slate-400 uppercase">
+                    <p className="mt-1 truncate text-[11px] text-slate-400 uppercase">
                       Quota: {botConfig.lastQuotaStatus}
                     </p>
                   </div>
                 </div>
 
                 {/* Global Game Discovery & Trends Telemetry */}
-                <div className="mt-5 rounded-xl border border-white/[0.08] bg-[#090B10]/80 p-4 space-y-4">
-                  <div className="flex flex-col justify-between gap-2 border-b border-white/[0.06] pb-3 sm:flex-row sm:items-center">
+                <div className="mt-3.5 space-y-3 rounded-xl border border-white/[0.08] bg-[#090B10]/80 p-3 sm:mt-5 sm:space-y-4 sm:p-4">
+                  <div className="flex flex-col justify-between gap-1.5 border-b border-white/[0.06] pb-2.5 sm:flex-row sm:items-center sm:gap-2 sm:pb-3">
                     <div className="flex items-center gap-2">
                       <Globe className="h-4 w-4 text-cyan-400" aria-hidden="true" />
-                      <h3 className="font-display text-sm font-semibold text-white">
+                      <h3 className="font-display text-xs font-semibold text-white sm:text-sm">
                         Global Game Discovery &amp; Trend Intelligence
                       </h3>
                     </div>
@@ -2662,10 +2717,10 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                   </div>
 
                   {/* Discovery Pipeline Counts */}
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <div className="rounded-lg border border-white/[0.06] bg-[#10141F]/60 px-3 py-2.5">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+                    <div className="rounded-lg border border-white/[0.06] bg-[#10141F]/60 px-2.5 py-2 sm:px-3 sm:py-2.5">
                       <p className="text-[11px] text-slate-400">Sources Scanned</p>
-                      <p className="tabular-nums mt-0.5 text-sm font-semibold text-white">
+                      <p className="tabular-nums mt-0.5 text-xs font-semibold text-white sm:text-sm">
                         {botConfig.discoveryStats.sourcesScanned} feeds
                         {botConfig.discoveryStats.sourcesErrored > 0 ? (
                           <span className="ml-1.5 text-xs font-normal text-amber-300">
@@ -2674,15 +2729,15 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                         ) : null}
                       </p>
                     </div>
-                    <div className="rounded-lg border border-white/[0.06] bg-[#10141F]/60 px-3 py-2.5">
+                    <div className="rounded-lg border border-white/[0.06] bg-[#10141F]/60 px-2.5 py-2 sm:px-3 sm:py-2.5">
                       <p className="text-[11px] text-slate-400">Headlines Collected</p>
-                      <p className="tabular-nums mt-0.5 text-sm font-semibold text-white">
+                      <p className="tabular-nums mt-0.5 text-xs font-semibold text-white sm:text-sm">
                         {botConfig.discoveryStats.headlinesCollected}
                       </p>
                     </div>
-                    <div className="rounded-lg border border-white/[0.06] bg-[#10141F]/60 px-3 py-2.5">
+                    <div className="rounded-lg border border-white/[0.06] bg-[#10141F]/60 px-2.5 py-2 sm:px-3 sm:py-2.5">
                       <p className="text-[11px] text-slate-400">Accepted / Rejected</p>
-                      <p className="tabular-nums mt-0.5 text-sm font-semibold text-white">
+                      <p className="tabular-nums mt-0.5 text-xs font-semibold text-white sm:text-sm">
                         <span className="text-emerald-300">
                           {botConfig.discoveryStats.topicsAccepted}
                         </span>
@@ -2692,9 +2747,9 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                         </span>
                       </p>
                     </div>
-                    <div className="rounded-lg border border-white/[0.06] bg-[#10141F]/60 px-3 py-2.5">
+                    <div className="rounded-lg border border-white/[0.06] bg-[#10141F]/60 px-2.5 py-2 sm:px-3 sm:py-2.5">
                       <p className="text-[11px] text-slate-400">Games Discovered</p>
-                      <p className="tabular-nums mt-0.5 text-sm font-semibold text-cyan-300">
+                      <p className="tabular-nums mt-0.5 text-xs font-semibold text-cyan-300 sm:text-sm">
                         {botConfig.discoveryStats.gamesDiscoveredCount} outside catalog
                       </p>
                     </div>
@@ -2838,12 +2893,12 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
               {/* Bot Personas & Limits Configuration Form */}
               <form
                 onSubmit={handleSaveBotSettings}
-                className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5 space-y-5"
+                className="space-y-4 rounded-xl border border-white/[0.08] bg-[#10141F] p-3.5 sm:space-y-5 sm:p-5"
               >
-                <div className="flex flex-col justify-between gap-3 border-b border-white/[0.08] pb-4 sm:flex-row sm:items-center">
+                <div className="flex flex-col justify-between gap-2.5 border-b border-white/[0.08] pb-3 sm:flex-row sm:items-center sm:gap-3 sm:pb-4">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <h3 className="font-display text-base font-semibold text-white">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+                      <h3 className="font-display text-sm font-semibold text-white sm:text-base">
                         Community Personas & Daily Limits
                       </h3>
                       <span className="tabular-nums text-xs font-medium text-slate-400">
@@ -2851,13 +2906,13 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                         {BOT_PERSONA_IDS.length} enabled
                       </span>
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-400">
+                    <p className="mt-0.5 line-clamp-2 text-xs text-slate-400 sm:line-clamp-none">
                       Each daily run selects ~3–5 topic-relevant personas with rotation
                       and never creates fake likes, reviews, or player profiles.
                     </p>
                   </div>
 
-                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/10 bg-[#090B10] px-3 py-2 text-xs font-semibold text-slate-200">
+                  <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-2 self-start rounded-lg border border-white/10 bg-[#090B10] px-3 py-1.5 text-xs font-semibold text-slate-200 sm:self-auto sm:py-2">
                     <input
                       type="checkbox"
                       checked={botDraft.masterEnabled}
@@ -2886,7 +2941,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                       onChange={(e) => setPersonaSearch(e.target.value)}
                       placeholder="Filter 15 personas by name or topic..."
                       aria-label="Filter community personas"
-                      className="h-8 w-full rounded-lg border border-white/10 bg-[#090B10] pr-3 pl-8 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
+                      className="h-9 w-full rounded-lg border border-white/10 bg-[#090B10] pr-3 pl-8 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
                     />
                   </div>
                   <div className="flex items-center gap-2">
@@ -2898,14 +2953,14 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                           bots: createDefaultBotToggles(),
                         }))
                       }
-                      className="rounded-md border border-white/10 bg-[#090B10] px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:text-white"
+                      className="inline-flex min-h-[34px] items-center rounded-md border border-white/10 bg-[#090B10] px-3 py-1 text-[11px] font-medium text-slate-300 hover:text-white sm:min-h-[32px]"
                     >
                       Enable All 15
                     </button>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2.5 sm:gap-3 md:grid-cols-2">
                   {BOT_PERSONA_LIST.filter((persona) => {
                     const q = personaSearch.trim().toLowerCase();
                     if (!q) return true;
@@ -2930,7 +2985,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     return (
                       <div
                         key={persona.botId}
-                        className={`rounded-lg border p-3.5 transition-colors ${
+                        className={`rounded-lg border p-3 transition-colors sm:p-3.5 ${
                           enabled
                             ? 'border-white/15 bg-[#090B10]/90'
                             : 'border-white/[0.06] bg-[#090B10]/45 opacity-70'
@@ -3028,7 +3083,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                                   prev === persona.botId ? null : persona.botId
                                 )
                               }
-                              className="inline-flex items-center gap-1 rounded border border-white/10 bg-white/[0.04] px-2 py-1 text-[11px] font-medium text-slate-300 hover:text-white"
+                              className="inline-flex min-h-[34px] items-center gap-1 rounded border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:text-white sm:min-h-[28px]"
                             >
                               <Edit3 className="h-3 w-3" aria-hidden="true" />
                               {isEditing ? 'Done' : 'Edit'}
@@ -3153,7 +3208,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                   })}
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
                   <div>
                     <label
                       htmlFor="bot-daily-post-limit"
@@ -3227,7 +3282,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
+                <div className="flex flex-col gap-2.5 border-t border-white/[0.08] pt-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:pt-4">
                   <p className="text-[11px] text-slate-400">
                     Changes take effect on the next scheduled or manual Apps Script run
                     and are recorded in the admin audit log.
@@ -3235,7 +3290,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                   <button
                     type="submit"
                     disabled={botsSaving}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                    className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50 sm:min-h-[38px] sm:w-auto"
                   >
                     {botsSaving ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -3248,8 +3303,8 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
               </form>
 
               {/* Logs & Bot Post Inspection */}
-              <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5">
-                <div className="flex flex-wrap gap-2">
+              <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3.5 sm:p-5">
+                <div className="-mx-3.5 flex gap-1.5 overflow-x-auto no-scrollbar px-3.5 pb-1 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
                   {(
                     [
                       { id: 'posts', label: `Bot Posts (${botPosts.length})` },
@@ -3261,7 +3316,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                       key={tab.id}
                       type="button"
                       onClick={() => setBotsTab(tab.id)}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      className={`inline-flex min-h-[36px] shrink-0 items-center whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:min-h-[34px] sm:px-3.5 ${
                         botsTab === tab.id
                           ? 'bg-violet-600 text-white'
                           : 'border border-white/10 bg-[#090B10] text-slate-300 hover:bg-white/[0.06]'
@@ -3273,7 +3328,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                 </div>
 
                 {botsLoading ? (
-                  <div className="mt-4 space-y-2.5">
+                  <div className="mt-3 space-y-2 sm:mt-4 sm:space-y-2.5">
                     {[1, 2, 3].map((idx) => (
                       <div
                         key={idx}
@@ -3282,13 +3337,13 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     ))}
                   </div>
                 ) : (
-                  <div className="mt-4 space-y-3">
+                  <div className="mt-3 space-y-2.5 sm:mt-4 sm:space-y-3">
                     {botsTab === 'posts' &&
                       (botPosts.length > 0 ? (
                         botPosts.map((post) => (
                           <div
                             key={post.postId}
-                            className="flex flex-col justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5 sm:flex-row sm:items-center"
+                            className="flex flex-col justify-between gap-2.5 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-3.5"
                           >
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
@@ -3385,7 +3440,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                         botTopics.map((topic) => (
                           <div
                             key={topic.topicId}
-                            className="flex flex-col justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5 sm:flex-row sm:items-center"
+                            className="flex flex-col justify-between gap-2.5 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-3.5"
                           >
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
@@ -3478,7 +3533,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                         botActivity.map((item) => (
                           <div
                             key={item.activityId}
-                            className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5"
+                            className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3 sm:p-3.5"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-2">
@@ -3521,14 +3576,14 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
           )}
 
           {section === 'affiliates' && isSuperAdmin && (
-            <div className="space-y-6">
-              <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5">
-                <div className="flex flex-col justify-between gap-4 border-b border-white/[0.08] pb-4 sm:flex-row sm:items-center">
+            <div className="space-y-4 sm:space-y-6">
+              <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3.5 sm:p-5">
+                <div className="flex flex-col justify-between gap-2.5 border-b border-white/[0.08] pb-3 sm:flex-row sm:items-center sm:gap-4 sm:pb-4">
                   <div>
-                    <h2 className="font-display text-lg font-bold text-white">
+                    <h2 className="font-display text-base font-bold text-white sm:text-lg">
                       Gear Products
                     </h2>
-                    <p className="mt-1 text-xs text-slate-400">
+                    <p className="mt-0.5 line-clamp-2 text-xs text-slate-400 sm:mt-1 sm:line-clamp-none">
                       Create, edit, publish, unpublish, or remove partner deals shown on{' '}
                       <a
                         href={routeToPath({ page: 'affiliateProducts' })}
@@ -3544,12 +3599,12 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
                     <button
                       type="button"
                       onClick={() => void loadAffiliateProducts()}
                       disabled={affiliatesLoading}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08] disabled:opacity-50"
+                      className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/[0.08] disabled:opacity-50 sm:min-h-[36px] sm:flex-none sm:py-2"
                     >
                       <RefreshCw
                         className={`h-3.5 w-3.5 ${affiliatesLoading ? 'animate-spin' : ''}`}
@@ -3560,7 +3615,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     <button
                       type="button"
                       onClick={openAddAffiliateModal}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-4 py-2 text-xs font-semibold text-white hover:opacity-95"
+                      className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-95 sm:min-h-[36px] sm:flex-none sm:px-4 sm:py-2"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                       Add Product
@@ -3569,30 +3624,33 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                 </div>
 
                 {/* Summary Metrics */}
-                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5">
-                    <p className="text-[11px] font-medium text-slate-400">
-                      Total Catalog Items
+                <div className="mt-3 grid grid-cols-3 gap-2 sm:mt-4 sm:gap-3">
+                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-2.5 sm:p-3.5">
+                    <p className="truncate text-[10px] font-medium text-slate-400 sm:text-[11px]">
+                      <span className="sm:hidden">Total</span>
+                      <span className="hidden sm:inline">Total Catalog Items</span>
                     </p>
-                    <p className="tabular-nums mt-1 font-display text-xl font-bold text-white">
+                    <p className="tabular-nums mt-0.5 font-display text-lg font-bold text-white sm:mt-1 sm:text-xl">
                       {affiliatesLoading ? '—' : affiliateProducts.length}
                     </p>
                   </div>
-                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5">
-                    <p className="text-[11px] font-medium text-slate-400">
-                      Published (Live)
+                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-2.5 sm:p-3.5">
+                    <p className="truncate text-[10px] font-medium text-slate-400 sm:text-[11px]">
+                      <span className="sm:hidden">Published</span>
+                      <span className="hidden sm:inline">Published (Live)</span>
                     </p>
-                    <p className="tabular-nums mt-1 font-display text-xl font-bold text-emerald-300">
+                    <p className="tabular-nums mt-0.5 font-display text-lg font-bold text-emerald-300 sm:mt-1 sm:text-xl">
                       {affiliatesLoading
                         ? '—'
                         : affiliateProducts.filter((p) => p.status === 'published').length}
                     </p>
                   </div>
-                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5">
-                    <p className="text-[11px] font-medium text-slate-400">
-                      Unpublished Drafts
+                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-2.5 sm:p-3.5">
+                    <p className="truncate text-[10px] font-medium text-slate-400 sm:text-[11px]">
+                      <span className="sm:hidden">Drafts</span>
+                      <span className="hidden sm:inline">Unpublished Drafts</span>
                     </p>
-                    <p className="tabular-nums mt-1 font-display text-xl font-bold text-amber-300">
+                    <p className="tabular-nums mt-0.5 font-display text-lg font-bold text-amber-300 sm:mt-1 sm:text-xl">
                       {affiliatesLoading
                         ? '—'
                         : affiliateProducts.filter((p) => p.status === 'unpublished')
@@ -3602,8 +3660,8 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                 </div>
 
                 {/* Search & Filters */}
-                <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-12">
-                  <div className="relative md:col-span-5">
+                <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-4 sm:gap-3 md:grid-cols-12">
+                  <div className="relative col-span-2 md:col-span-5">
                     <Search
                       className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
                       aria-hidden="true"
@@ -3618,7 +3676,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     />
                   </div>
 
-                  <div className="md:col-span-2">
+                  <div className="col-span-1 md:col-span-2">
                     <select
                       aria-label="Filter by publish status"
                       value={affiliateStatusFilter}
@@ -3635,7 +3693,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     </select>
                   </div>
 
-                  <div className="md:col-span-2">
+                  <div className="col-span-1 md:col-span-2">
                     <select
                       aria-label="Filter by retailer network"
                       value={affiliateNetworkFilter}
@@ -3655,7 +3713,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     </select>
                   </div>
 
-                  <div className="md:col-span-3">
+                  <div className="col-span-2 md:col-span-3">
                     <select
                       aria-label="Filter by product category"
                       value={affiliateCategoryFilter}
@@ -3673,13 +3731,13 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                 </div>
 
                 {affiliatesError && (
-                  <div className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+                  <div className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200 sm:mt-4">
                     {affiliatesError}
                   </div>
                 )}
 
                 {affiliatesLoading ? (
-                  <div className="mt-4 space-y-3">
+                  <div className="mt-3 space-y-2.5 sm:mt-4 sm:space-y-3">
                     {Array.from({ length: 4 }).map((_, idx) => (
                       <div
                         key={idx}
@@ -3688,7 +3746,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     ))}
                   </div>
                 ) : filteredAffiliateProducts.length > 0 ? (
-                  <div className="mt-4 space-y-3">
+                  <div className="mt-3 space-y-2.5 sm:mt-4 sm:space-y-3">
                     {filteredAffiliateProducts.map((product) => {
                       const priceText = formatAffiliatePrice(
                         product.price,
@@ -3709,10 +3767,10 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                       return (
                         <div
                           key={product.productId}
-                          className="flex flex-col justify-between gap-4 rounded-lg border border-white/[0.08] bg-[#090B10]/85 p-4 sm:flex-row sm:items-center"
+                          className="flex flex-col justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#090B10]/85 p-3 sm:flex-row sm:items-center sm:gap-4 sm:p-4"
                         >
-                          <div className="flex min-w-0 items-start gap-3.5">
-                            <div className="flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden rounded-md border border-white/10 bg-[#10141F]">
+                          <div className="flex min-w-0 items-start gap-3 sm:gap-3.5">
+                            <div className="flex h-14 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-white/10 bg-[#10141F] sm:h-16 sm:w-20">
                               {safeImg ? (
                                 <img
                                   src={safeImg}
@@ -3784,7 +3842,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                             <button
                               type="button"
                               onClick={() => openEditAffiliateModal(product)}
-                              className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/[0.08]"
+                              className="inline-flex min-h-[38px] items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/[0.08] sm:min-h-[32px]"
                             >
                               <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
                               Edit
@@ -3794,7 +3852,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                               type="button"
                               disabled={isToggling}
                               onClick={() => void handleToggleAffiliateStatus(product)}
-                              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50 ${
+                              className={`inline-flex min-h-[38px] items-center gap-1 rounded-md px-3 py-1.5 text-xs font-semibold disabled:opacity-50 sm:min-h-[32px] ${
                                 product.status === 'published'
                                   ? 'border border-amber-500/30 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20'
                                   : 'border border-emerald-500/30 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
@@ -3813,7 +3871,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                             <button
                               type="button"
                               onClick={() => requestDeleteAffiliateProduct(product)}
-                              className="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/20"
+                              className="inline-flex min-h-[38px] items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 sm:min-h-[32px]"
                             >
                               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                               Delete
@@ -3868,15 +3926,15 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
           role="dialog"
           aria-modal="true"
           aria-label="User Profile Details"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-4"
         >
-          <div className="w-full max-w-lg rounded-xl border border-white/15 bg-[#10141F] p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
-              <div>
-                <h3 className="font-display text-lg font-bold text-white">
+          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-xl border border-white/15 bg-[#10141F] p-4 shadow-2xl sm:p-6">
+            <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] pb-3 sm:pb-4">
+              <div className="min-w-0">
+                <h3 className="font-display text-base font-bold text-white sm:text-lg">
                   {selectedUser.displayName || selectedUser.username || 'User Account'}
                 </h3>
-                <p className="text-xs text-violet-300">
+                <p className="break-all text-xs text-violet-300">
                   {selectedUser.username ? `@${selectedUser.username}` : selectedUser.email}
                 </p>
               </div>
@@ -3884,16 +3942,16 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                 type="button"
                 onClick={() => setSelectedUser(null)}
                 aria-label="Close details"
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <dl className="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+            <dl className="mt-3.5 grid grid-cols-1 gap-2.5 text-xs sm:mt-4 sm:grid-cols-2 sm:gap-3">
               <div>
                 <dt className="text-slate-500">Email</dt>
-                <dd className="mt-0.5 text-slate-200">{selectedUser.email || '—'}</dd>
+                <dd className="mt-0.5 break-all text-slate-200">{selectedUser.email || '—'}</dd>
               </div>
               <div>
                 <dt className="text-slate-500">Email Verification</dt>
@@ -3913,7 +3971,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
               </div>
               <div className="sm:col-span-2">
                 <dt className="text-slate-500">Firebase UID</dt>
-                <dd className="mt-0.5 font-mono text-[11px] text-slate-300">
+                <dd className="mt-0.5 break-all font-mono text-[11px] text-slate-300">
                   {selectedUser.uid}
                 </dd>
               </div>
@@ -3932,17 +3990,17 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
           role="dialog"
           aria-modal="true"
           aria-label={confirmState.title}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4"
         >
-          <div className="w-full max-w-md rounded-xl border border-white/15 bg-[#10141F] p-6 shadow-2xl">
-            <h3 className="font-display text-lg font-bold text-white">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-xl border border-white/15 bg-[#10141F] p-4 shadow-2xl sm:p-6">
+            <h3 className="font-display text-base font-bold text-white sm:text-lg">
               {confirmState.title}
             </h3>
-            <p className="mt-2 text-xs leading-relaxed text-slate-300">
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-300 sm:mt-2">
               {confirmState.description}
             </p>
             {confirmState.reasonLabel && (
-              <div className="mt-4">
+              <div className="mt-3.5 sm:mt-4">
                 <label
                   htmlFor="admin-moderation-reason"
                   className="block text-xs font-semibold text-slate-200"
@@ -3956,11 +4014,11 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                   value={confirmReason}
                   onChange={(e) => setConfirmReason(e.target.value)}
                   placeholder={confirmState.reasonPlaceholder ?? 'Reason...'}
-                  className="mt-1.5 h-9 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
+                  className="mt-1.5 h-10 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none sm:h-9"
                 />
               </div>
             )}
-            <div className="mt-6 flex justify-end gap-2.5">
+            <div className="mt-4 flex flex-col-reverse gap-2 sm:mt-6 sm:flex-row sm:justify-end sm:gap-2.5">
               <button
                 type="button"
                 disabled={confirmBusy}
@@ -3968,7 +4026,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                   setConfirmState(null);
                   setConfirmReason('');
                 }}
-                className="rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+                className="inline-flex min-h-[40px] w-full items-center justify-center rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08] sm:min-h-[38px] sm:w-auto"
               >
                 Cancel
               </button>
@@ -3976,7 +4034,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                 type="button"
                 disabled={confirmBusy}
                 onClick={() => void handleConfirmExecute()}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 ${
+                className={`inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 sm:min-h-[38px] sm:w-auto ${
                   confirmState.tone === 'danger'
                     ? 'bg-rose-600 hover:bg-rose-500'
                     : 'bg-violet-600 hover:bg-violet-500'

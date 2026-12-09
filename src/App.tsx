@@ -143,8 +143,8 @@ function resolveCategoryFromSearch(search: string): 'All' | GameDiscoveryCategor
 
 function RouteFallback() {
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
-      <div className="h-6 w-48 animate-pulse rounded bg-white/10" />
+    <div className="mx-auto max-w-7xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-10 lg:px-8">
+      <div className="h-6 w-44 animate-pulse rounded bg-white/10 sm:w-48" />
       <div className="aspect-video w-full max-w-4xl animate-pulse rounded-xl bg-[#10141F]" />
     </div>
   );
@@ -272,7 +272,13 @@ export default function App() {
         onNavigate={navigate}
       >
         <div className="flex min-h-screen flex-col bg-[#090B10] text-slate-100">
-          {route.page !== 'watch' && <SeoHead route={route} />}
+          {![
+            'watch',
+            'game',
+            'communityPost',
+            'publicProfile',
+            'affiliateProducts',
+          ].includes(route.page) && <SeoHead route={route} />}
 
         <Navbar
           currentRoute={route}

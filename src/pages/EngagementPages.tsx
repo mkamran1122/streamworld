@@ -52,19 +52,19 @@ function EngagementAuthRequiredCard({
   onNavigate: (route: PageRoute) => void;
 }) {
   return (
-    <div className="mx-auto max-w-lg px-4 py-14 sm:px-6">
-      <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-6 text-center sm:p-8">
+    <div className="mx-auto max-w-lg px-4 py-10 sm:px-6 sm:py-14">
+      <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5 text-center sm:p-8">
         <Sparkles className="mx-auto h-10 w-10 text-violet-400" aria-hidden="true" />
         <h1 className="mt-4 font-display text-2xl font-bold text-white">{title}</h1>
         <p className="mt-2 text-sm text-slate-400">{description}</p>
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <div className="mt-6 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
           <a
             href={routeToPath({ page: 'login' })}
             onClick={(e) => {
               e.preventDefault();
               onNavigate({ page: 'login' });
             }}
-            className="rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-95"
+            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-95 sm:w-auto"
           >
             Sign In
           </a>
@@ -74,7 +74,7 @@ function EngagementAuthRequiredCard({
               e.preventDefault();
               onNavigate({ page: 'signup' });
             }}
-            className="rounded-lg border border-white/15 bg-white/[0.04] px-5 py-2.5 text-sm font-semibold text-slate-100 transition-colors hover:bg-white/[0.08]"
+            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-white/15 bg-white/[0.04] px-5 py-2.5 text-sm font-semibold text-slate-100 transition-colors hover:bg-white/[0.08] sm:w-auto"
           >
             Create Account
           </a>
@@ -149,27 +149,25 @@ export function PersonalizedFeedPage({
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-12 px-4 py-10 sm:px-6 lg:px-8">
-      <div className="flex flex-col justify-between gap-4 border-b border-white/[0.08] pb-6 sm:flex-row sm:items-end">
+    <div className="mx-auto max-w-7xl space-y-5 px-3.5 py-4 sm:space-y-12 sm:px-6 sm:py-10 lg:px-8">
+      <div className="flex flex-col justify-between gap-2.5 border-b border-white/[0.08] pb-3.5 sm:flex-row sm:items-end sm:gap-4 sm:pb-6">
         <div>
-          <div className="flex items-center gap-2.5">
-            <Sparkles className="h-5 w-5 text-violet-400" aria-hidden="true" />
-            <h1 className="font-display text-3xl font-bold tracking-tight text-white">
-              For You Feed
-            </h1>
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-violet-400 sm:h-5 sm:w-5" aria-hidden="true" />
+            <h1 className="sw-page-title">For You Feed</h1>
           </div>
-          <p className="mt-2 max-w-2xl text-sm text-slate-400">
+          <p className="sw-page-subtitle max-w-2xl">
             Tailored recommendations from your favorite games, followed creators, and
             watch history—with popular live picks as backup.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 text-xs">
-          <span className="tabular-nums rounded-lg border border-white/10 bg-[#10141F] px-3 py-1.5 text-slate-300">
-            <strong className="text-white">{favorites.length}</strong> Favorite Games
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:gap-2 sm:text-xs">
+          <span className="tabular-nums inline-flex min-h-[32px] items-center rounded-lg border border-white/10 bg-[#10141F] px-2.5 py-1 text-slate-300 sm:min-h-[36px] sm:px-3 sm:py-1.5">
+            <strong className="mr-1 text-white">{favorites.length}</strong> Favorite Games
           </span>
-          <span className="tabular-nums rounded-lg border border-white/10 bg-[#10141F] px-3 py-1.5 text-slate-300">
-            <strong className="text-white">{following.length}</strong> Following
+          <span className="tabular-nums inline-flex min-h-[32px] items-center rounded-lg border border-white/10 bg-[#10141F] px-2.5 py-1 text-slate-300 sm:min-h-[36px] sm:px-3 sm:py-1.5">
+            <strong className="mr-1 text-white">{following.length}</strong> Following
           </span>
           <a
             href={routeToPath({ page: 'profile' })}
@@ -177,7 +175,7 @@ export function PersonalizedFeedPage({
               e.preventDefault();
               onNavigate({ page: 'profile' });
             }}
-            className="rounded-lg border border-violet-500/35 bg-violet-600/15 px-3 py-1.5 font-semibold text-violet-200 transition-colors hover:bg-violet-600/25"
+            className="inline-flex min-h-[32px] items-center rounded-lg border border-violet-500/35 bg-violet-600/15 px-2.5 py-1 font-semibold text-violet-200 transition-colors hover:bg-violet-600/25 sm:min-h-[36px] sm:px-3 sm:py-1.5"
           >
             Manage Library
           </a>
@@ -187,7 +185,7 @@ export function PersonalizedFeedPage({
       {actionError && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs text-rose-200"
+          className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200 sm:p-4"
         >
           <span className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
@@ -204,25 +202,25 @@ export function PersonalizedFeedPage({
       )}
 
       {!feed.hasPersonalizedSignals && (
-        <div className="rounded-xl border border-violet-500/25 bg-violet-950/20 p-5">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="rounded-xl border border-violet-500/25 bg-violet-950/20 p-3.5 sm:p-5">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
             <div>
-              <h2 className="font-display text-base font-semibold text-white">
+              <h2 className="font-display text-sm font-semibold text-white sm:text-base">
                 Personalize your StreamWorld feed
               </h2>
-              <p className="mt-1 text-sm text-slate-300">
+              <p className="mt-1 line-clamp-2 text-xs text-slate-300 sm:line-clamp-none sm:text-sm">
                 Favorite a few games or follow creators to unlock customized live alerts and
                 recommendations. Showing trending public streams and videos below for now.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:shrink-0">
               <a
                 href={routeToPath({ page: 'games' })}
                 onClick={(e) => {
                   e.preventDefault();
                   onNavigate({ page: 'games' });
                 }}
-                className="rounded-lg bg-violet-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-violet-500"
+                className="inline-flex min-h-[38px] items-center justify-center rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-violet-500 sm:min-h-[36px] sm:px-3.5 sm:py-2"
               >
                 Browse 40 Games
               </a>
@@ -232,7 +230,7 @@ export function PersonalizedFeedPage({
                   e.preventDefault();
                   onNavigate({ page: 'creators' });
                 }}
-                className="rounded-lg border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.08]"
+                className="inline-flex min-h-[38px] items-center justify-center rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.08] sm:min-h-[36px] sm:px-3.5 sm:py-2"
               >
                 Find Creators
               </a>
@@ -243,10 +241,10 @@ export function PersonalizedFeedPage({
 
       {/* Section 1: Live From Creators You Follow */}
       <section aria-labelledby="feed-followed-live">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-3">
-          <div className="flex items-center gap-2">
-            <Radio className="h-4 w-4 text-rose-400" aria-hidden="true" />
-            <h2 id="feed-followed-live" className="font-display text-xl font-bold text-white">
+        <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] pb-2.5 sm:gap-3 sm:pb-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <Radio className="h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
+            <h2 id="feed-followed-live" className="truncate font-display text-base font-bold text-white sm:text-xl">
               Live From Creators You Follow
             </h2>
           </div>
@@ -256,15 +254,15 @@ export function PersonalizedFeedPage({
               e.preventDefault();
               onNavigate({ page: 'creators' });
             }}
-            className="text-xs font-medium text-violet-300 hover:text-violet-200"
+            className="inline-flex min-h-[32px] shrink-0 items-center whitespace-nowrap text-xs font-medium text-violet-300 hover:text-violet-200 sm:min-h-[36px]"
           >
             Manage Creators
           </a>
         </div>
 
-        <div className="mt-5">
+        <div className="mt-3.5 sm:mt-5">
           {liveState.loading ? (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
               {[0, 1, 2, 3].map((idx) => (
                 <LiveStreamCardSkeleton key={idx} />
               ))}
@@ -275,7 +273,7 @@ export function PersonalizedFeedPage({
               onRetry={() => void liveState.refresh()}
             />
           ) : feed.liveFromFollowed.length > 0 ? (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
               {feed.liveFromFollowed.map((stream) => (
                 <LiveStreamCard
                   key={stream.id}
@@ -286,7 +284,7 @@ export function PersonalizedFeedPage({
               ))}
             </div>
           ) : (
-            <div className="rounded-xl border border-white/[0.07] bg-[#10141F] p-6 text-sm text-slate-400">
+            <div className="rounded-xl border border-white/[0.07] bg-[#10141F] p-4 text-xs text-slate-400 sm:p-6 sm:text-sm">
               {following.length === 0
                 ? 'You are not following any creators yet. Follow creators on watch pages or the Creators directory to track their live streams here.'
                 : 'None of the creators you follow are broadcasting live right now.'}
@@ -297,10 +295,10 @@ export function PersonalizedFeedPage({
 
       {/* Section 2: Recommended for You */}
       <section aria-labelledby="feed-recommended">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-3">
-          <div className="flex items-center gap-2">
-            <Flame className="h-4 w-4 text-amber-400" aria-hidden="true" />
-            <h2 id="feed-recommended" className="font-display text-xl font-bold text-white">
+        <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] pb-2.5 sm:gap-3 sm:pb-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <Flame className="h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+            <h2 id="feed-recommended" className="truncate font-display text-base font-bold text-white sm:text-xl">
               Recommended for You
             </h2>
           </div>
@@ -310,21 +308,21 @@ export function PersonalizedFeedPage({
               e.preventDefault();
               onNavigate({ page: 'videos' });
             }}
-            className="text-xs font-medium text-violet-300 hover:text-violet-200"
+            className="inline-flex min-h-[32px] shrink-0 items-center whitespace-nowrap text-xs font-medium text-violet-300 hover:text-violet-200 sm:min-h-[36px]"
           >
             Explore All Videos
           </a>
         </div>
 
-        <div className="mt-5">
+        <div className="mt-3.5 sm:mt-5">
           {videosState.loading && feed.recommendedVideos.length === 0 ? (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
               {[0, 1, 2, 3].map((idx) => (
                 <LiveStreamCardSkeleton key={idx} />
               ))}
             </div>
           ) : feed.recommendedVideos.length > 0 ? (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
               {feed.recommendedVideos.map((video) => (
                 <VideoCard
                   key={video.id}
@@ -335,7 +333,7 @@ export function PersonalizedFeedPage({
               ))}
             </div>
           ) : (
-            <p className="rounded-xl border border-white/[0.07] bg-[#10141F] p-6 text-sm text-slate-400">
+            <p className="rounded-xl border border-white/[0.07] bg-[#10141F] p-4 text-xs text-slate-400 sm:p-6 sm:text-sm">
               No videos available right now.
             </p>
           )}
@@ -344,10 +342,10 @@ export function PersonalizedFeedPage({
 
       {/* Section 3: Your Favorite Games */}
       <section aria-labelledby="feed-favorite-games">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-3">
-          <div className="flex items-center gap-2">
-            <Heart className="h-4 w-4 text-rose-400" aria-hidden="true" />
-            <h2 id="feed-favorite-games" className="font-display text-xl font-bold text-white">
+        <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] pb-2.5 sm:gap-3 sm:pb-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <Heart className="h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
+            <h2 id="feed-favorite-games" className="truncate font-display text-base font-bold text-white sm:text-xl">
               Your Favorite Games
             </h2>
           </div>
@@ -357,15 +355,15 @@ export function PersonalizedFeedPage({
               e.preventDefault();
               onNavigate({ page: 'games' });
             }}
-            className="text-xs font-medium text-violet-300 hover:text-violet-200"
+            className="inline-flex min-h-[32px] shrink-0 items-center whitespace-nowrap text-xs font-medium text-violet-300 hover:text-violet-200 sm:min-h-[36px]"
           >
             Browse All 40 Games
           </a>
         </div>
 
-        <div className="mt-5">
+        <div className="mt-3.5 sm:mt-5">
           {feed.favoriteGameEntities.length > 0 ? (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
               {feed.favoriteGameEntities.map((game) => (
                 <GameCard
                   key={game.id}
@@ -378,8 +376,8 @@ export function PersonalizedFeedPage({
               ))}
             </div>
           ) : (
-            <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#10141F] p-6 sm:flex-row sm:items-center">
-              <p className="text-sm text-slate-400">
+            <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#10141F] p-4 sm:flex-row sm:items-center sm:p-6">
+              <p className="text-xs text-slate-400 sm:text-sm">
                 Favorite games from the Games Directory to jump straight into their hubs and
                 boost their videos in your feed.
               </p>
@@ -389,7 +387,7 @@ export function PersonalizedFeedPage({
                   e.preventDefault();
                   onNavigate({ page: 'games' });
                 }}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-violet-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-violet-500"
+                className="inline-flex min-h-[40px] w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-violet-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-violet-500 sm:min-h-[38px] sm:w-auto"
               >
                 <Gamepad2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Pick Favorite Games
@@ -401,18 +399,18 @@ export function PersonalizedFeedPage({
 
       {/* Section 4: Recently Added Videos */}
       <section aria-labelledby="feed-recent-videos">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2.5 sm:gap-3 sm:pb-3">
           <div className="flex items-center gap-2">
             <Compass className="h-4 w-4 text-blue-400" aria-hidden="true" />
-            <h2 id="feed-recent-videos" className="font-display text-xl font-bold text-white">
+            <h2 id="feed-recent-videos" className="font-display text-base font-bold text-white sm:text-xl">
               Recently Added Videos
             </h2>
           </div>
         </div>
 
-        <div className="mt-5">
+        <div className="mt-3.5 sm:mt-5">
           {feed.recentlyAddedVideos.length > 0 ? (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
               {feed.recentlyAddedVideos.map((video) => (
                 <VideoCard
                   key={video.id}
@@ -423,7 +421,7 @@ export function PersonalizedFeedPage({
               ))}
             </div>
           ) : (
-            <p className="rounded-xl border border-white/[0.07] bg-[#10141F] p-6 text-sm text-slate-400">
+            <p className="rounded-xl border border-white/[0.07] bg-[#10141F] p-4 text-xs text-slate-400 sm:p-6 sm:text-sm">
               New gaming videos and completed stream replays will appear here as they are
               published.
             </p>
@@ -453,12 +451,12 @@ function PreferenceToggleRow({
   onToggle: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-lg border border-white/[0.06] bg-[#090B10]/80 p-3.5">
-      <div>
-        <label htmlFor={id} className="block text-xs font-semibold text-white">
+    <div className="flex min-h-[54px] items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-[#090B10]/80 p-3 sm:min-h-[60px] sm:gap-4 sm:p-4">
+      <div className="min-w-0 flex-1">
+        <label htmlFor={id} className="block cursor-pointer text-xs font-semibold text-white">
           {label}
         </label>
-        <p className="mt-0.5 text-xs text-slate-400">{description}</p>
+        <p className="mt-0.5 text-[11px] text-slate-400 sm:text-xs">{description}</p>
       </div>
       <button
         id={id}
@@ -505,8 +503,8 @@ export function NotificationsPage({
 
   if (authLoading || (user && loading)) {
     return (
-      <div className="mx-auto max-w-4xl space-y-4 px-4 py-10 sm:px-6">
-        <div className="h-10 w-52 animate-pulse rounded bg-white/10" />
+      <div className="mx-auto max-w-4xl space-y-4 px-3.5 py-4 sm:px-6 sm:py-10">
+        <div className="h-9 w-48 animate-pulse rounded bg-white/10" />
         <div className="h-44 animate-pulse rounded-xl bg-[#10141F]" />
       </div>
     );
@@ -537,21 +535,19 @@ export function NotificationsPage({
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
-      <div className="flex flex-col justify-between gap-4 border-b border-white/[0.08] pb-5 sm:flex-row sm:items-end">
+    <div className="mx-auto max-w-4xl space-y-4 px-3.5 py-4 sm:space-y-8 sm:px-6 sm:py-10 lg:px-8">
+      <div className="flex flex-col justify-between gap-2.5 border-b border-white/[0.08] pb-3.5 sm:flex-row sm:items-end sm:gap-4 sm:pb-5">
         <div>
-          <div className="flex items-center gap-2.5">
-            <Bell className="h-5 w-5 text-violet-400" aria-hidden="true" />
-            <h1 className="font-display text-3xl font-bold tracking-tight text-white">
-              Notifications
-            </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <Bell className="h-4 w-4 text-violet-400 sm:h-5 sm:w-5" aria-hidden="true" />
+            <h1 className="sw-page-title">Notifications</h1>
             {unreadCount > 0 && (
-              <span className="tabular-nums rounded-md bg-violet-600 px-2 py-0.5 text-xs font-semibold text-white">
+              <span className="tabular-nums rounded-md bg-violet-600 px-2 py-0.5 text-[11px] font-semibold text-white sm:text-xs">
                 {unreadCount} unread
               </span>
             )}
           </div>
-          <p className="mt-2 text-sm text-slate-400">
+          <p className="sw-page-subtitle">
             In-app creator live broadcasts, video updates, and account alerts synced via
             Firestore.
           </p>
@@ -561,15 +557,15 @@ export function NotificationsPage({
           type="button"
           onClick={() => void markAllRead()}
           disabled={unreadCount === 0}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 self-start rounded-lg border border-white/15 bg-white/[0.04] px-3.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-40 sm:self-auto"
+          className="inline-flex min-h-[36px] shrink-0 items-center justify-center gap-1.5 self-start rounded-lg border border-white/15 bg-white/[0.04] px-3 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-40 sm:self-auto sm:px-3.5"
         >
           <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
           Mark All as Read
         </button>
       </div>
 
-      <div className="flex items-start gap-2.5 rounded-xl border border-blue-500/20 bg-blue-950/20 p-4 text-xs leading-relaxed text-slate-300">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" aria-hidden="true" />
+      <div className="flex items-start gap-2 rounded-xl border border-blue-500/20 bg-blue-950/20 p-3 text-[11px] leading-snug text-slate-300 sm:gap-2.5 sm:p-4 sm:text-xs sm:leading-relaxed">
+        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-400 sm:h-4 sm:w-4" aria-hidden="true" />
         <span>
           StreamWorld generates these alerts in-app when you open the platform using live
           Firestore stream and video records. Background browser push and automated email
@@ -580,7 +576,7 @@ export function NotificationsPage({
       {actionError && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-200"
+          className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200 sm:p-3.5"
         >
           <span>{actionError}</span>
           <button type="button" onClick={clearFeedback} className="underline">
@@ -592,7 +588,7 @@ export function NotificationsPage({
       {actionNotice && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-emerald-200"
+          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200 sm:p-3.5"
         >
           <span>{actionNotice}</span>
           <button type="button" onClick={clearFeedback} className="underline">
@@ -605,7 +601,7 @@ export function NotificationsPage({
         <button
           type="button"
           onClick={() => setFilter('all')}
-          className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+          className={`inline-flex min-h-[36px] items-center rounded-lg border px-3 py-1 text-xs font-semibold transition-colors sm:min-h-[34px] sm:px-3.5 sm:py-1.5 ${
             filter === 'all'
               ? 'border-violet-500/60 bg-violet-600/20 text-white'
               : 'border-white/10 bg-[#10141F] text-slate-300 hover:text-white'
@@ -616,7 +612,7 @@ export function NotificationsPage({
         <button
           type="button"
           onClick={() => setFilter('unread')}
-          className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+          className={`inline-flex min-h-[36px] items-center rounded-lg border px-3 py-1 text-xs font-semibold transition-colors sm:min-h-[34px] sm:px-3.5 sm:py-1.5 ${
             filter === 'unread'
               ? 'border-violet-500/60 bg-violet-600/20 text-white'
               : 'border-white/10 bg-[#10141F] text-slate-300 hover:text-white'
@@ -627,7 +623,7 @@ export function NotificationsPage({
       </div>
 
       {visibleNotifications.length > 0 ? (
-        <div className="space-y-3">
+        <div className="space-y-2.5 sm:space-y-3">
           {visibleNotifications.map((item) => {
             const Icon =
               item.type === 'creator_live'
@@ -645,15 +641,15 @@ export function NotificationsPage({
             return (
               <article
                 key={item.id}
-                className={`flex flex-col justify-between gap-4 rounded-xl border p-4 transition-colors sm:flex-row sm:items-center ${
+                className={`flex flex-col justify-between gap-3 rounded-xl border p-3.5 transition-colors sm:flex-row sm:items-center sm:gap-4 sm:p-4 ${
                   item.read
                     ? 'border-white/[0.06] bg-[#10141F]/70'
                     : 'border-violet-500/35 bg-[#121828]'
                 }`}
               >
-                <div className="flex min-w-0 items-start gap-3">
+                <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
                   <span
-                    className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${iconColor}`}
+                    className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg sm:h-9 sm:w-9 ${iconColor}`}
                   >
                     <Icon className="h-4 w-4" aria-hidden="true" />
                   </span>
@@ -669,10 +665,10 @@ export function NotificationsPage({
                         {item.title}
                       </h2>
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                    <p className="mt-0.5 text-xs leading-relaxed text-slate-300 sm:mt-1">
                       {item.message}
                     </p>
-                    <p className="mt-1.5 text-[11px] text-slate-500">
+                    <p className="mt-1 text-[11px] text-slate-500 sm:mt-1.5">
                       {item.createdAtIso
                         ? formatRelativeTimestamp(new Date(item.createdAtIso)) ||
                           formatPublicDate(new Date(item.createdAtIso))
@@ -686,7 +682,7 @@ export function NotificationsPage({
                     <button
                       type="button"
                       onClick={() => handleOpenNotification(item)}
-                      className="rounded-lg bg-violet-600/90 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-violet-500"
+                      className="inline-flex min-h-[36px] items-center rounded-lg bg-violet-600/90 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-violet-500 sm:min-h-[32px]"
                     >
                       {item.videoId ? 'Watch' : 'Open Account'}
                     </button>
@@ -695,7 +691,7 @@ export function NotificationsPage({
                     type="button"
                     onClick={() => void markNotificationAsRead(item.id, !item.read)}
                     aria-label={item.read ? 'Mark as unread' : 'Mark as read'}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/[0.08]"
+                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/[0.08] sm:min-h-[32px]"
                   >
                     <Check className="h-3.5 w-3.5" aria-hidden="true" />
                     {item.read ? 'Mark Unread' : 'Mark Read'}
@@ -704,7 +700,7 @@ export function NotificationsPage({
                     type="button"
                     onClick={() => void removeNotification(item.id)}
                     aria-label="Delete notification"
-                    className="inline-flex items-center justify-center rounded-lg border border-rose-500/25 bg-rose-500/10 p-1.5 text-rose-300 hover:bg-rose-500/20"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-rose-500/25 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 sm:h-8 sm:w-8"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -714,9 +710,9 @@ export function NotificationsPage({
           })}
         </div>
       ) : (
-        <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-10 text-center">
+        <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-6 text-center sm:p-10">
           <BellOff className="mx-auto h-8 w-8 text-slate-500" aria-hidden="true" />
-          <p className="mt-3 font-display text-base font-semibold text-white">
+          <p className="mt-2.5 font-display text-sm font-semibold text-white sm:mt-3 sm:text-base">
             {filter === 'unread' ? 'No unread notifications' : 'No notifications yet'}
           </p>
           <p className="mt-1 text-xs text-slate-400">
@@ -729,7 +725,7 @@ export function NotificationsPage({
               e.preventDefault();
               onNavigate({ page: 'creators' });
             }}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500"
+            className="mt-3.5 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 sm:mt-4 sm:min-h-[38px]"
           >
             <Users className="h-3.5 w-3.5" aria-hidden="true" />
             Discover Creators
@@ -738,15 +734,15 @@ export function NotificationsPage({
       )}
 
       {/* Notification Preferences */}
-      <section className="rounded-xl border border-white/[0.08] bg-[#10141F] p-6">
-        <h2 className="font-display text-lg font-bold text-white">
+      <section className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3.5 sm:p-6">
+        <h2 className="font-display text-base font-bold text-white sm:text-lg">
           Notification Preferences
         </h2>
         <p className="mt-1 text-xs text-slate-400">
           Control which in-app alerts StreamWorld saves to your notification center.
         </p>
 
-        <div className="mt-4 space-y-3">
+        <div className="mt-3 space-y-2.5 sm:mt-4 sm:space-y-3">
           <PreferenceToggleRow
             id="pref-creator-live"
             label="Followed creator live broadcasts"

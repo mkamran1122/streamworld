@@ -44,10 +44,10 @@ export function GameCard({ game, streamCount, onSelect }: GameCardProps) {
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col justify-between p-4">
+      <div className="flex flex-1 flex-col justify-between p-3 sm:p-4">
         <div>
           <div className="flex items-center justify-between gap-2">
-            <h3 className="truncate font-display text-base font-semibold text-white group-hover:text-violet-300">
+            <h3 className="truncate font-display text-sm font-semibold text-white group-hover:text-violet-300 sm:text-base">
               {game.name}
             </h3>
             <ArrowUpRight
@@ -55,12 +55,12 @@ export function GameCard({ game, streamCount, onSelect }: GameCardProps) {
               aria-hidden="true"
             />
           </div>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-0.5 truncate text-xs text-slate-400 sm:mt-1">
             {game.genre} · {game.publisher}
           </p>
         </div>
 
-        <p className="tabular-nums mt-3 text-xs font-medium text-slate-300">
+        <p className="tabular-nums mt-2 text-xs font-medium text-slate-300 sm:mt-3">
           {streamCount} {streamCount === 1 ? 'stream & video' : 'streams & videos'}
         </p>
       </div>
@@ -84,7 +84,7 @@ export function CountryCard({ country, entryCount, onSelect }: CountryCardProps)
         e.preventDefault();
         onSelect(country.code);
       }}
-      className="group flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#10141F] p-4 text-left transition-colors duration-200 hover:border-blue-500/40 hover:bg-[#141928] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+      className="group flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#10141F] p-3.5 text-left transition-colors duration-200 hover:border-blue-500/40 hover:bg-[#141928] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:p-4"
     >
       <div>
         <div className="flex items-center justify-between gap-3">
@@ -109,12 +109,12 @@ export function CountryCard({ country, entryCount, onSelect }: CountryCardProps)
             aria-hidden="true"
           />
         </div>
-        <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-slate-400">
+        <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-400 sm:mt-3">
           {country.description}
         </p>
       </div>
 
-      <p className="tabular-nums mt-3 border-t border-white/[0.06] pt-2.5 text-xs font-medium text-slate-300">
+      <p className="tabular-nums mt-2.5 border-t border-white/[0.06] pt-2 text-xs font-medium text-slate-300 sm:mt-3 sm:pt-2.5">
         {entryCount > 0
           ? `${entryCount} ${entryCount === 1 ? 'featured highlight' : 'featured highlights'}`
           : `${country.primaryLanguage} Gaming Hub`}
@@ -137,11 +137,11 @@ export function CreatorCard({
   const followTarget = buildCreatorTargetFromDirectory(creator);
 
   return (
-    <article className="flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#10141F] p-4 transition-colors duration-200 hover:border-violet-500/35">
+    <article className="flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#10141F] p-3.5 transition-colors duration-200 hover:border-violet-500/35 sm:p-4">
       <div>
         <div className="flex items-center gap-3">
           <div
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#161D2F] font-display text-sm font-bold text-white"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#161D2F] font-display text-xs font-bold text-white sm:h-11 sm:w-11 sm:text-sm"
             style={{ boxShadow: `0 0 18px ${creator.accentHex}24` }}
           >
             {creator.initials}
@@ -154,12 +154,12 @@ export function CreatorCard({
           </div>
         </div>
 
-        <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-slate-300">
+        <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-slate-300 sm:mt-3">
           {creator.bio}
         </p>
       </div>
 
-      <div className="mt-4 space-y-3 border-t border-white/[0.06] pt-3">
+      <div className="mt-3 space-y-2.5 border-t border-white/[0.06] pt-2.5 sm:mt-4 sm:space-y-3 sm:pt-3">
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
           <a
             href={routeToPath({ page: 'game', slug: creator.primaryGameSlug })}
@@ -182,9 +182,9 @@ export function CreatorCard({
           <button
             type="button"
             onClick={() => onExploreCreator(creator.name)}
-            className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-violet-500/40 hover:bg-violet-600/15 hover:text-white"
+            className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-violet-500/40 hover:bg-violet-600/15 hover:text-white sm:min-h-[32px]"
           >
-            <User className="h-3.5 w-3.5" aria-hidden="true" />
+            <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">Videos</span>
           </button>
         </div>

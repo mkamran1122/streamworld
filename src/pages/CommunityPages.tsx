@@ -18,6 +18,7 @@ import {
   RefreshCw,
   Search,
   Send,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   User as UserIcon,
@@ -27,6 +28,7 @@ import {
   ReportContentModal,
   type ReportTargetPayload,
 } from '../components/ReportContentModal';
+import { SeoHead } from '../components/SeoHead';
 import { useAuth } from '../contexts/AuthContext';
 import { useEngagement } from '../contexts/EngagementContext';
 import {
@@ -113,11 +115,17 @@ function AuthorAvatar({
         ? 'h-7 w-7 text-[11px]'
         : 'h-9 w-9 text-xs';
 
+  const pixelDim = size === 'lg' ? 48 : size === 'sm' ? 28 : 36;
+
   if (avatarUrl && !imgError) {
     return (
       <img
         src={avatarUrl}
         alt={`${displayName} avatar`}
+        width={pixelDim}
+        height={pixelDim}
+        loading="lazy"
+        decoding="async"
         referrerPolicy="no-referrer"
         onError={() => setImgError(true)}
         className={`${dim} shrink-0 rounded-full border border-white/15 bg-[#090B10] object-cover`}
@@ -179,9 +187,9 @@ function PersonaProfileModal({
       aria-labelledby="persona-profile-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
     >
-      <div className="w-full max-w-md rounded-xl border border-white/15 bg-[#10141F] p-6 shadow-2xl">
+      <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-xl border border-white/15 bg-[#10141F] p-5 shadow-2xl sm:p-6">
         <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
-          <div className="flex items-center gap-3.5">
+          <div className="flex min-w-0 items-center gap-3.5">
             <AuthorAvatar
               avatarUrl={avatarUrl || persona.defaultAvatarUrl}
               displayName={displayName}
@@ -189,14 +197,14 @@ function PersonaProfileModal({
               initialsOverride={persona.avatarInitials}
               size="lg"
             />
-            <div>
+            <div className="min-w-0">
               <h2
                 id="persona-profile-title"
-                className="font-display text-lg font-bold text-white"
+                className="truncate font-display text-lg font-bold text-white"
               >
                 {displayName}
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="truncate text-xs text-slate-400">
                 @{persona.username} · {persona.primaryCategory}
               </p>
             </div>
@@ -206,7 +214,7 @@ function PersonaProfileModal({
             type="button"
             onClick={onClose}
             aria-label="Close community account details"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
@@ -235,11 +243,11 @@ function PersonaProfileModal({
           </div>
         </div>
 
-        <div className="mt-5 flex justify-end gap-2.5 border-t border-white/[0.08] pt-4">
+        <div className="mt-5 flex flex-col-reverse gap-2.5 border-t border-white/[0.08] pt-4 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08] sm:min-h-[38px] sm:w-auto"
           >
             Close
           </button>
@@ -249,7 +257,7 @@ function PersonaProfileModal({
               onFilterDiscussions(persona, displayName);
               onClose();
             }}
-            className="rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500"
+            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 sm:min-h-[38px] sm:w-auto"
           >
             View Discussions
           </button>
@@ -305,7 +313,7 @@ function BotTopicAttribution({
           <a
             href={post.sourceUrl}
             target="_blank"
-            rel="noopener noreferrer nofollow"
+            rel="ugc nofollow noopener noreferrer"
             className="inline-flex shrink-0 items-center gap-1 font-semibold text-violet-300 hover:text-violet-200 hover:underline"
           >
             <span>Read article</span>
@@ -383,6 +391,10 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
   const [reportTarget, setReportTarget] = useState<ReportTargetPayload | null>(null);
   const [personaProfileTarget, setPersonaProfileTarget] =
     useState<PersonaProfileTarget | null>(null);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  const mobileFilterCount =
+    (contributorFilter !== 'all' ? 1 : 0) + (gameSlug !== 'all' ? 1 : 0);
 
   const syncUrlParams = useCallback(
     (next: {
@@ -645,81 +657,145 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-6xl space-y-4 px-3.5 py-4 sm:space-y-8 sm:px-6 sm:py-10 lg:px-8">
       {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <MessageSquare className="h-5 w-5 text-violet-400" aria-hidden="true" />
-            <h1 className="font-display text-3xl font-bold tracking-tight text-white">
-              Community Hub
-            </h1>
+      <div className="space-y-1.5 sm:space-y-0">
+        <div className="flex items-center justify-between gap-2.5 sm:items-end sm:gap-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 sm:gap-2.5">
+              <MessageSquare className="h-4 w-4 shrink-0 text-violet-400 sm:h-5 sm:w-5" aria-hidden="true" />
+              <h1 className="sw-page-title truncate">
+                Community Hub
+              </h1>
+            </div>
+            <p className="hidden sm:mt-2 sm:block sm:max-w-2xl sm:text-sm sm:text-slate-400">
+              Discuss favorite games, share strategies, find teammates, and follow player
+              conversations across StreamWorld.
+            </p>
           </div>
-          <p className="mt-2 max-w-2xl text-sm text-slate-400">
-            Discuss favorite games, share strategies, find teammates, and follow player
-            conversations across StreamWorld.
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => void loadPosts(false)}
-            disabled={loading}
-            aria-label="Refresh discussions"
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-[#10141F] px-3.5 text-xs font-semibold text-slate-200 transition-colors hover:border-violet-500/40 hover:text-white disabled:opacity-50"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
-              aria-hidden="true"
-            />
-            Refresh
-          </button>
-          <button
-            type="button"
-            onClick={handleOpenCreateModal}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-4 text-xs font-semibold text-white transition-opacity hover:opacity-95"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Create Discussion
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+            <button
+              type="button"
+              onClick={() => void loadPosts(false)}
+              disabled={loading}
+              aria-label="Refresh discussions"
+              className="inline-flex h-9 w-9 items-center justify-center gap-2 rounded-lg border border-white/10 bg-[#10141F] text-xs font-semibold text-slate-200 transition-colors hover:border-violet-500/40 hover:text-white disabled:opacity-50 sm:h-10 sm:w-auto sm:px-3.5"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenCreateModal}
+              className="inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-3 text-xs font-semibold text-white transition-opacity hover:opacity-95 sm:h-10 sm:gap-2 sm:px-4"
+            >
+              <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
+              <span className="sm:hidden">New Post</span>
+              <span className="hidden sm:inline">Create Discussion</span>
+            </button>
+          </div>
         </div>
+        <p className="sw-page-subtitle line-clamp-2 sm:hidden">
+          Discuss favorite games, share strategies, and follow player conversations.
+        </p>
       </div>
 
       {/* Filters Bar */}
-      <div className="space-y-4 rounded-xl border border-white/[0.08] bg-[#10141F] p-4 sm:p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="space-y-2.5 rounded-xl border border-white/[0.08] bg-[#10141F] p-3 sm:space-y-4 sm:p-5">
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
+          {/* Search & Mobile Filter Toggle (top on mobile, right on desktop) */}
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2.5 lg:order-2">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1 sm:w-64">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500 sm:h-4 sm:w-4"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search discussions..."
+                  aria-label="Search community discussions"
+                  className="h-9 w-full rounded-lg border border-white/10 bg-[#090B10] pr-3 pl-8 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none sm:pl-9 sm:text-xs"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen((prev) => !prev)}
+                aria-expanded={mobileFiltersOpen}
+                className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors sm:hidden ${
+                  mobileFiltersOpen || mobileFilterCount > 0
+                    ? 'border-violet-500/50 bg-violet-600/15 text-violet-200'
+                    : 'border-white/10 bg-[#090B10] text-slate-300'
+                }`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Filters</span>
+                {mobileFilterCount > 0 && (
+                  <span className="tabular-nums rounded bg-violet-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                    {mobileFilterCount}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            <select
+              value={gameSlug}
+              onChange={(e) => {
+                const nextSlug = e.target.value;
+                setGameSlug(nextSlug);
+                syncUrlParams({ category, gameSlug: nextSlug, authorUid, authorName });
+              }}
+              aria-label="Filter discussions by game"
+              className={`${mobileFiltersOpen ? 'block' : 'hidden sm:block'} h-9 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs text-slate-200 focus:border-violet-500 focus:outline-none sm:w-auto`}
+            >
+              <option value="all">All 40 Games</option>
+              {games.map((g) => (
+                <option key={g.slug} value={g.slug}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {/* Sort & Contributor Tabs */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-2" role="group" aria-label="Sort discussions">
+          <div className="flex flex-wrap items-center gap-2 lg:order-1">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2" role="group" aria-label="Sort discussions">
               <button
                 type="button"
                 onClick={() => setSort('latest')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-[36px] sm:px-3.5 sm:py-2 sm:text-xs ${
                   sort === 'latest'
                     ? 'bg-violet-600 text-white'
                     : 'border border-white/10 bg-[#090B10] text-slate-300 hover:text-white'
                 }`}
               >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                Latest Discussions
+                <Sparkles className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+                <span className="sm:hidden">Latest</span>
+                <span className="hidden sm:inline">Latest Discussions</span>
               </button>
               <button
                 type="button"
                 onClick={() => setSort('trending')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-[36px] sm:px-3.5 sm:py-2 sm:text-xs ${
                   sort === 'trending'
                     ? 'bg-violet-600 text-white'
                     : 'border border-white/10 bg-[#090B10] text-slate-300 hover:text-white'
                 }`}
               >
-                <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                <Flame className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
                 Trending
               </button>
             </div>
 
             <div
-              className="flex items-center gap-1 rounded-lg border border-white/10 bg-[#090B10] p-1"
+              className={`${mobileFiltersOpen ? 'flex' : 'hidden sm:flex'} items-center gap-1 rounded-lg border border-white/10 bg-[#090B10] p-1`}
               role="group"
               aria-label="Filter by contributor type"
             >
@@ -734,7 +810,7 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
                   key={tab.id}
                   type="button"
                   onClick={() => setContributorFilter(tab.id)}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  className={`min-h-[30px] rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-[28px] ${
                     contributorFilter === tab.id
                       ? 'bg-white/15 text-white'
                       : 'text-slate-400 hover:text-white'
@@ -745,47 +821,11 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
               ))}
             </div>
           </div>
-
-          {/* Search & Game Filter */}
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-            <div className="relative flex-1 sm:w-64">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search discussions..."
-                aria-label="Search community discussions"
-                className="h-9 w-full rounded-lg border border-white/10 bg-[#090B10] pr-3 pl-9 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
-              />
-            </div>
-
-            <select
-              value={gameSlug}
-              onChange={(e) => {
-                const nextSlug = e.target.value;
-                setGameSlug(nextSlug);
-                syncUrlParams({ category, gameSlug: nextSlug, authorUid, authorName });
-              }}
-              aria-label="Filter discussions by game"
-              className="h-9 rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs text-slate-200 focus:border-violet-500 focus:outline-none"
-            >
-              <option value="all">All 40 Games</option>
-              {games.map((g) => (
-                <option key={g.slug} value={g.slug}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-          </div>
         </div>
 
         {/* Category Filter Tabs */}
         <div
-          className="flex flex-wrap gap-2 border-t border-white/[0.06] pt-3"
+          className="-mx-3 flex gap-1.5 overflow-x-auto no-scrollbar border-t border-white/[0.06] px-3 pt-2.5 pb-0.5 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pt-3 sm:pb-0"
           role="group"
           aria-label="Filter discussions by category"
         >
@@ -795,7 +835,7 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
               setCategory('all');
               syncUrlParams({ category: 'all', gameSlug, authorUid, authorName });
             }}
-            className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+            className={`inline-flex min-h-[32px] shrink-0 items-center whitespace-nowrap rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors sm:min-h-[34px] sm:px-3 sm:py-1.5 sm:text-xs ${
               category === 'all'
                 ? 'border-violet-500/60 bg-violet-600/20 text-white'
                 : 'border-white/10 bg-[#090B10] text-slate-300 hover:border-white/20 hover:text-white'
@@ -811,7 +851,7 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
                 setCategory(cat);
                 syncUrlParams({ category: cat, gameSlug, authorUid, authorName });
               }}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`inline-flex min-h-[32px] shrink-0 items-center whitespace-nowrap rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors sm:min-h-[34px] sm:px-3 sm:py-1.5 sm:text-xs ${
                 category === cat
                   ? 'border-violet-500/60 bg-violet-600/20 text-white'
                   : 'border-white/10 bg-[#090B10] text-slate-300 hover:border-white/20 hover:text-white'
@@ -886,16 +926,16 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
 
       {/* Discussions List */}
       {loading ? (
-        <div className="space-y-4">
+        <div className="space-y-3 sm:space-y-4">
           {[0, 1, 2, 3].map((idx) => (
             <div
               key={idx}
-              className="h-40 animate-pulse rounded-xl border border-white/[0.08] bg-[#10141F]"
+              className="h-32 animate-pulse rounded-xl border border-white/[0.08] bg-[#10141F] sm:h-40"
             />
           ))}
         </div>
       ) : visiblePosts.length > 0 ? (
-        <div className="space-y-4">
+        <div className="space-y-3 sm:space-y-4">
           <h2 className="sr-only">Community Discussions</h2>
           {visiblePosts.map((post) => {
             const isAuthor = Boolean(user?.uid && post.authorUid === user.uid);
@@ -907,10 +947,10 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
             return (
               <article
                 key={post.id}
-                className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5 transition-colors hover:border-white/15"
+                className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3.5 transition-colors hover:border-white/15 sm:p-5"
               >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-2.5 sm:gap-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
                     {post.isBot && persona ? (
                       <button
                         type="button"
@@ -1025,7 +1065,7 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
                   )}
                 </div>
 
-                <h3 className="mt-4 font-display text-lg font-bold text-white">
+                <h3 className="mt-2.5 font-display text-base font-bold leading-snug text-white sm:mt-4 sm:text-lg">
                   <a
                     href={routeToPath({ page: 'communityPost', postId: post.postId })}
                     onClick={(e) => {
@@ -1038,19 +1078,19 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
                   </a>
                 </h3>
 
-                <p className="mt-2 line-clamp-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-300">
+                <p className="mt-1.5 line-clamp-2 whitespace-pre-wrap text-xs leading-relaxed text-slate-300 sm:mt-2 sm:line-clamp-3 sm:text-sm">
                   {post.body}
                 </p>
 
                 <BotTopicAttribution post={post} compact />
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-3.5">
-                  <div className="flex flex-wrap items-center gap-2">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 sm:mt-4 sm:gap-3 sm:pt-3.5">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <button
                       type="button"
                       onClick={() => void handleToggleLike(post)}
                       aria-pressed={liked}
-                      className={`tabular-nums inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      className={`tabular-nums inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors sm:min-h-[32px] sm:px-3 sm:py-1.5 ${
                         liked
                           ? 'border-rose-500/40 bg-rose-500/15 text-rose-200'
                           : 'border-white/10 bg-[#090B10] text-slate-300 hover:border-white/20 hover:text-white'
@@ -1069,23 +1109,24 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
                         e.preventDefault();
                         onNavigate({ page: 'communityPost', postId: post.postId });
                       }}
-                      className="tabular-nums inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#090B10] px-3 py-1.5 text-xs font-semibold text-slate-300 transition-colors hover:border-violet-500/40 hover:text-white"
+                      className="tabular-nums inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-white/10 bg-[#090B10] px-2.5 py-1 text-xs font-semibold text-slate-300 transition-colors hover:border-violet-500/40 hover:text-white sm:min-h-[32px] sm:px-3 sm:py-1.5"
                     >
                       <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>
+                      <span className="sm:hidden">{post.commentCount}</span>
+                      <span className="hidden sm:inline">
                         {post.commentCount}{' '}
                         {post.commentCount === 1 ? 'Comment' : 'Comments'}
                       </span>
                     </a>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     {isAuthor ? (
                       <>
                         <button
                           type="button"
                           onClick={() => handleOpenEditModal(post)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/[0.08]"
+                          className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-white/[0.08] sm:min-h-[32px] sm:py-1.5"
                         >
                           <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
                           Edit
@@ -1093,7 +1134,7 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
                         <button
                           type="button"
                           onClick={() => handleRequestDeletePost(post)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-medium text-rose-200 hover:bg-rose-500/20"
+                          className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-200 hover:bg-rose-500/20 sm:min-h-[32px] sm:py-1.5"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           Delete
@@ -1115,10 +1156,10 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
                             targetPreview: post.title,
                           });
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:border-rose-500/30 hover:text-rose-200"
+                        className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-slate-300 hover:border-rose-500/30 hover:text-rose-200 sm:min-h-[32px] sm:py-1.5"
                       >
                         <Flag className="h-3.5 w-3.5" aria-hidden="true" />
-                        Report
+                        <span className="hidden sm:inline">Report</span>
                       </button>
                     )}
                     <a
@@ -1127,9 +1168,10 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
                         e.preventDefault();
                         onNavigate({ page: 'communityPost', postId: post.postId });
                       }}
-                      className="rounded-lg bg-violet-600/90 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500"
+                      className="inline-flex min-h-[34px] items-center rounded-lg bg-violet-600/90 px-2.5 py-1 text-xs font-semibold text-white hover:bg-violet-500 sm:min-h-[32px] sm:px-3 sm:py-1.5"
                     >
-                      Open Discussion
+                      <span className="sm:hidden">Open</span>
+                      <span className="hidden sm:inline">Open Discussion</span>
                     </a>
                   </div>
                 </div>
@@ -1152,7 +1194,7 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
           )}
         </div>
       ) : (
-        <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-10 text-center">
+        <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-6 text-center sm:p-10">
           <MessageSquare className="mx-auto h-9 w-9 text-slate-500" aria-hidden="true" />
           <h2 className="mt-4 font-display text-lg font-bold text-white">
             No discussions found yet
@@ -1208,7 +1250,7 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
           aria-labelledby="discussion-form-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl border border-white/15 bg-[#10141F] p-6 shadow-2xl">
+          <div className="max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-xl border border-white/15 bg-[#10141F] p-5 shadow-2xl sm:p-6">
             <div className="flex items-start justify-between gap-3 border-b border-white/[0.08] pb-4">
               <div>
                 <h2
@@ -1227,7 +1269,7 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
                 type="button"
                 onClick={() => setPostForm(null)}
                 aria-label="Close discussion editor"
-                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -1350,19 +1392,19 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
                 />
               </div>
 
-              <div className="flex justify-end gap-2.5 border-t border-white/[0.08] pt-4">
+              <div className="flex flex-col-reverse gap-2.5 border-t border-white/[0.08] pt-4 sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   disabled={formSubmitting}
                   onClick={() => setPostForm(null)}
-                  className="rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08] sm:min-h-[38px] sm:w-auto"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={formSubmitting}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-5 py-2 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-50"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-5 py-2 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-50 sm:min-h-[38px] sm:w-auto"
                 >
                   {formSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   {postForm.mode === 'create' ? 'Publish Discussion' : 'Save Changes'}
@@ -1381,7 +1423,7 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
           aria-labelledby="delete-post-confirm-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-sm rounded-xl border border-white/15 bg-[#10141F] p-6 shadow-2xl">
+          <div className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-xl border border-white/15 bg-[#10141F] p-5 shadow-2xl sm:p-6">
             <h2
               id="delete-post-confirm-title"
               className="font-display text-base font-bold text-white"
@@ -1391,12 +1433,12 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
             <p className="mt-2 text-xs leading-relaxed text-slate-300">
               {deleteConfirm.description}
             </p>
-            <div className="mt-5 flex justify-end gap-2.5">
+            <div className="mt-5 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 disabled={deleteBusy}
                 onClick={() => setDeleteConfirm(null)}
-                className="rounded-lg border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+                className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08] sm:min-h-[38px] sm:w-auto"
               >
                 Cancel
               </button>
@@ -1415,7 +1457,7 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
                     setDeleteBusy(false);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-50 sm:min-h-[38px] sm:w-auto"
               >
                 {deleteBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 Delete
@@ -1506,10 +1548,6 @@ export function CommunityPostDetailPage({
         setComments([]);
         setPostLiked(false);
         return;
-      }
-
-      if (typeof document !== 'undefined') {
-        document.title = `${loadedPost.title} | StreamWorld Community`;
       }
 
       const commentsPage = await fetchPostCommentsPage({ postId, pageSize: 25 });
@@ -1815,36 +1853,48 @@ export function CommunityPostDetailPage({
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-4xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
-        <div className="h-56 animate-pulse rounded-xl border border-white/[0.08] bg-[#10141F]" />
-        <div className="h-44 animate-pulse rounded-xl border border-white/[0.08] bg-[#10141F]" />
-      </div>
+      <>
+        <SeoHead
+          route={{ page: 'communityPost', postId }}
+          context={{ communityPost: { loading: true } }}
+        />
+        <div className="mx-auto max-w-4xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-10 lg:px-8">
+          <div className="h-44 animate-pulse rounded-xl border border-white/[0.08] bg-[#10141F] sm:h-56" />
+          <div className="h-36 animate-pulse rounded-xl border border-white/[0.08] bg-[#10141F] sm:h-44" />
+        </div>
+      </>
     );
   }
 
   if (!post) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-16 text-center sm:px-6">
-        <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-8">
-          <MessageSquare className="mx-auto h-9 w-9 text-slate-500" aria-hidden="true" />
-          <h1 className="mt-4 font-display text-2xl font-bold text-white">
-            Discussion unavailable
-          </h1>
-          <p className="mt-2 text-sm text-slate-400">
-            This community discussion may have been deleted or removed by moderation.
-          </p>
-          <a
-            href={routeToPath({ page: 'community' })}
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigate({ page: 'community' });
-            }}
-            className="mt-6 inline-block rounded-lg bg-violet-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-violet-500"
-          >
-            Back to Community Hub
-          </a>
+      <>
+        <SeoHead
+          route={{ page: 'communityPost', postId }}
+          context={{ communityPost: { loading: false, notFound: true, post: null } }}
+        />
+        <div className="mx-auto max-w-xl px-3.5 py-10 text-center sm:px-6 sm:py-16">
+          <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5 sm:p-8">
+            <MessageSquare className="mx-auto h-9 w-9 text-slate-500" aria-hidden="true" />
+            <h1 className="mt-3 font-display text-xl font-bold text-white sm:mt-4 sm:text-2xl">
+              Discussion unavailable
+            </h1>
+            <p className="mt-1.5 text-xs text-slate-400 sm:mt-2 sm:text-sm">
+              This community discussion may have been deleted or removed by moderation.
+            </p>
+            <a
+              href={routeToPath({ page: 'community' })}
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigate({ page: 'community' });
+              }}
+              className="mt-5 inline-block rounded-lg bg-violet-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-violet-500 sm:mt-6"
+            >
+              Back to Community Hub
+            </a>
+          </div>
         </div>
-      </div>
+      </>
     );
   }
 
@@ -1861,12 +1911,12 @@ export function CommunityPostDetailPage({
     return (
       <article
         key={comment.commentId}
-        className={`rounded-xl border border-white/[0.07] p-4 ${
-          isReply ? 'ml-6 bg-[#090B10]/90 sm:ml-10' : 'bg-[#090B10]/60'
+        className={`rounded-xl border border-white/[0.07] p-3 sm:p-4 ${
+          isReply ? 'ml-3 bg-[#090B10]/90 sm:ml-8' : 'bg-[#090B10]/60'
         }`}
       >
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
             {comment.isBot && commentPersona ? (
               <button
                 type="button"
@@ -1976,7 +2026,7 @@ export function CommunityPostDetailPage({
             </div>
           </form>
         ) : (
-          <p className="mt-2.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200">
+          <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-200 sm:mt-2.5 sm:text-sm">
             {comment.body}
           </p>
         )}
@@ -1986,7 +2036,7 @@ export function CommunityPostDetailPage({
             type="button"
             onClick={() => void handleToggleCommentLike(comment)}
             aria-pressed={liked}
-            className={`tabular-nums inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+            className={`tabular-nums inline-flex min-h-[36px] items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-[28px] ${
               liked
                 ? 'border-rose-500/40 bg-rose-500/15 text-rose-200'
                 : 'border-white/10 bg-[#10141F] text-slate-300 hover:text-white'
@@ -2012,7 +2062,7 @@ export function CommunityPostDetailPage({
                   prev === comment.commentId ? null : comment.commentId
                 );
               }}
-              className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#10141F] px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:text-white"
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-white/10 bg-[#10141F] px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:text-white sm:min-h-[28px]"
             >
               <CornerDownRight className="h-3 w-3" aria-hidden="true" />
               Reply
@@ -2027,7 +2077,7 @@ export function CommunityPostDetailPage({
                   setEditingCommentId(comment.commentId);
                   setEditingCommentBody(comment.body);
                 }}
-                className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-[11px] text-slate-300 hover:text-white"
+                className="inline-flex min-h-[36px] items-center rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] text-slate-300 hover:text-white sm:min-h-[28px] sm:px-2"
               >
                 Edit
               </button>
@@ -2051,7 +2101,7 @@ export function CommunityPostDetailPage({
                     },
                   })
                 }
-                className="rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-1 text-[11px] text-rose-200 hover:bg-rose-500/20"
+                className="inline-flex min-h-[36px] items-center rounded-md border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-[11px] text-rose-200 hover:bg-rose-500/20 sm:min-h-[28px] sm:px-2"
               >
                 Delete
               </button>
@@ -2073,7 +2123,7 @@ export function CommunityPostDetailPage({
                   targetPreview: comment.body,
                 });
               }}
-              className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-[11px] text-slate-300 hover:border-rose-500/30 hover:text-rose-200"
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] text-slate-300 hover:border-rose-500/30 hover:text-rose-200 sm:min-h-[28px] sm:px-2"
             >
               <Flag className="h-3 w-3" aria-hidden="true" />
               Report
@@ -2119,16 +2169,26 @@ export function CommunityPostDetailPage({
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-4xl space-y-4 px-3.5 py-4 sm:space-y-8 sm:px-6 sm:py-10 lg:px-8">
+      <SeoHead
+        route={{ page: 'communityPost', postId }}
+        context={{
+          communityPost: {
+            loading: false,
+            notFound: post.status !== 'published',
+            post,
+          },
+        }}
+      />
       <a
         href={routeToPath({ page: 'community' })}
         onClick={(e) => {
           e.preventDefault();
           onNavigate({ page: 'community' });
         }}
-        className="inline-flex items-center gap-2 text-sm font-medium text-slate-400 transition-colors hover:text-white"
+        className="inline-flex min-h-[34px] items-center gap-1.5 text-xs font-medium text-slate-400 transition-colors hover:text-white sm:min-h-[40px] sm:gap-2 sm:text-sm"
       >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        <ArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
         Back to Community Hub
       </a>
 
@@ -2157,9 +2217,9 @@ export function CommunityPostDetailPage({
       )}
 
       {/* Full Discussion Article */}
-      <article className="rounded-xl border border-white/[0.08] bg-[#10141F] p-6 sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
+      <article className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3.5 sm:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-2.5 sm:gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
             {(() => {
               const postPersona = post.isBot
                 ? resolveBotPersonaInfo(post.botId, post.authorUid)
@@ -2259,30 +2319,30 @@ export function CommunityPostDetailPage({
           )}
         </div>
 
-        <h1 className="mt-5 font-display text-2xl font-bold text-white sm:text-3xl">
+        <h1 className="mt-3 font-display text-lg font-bold leading-snug text-white sm:mt-5 sm:text-3xl">
           {post.title}
         </h1>
 
-        <div className="mt-4 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200">
+        <div className="mt-2.5 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-200 sm:mt-4 sm:text-sm">
           {post.body}
         </div>
 
         <BotTopicAttribution post={post} />
 
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
-          <div className="flex items-center gap-3">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-white/[0.08] pt-3 sm:mt-6 sm:gap-3 sm:pt-4">
+          <div className="flex items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => void handleTogglePostLike()}
               aria-pressed={postLiked}
-              className={`tabular-nums inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors ${
+              className={`tabular-nums inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors sm:min-h-[34px] sm:px-3.5 sm:py-2 ${
                 postLiked
                   ? 'border-rose-500/40 bg-rose-500/15 text-rose-200'
                   : 'border-white/10 bg-[#090B10] text-slate-300 hover:text-white'
               }`}
             >
               <Heart
-                className={`h-4 w-4 ${postLiked ? 'fill-current' : ''}`}
+                className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${postLiked ? 'fill-current' : ''}`}
                 aria-hidden="true"
               />
               <span>
@@ -2291,7 +2351,7 @@ export function CommunityPostDetailPage({
             </button>
 
             <span className="tabular-nums inline-flex items-center gap-1.5 text-xs text-slate-400">
-              <MessageSquare className="h-4 w-4" aria-hidden="true" />
+              <MessageSquare className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
               {post.commentCount} {post.commentCount === 1 ? 'Comment' : 'Comments'}
             </span>
           </div>
@@ -2308,7 +2368,7 @@ export function CommunityPostDetailPage({
                     setEditPostGameSlug(post.gameSlug);
                     setEditPostOpen(true);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/[0.08] sm:min-h-[34px]"
                 >
                   <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
                   Edit
@@ -2325,7 +2385,7 @@ export function CommunityPostDetailPage({
                       },
                     })
                   }
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/20"
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 sm:min-h-[34px]"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   Delete
@@ -2347,7 +2407,7 @@ export function CommunityPostDetailPage({
                     targetPreview: post.title,
                   });
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-slate-300 hover:border-rose-500/30 hover:text-rose-200"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-slate-300 hover:border-rose-500/30 hover:text-rose-200 sm:min-h-[34px]"
               >
                 <Flag className="h-3.5 w-3.5" aria-hidden="true" />
                 Report
@@ -2358,8 +2418,8 @@ export function CommunityPostDetailPage({
       </article>
 
       {/* Comments & 1-Level Replies */}
-      <section className="rounded-xl border border-white/[0.08] bg-[#10141F] p-6">
-        <h2 className="font-display text-lg font-bold text-white">
+      <section className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3.5 sm:p-6">
+        <h2 className="font-display text-base font-bold text-white sm:text-lg">
           Comments ({post.commentCount})
         </h2>
 
@@ -2458,7 +2518,7 @@ export function CommunityPostDetailPage({
           aria-labelledby="edit-thread-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl border border-white/15 bg-[#10141F] p-6 shadow-2xl">
+          <div className="max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-xl border border-white/15 bg-[#10141F] p-5 shadow-2xl sm:p-6">
             <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
               <h2
                 id="edit-thread-title"
@@ -2470,7 +2530,7 @@ export function CommunityPostDetailPage({
                 type="button"
                 onClick={() => setEditPostOpen(false)}
                 aria-label="Close edit modal"
-                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2560,18 +2620,18 @@ export function CommunityPostDetailPage({
                 />
               </div>
 
-              <div className="flex justify-end gap-2.5 border-t border-white/[0.08] pt-4">
+              <div className="flex flex-col-reverse gap-2.5 border-t border-white/[0.08] pt-4 sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   onClick={() => setEditPostOpen(false)}
-                  className="rounded-lg border border-white/15 px-4 py-2 text-xs font-semibold text-slate-200"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-white/15 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.06] sm:min-h-[38px] sm:w-auto"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingPost}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-50 sm:min-h-[38px] sm:w-auto"
                 >
                   {savingPost && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   Save Changes
@@ -2590,7 +2650,7 @@ export function CommunityPostDetailPage({
           aria-labelledby="delete-confirm-detail-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-sm rounded-xl border border-white/15 bg-[#10141F] p-6 shadow-2xl">
+          <div className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-xl border border-white/15 bg-[#10141F] p-5 shadow-2xl sm:p-6">
             <h2
               id="delete-confirm-detail-title"
               className="font-display text-base font-bold text-white"
@@ -2600,12 +2660,12 @@ export function CommunityPostDetailPage({
             <p className="mt-2 text-xs leading-relaxed text-slate-300">
               {deleteConfirm.description}
             </p>
-            <div className="mt-5 flex justify-end gap-2.5">
+            <div className="mt-5 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
               <button
                 type="button"
                 disabled={deleteBusy}
                 onClick={() => setDeleteConfirm(null)}
-                className="rounded-lg border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+                className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08] sm:min-h-[38px] sm:w-auto"
               >
                 Cancel
               </button>
@@ -2624,7 +2684,7 @@ export function CommunityPostDetailPage({
                     setDeleteBusy(false);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-50 sm:min-h-[38px] sm:w-auto"
               >
                 {deleteBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 Delete

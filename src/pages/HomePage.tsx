@@ -103,7 +103,7 @@ export function HomePage({
     allCatalogItems.filter((item) => item.countryCode === code).length;
 
   return (
-    <div className="space-y-16 pb-8">
+    <div className="space-y-7 pb-6 sm:space-y-16 sm:pb-8">
       {/* 1. Hero Section */}
       <section className="relative overflow-hidden border-b border-white/[0.08] bg-[#0B0E16]">
         <div
@@ -115,34 +115,34 @@ export function HomePage({
           className="pointer-events-none absolute right-1/4 -bottom-24 h-80 w-80 rounded-full bg-blue-600/10 blur-3xl"
         />
 
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-          <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-10">
+        <div className="mx-auto max-w-7xl px-3.5 py-4 sm:px-6 sm:py-12 lg:px-8 lg:py-16">
+          <div className="grid grid-cols-1 items-stretch gap-4 sm:gap-8 lg:grid-cols-12 lg:gap-10">
             <div className="flex flex-col justify-center lg:col-span-6">
-              <p className="text-xs font-medium tracking-wide text-violet-300">
+              <p className="hidden text-xs font-medium tracking-wide text-violet-300 sm:block">
                 One Platform. Every Game. Live Around the World.
               </p>
 
-              <h1 className="mt-3 max-w-xl text-balance font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">
+              <h1 className="max-w-xl text-balance font-display text-xl font-bold tracking-tight text-white sm:mt-3 sm:text-4xl lg:text-5xl">
                 Discover Gaming. Watch What&apos;s Live.
               </h1>
 
-              <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-300">
+              <p className="mt-1.5 line-clamp-2 max-w-xl text-xs leading-snug text-slate-300 sm:mt-4 sm:line-clamp-none sm:text-base sm:leading-relaxed">
                 Explore global gaming livestreams, recent stream replays, trending
                 videos, and regional creator communities across 40 major titles—organized
                 cleanly by game, country, and language.
               </p>
 
-              <div className="mt-7 flex flex-wrap items-center gap-3">
+              <div className="mt-3.5 grid grid-cols-2 gap-2 sm:mt-7 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
                 <a
                   href={routeToPath({ page: 'live' })}
                   onClick={(e) => {
                     e.preventDefault();
                     onNavigate({ page: 'live' });
                   }}
-                  className="inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-5 text-sm font-semibold text-white transition-opacity duration-150 hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+                  className="inline-flex min-h-[40px] w-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-2.5 text-xs font-semibold text-white transition-opacity duration-150 hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 sm:min-h-[44px] sm:w-auto sm:gap-2 sm:px-5 sm:text-sm"
                 >
-                  <Radio className="h-4 w-4" aria-hidden="true" />
-                  Explore Live Streams
+                  <Radio className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
+                  <span>Explore Live Streams</span>
                 </a>
 
                 <a
@@ -151,17 +151,17 @@ export function HomePage({
                     e.preventDefault();
                     onNavigate({ page: 'videos' });
                   }}
-                  className="inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-white/15 bg-white/[0.04] px-5 text-sm font-semibold text-slate-100 transition-colors duration-150 hover:border-white/25 hover:bg-white/[0.08]"
+                  className="inline-flex min-h-[40px] w-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-white/15 bg-white/[0.04] px-2.5 text-xs font-semibold text-slate-100 transition-colors duration-150 hover:border-white/25 hover:bg-white/[0.08] sm:min-h-[44px] sm:w-auto sm:gap-2 sm:px-5 sm:text-sm"
                 >
-                  Watch Videos
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <span>Watch Videos</span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" aria-hidden="true" />
                 </a>
               </div>
             </div>
 
             {/* Hero 16:9 Showcase Visual */}
             <div className="lg:col-span-6">
-              <div className="relative h-full min-h-[260px] overflow-hidden rounded-xl border border-white/10 bg-[#10141F]">
+              <div className="relative aspect-[16/9] min-h-[168px] overflow-hidden rounded-xl border border-white/10 bg-[#10141F] sm:aspect-auto sm:h-full sm:min-h-[260px]">
                 <ArtworkMedia
                   src={
                     spotlightStream
@@ -182,16 +182,16 @@ export function HomePage({
                 />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090B10]/90 via-black/25 to-transparent"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090B10]/95 via-[#090B10]/45 to-transparent"
                 />
-                <div className="absolute right-4 bottom-4 left-4 flex flex-wrap items-end justify-between gap-3">
+                <div className="absolute right-3 bottom-3 left-3 flex flex-row items-end justify-between gap-2 sm:right-4 sm:bottom-4 sm:left-4 sm:gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-violet-300">
+                    <p className="truncate text-[11px] font-medium text-violet-300 sm:text-xs">
                       {spotlightStream
                         ? `Live Spotlight · ${spotlightStream.gameCategory}`
                         : 'Global Live Gaming Discovery'}
                     </p>
-                    <p className="mt-0.5 line-clamp-1 font-display text-base font-semibold text-white">
+                    <p className="mt-0.5 line-clamp-1 font-display text-sm font-semibold text-white sm:text-base">
                       {spotlightStream
                         ? spotlightStream.title
                         : 'Watch active gaming broadcasts and creator highlights'}
@@ -204,7 +204,7 @@ export function HomePage({
                         e.preventDefault();
                         onWatch(spotlightStream.videoId);
                       }}
-                      className="shrink-0 whitespace-nowrap rounded-lg bg-white px-3.5 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-slate-200"
+                      className="inline-flex min-h-[34px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-950 transition-colors hover:bg-slate-200 sm:min-h-[38px] sm:px-3.5 sm:py-2"
                     >
                       Watch Stream
                     </a>
@@ -215,9 +215,9 @@ export function HomePage({
                         e.preventDefault();
                         onNavigate({ page: 'live' });
                       }}
-                      className="shrink-0 whitespace-nowrap rounded-lg bg-white px-3.5 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-slate-200"
+                      className="inline-flex min-h-[34px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-950 transition-colors hover:bg-slate-200 sm:min-h-[38px] sm:px-3.5 sm:py-2"
                     >
-                      Browse Live Streams
+                      Browse Live
                     </a>
                   )}
                 </div>
@@ -227,7 +227,7 @@ export function HomePage({
         </div>
       </section>
 
-      <div className="mx-auto max-w-7xl space-y-16 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-7 px-3.5 sm:space-y-16 sm:px-6 lg:px-8">
         {user && personalizedFeed && (
           <section aria-labelledby="home-for-you-heading">
             <SectionHeader
@@ -244,7 +244,7 @@ export function HomePage({
               onAction={() => onNavigate({ page: 'feed' })}
             />
 
-            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-3.5 grid grid-cols-1 gap-3.5 sm:mt-6 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
               {personalizedFeed.liveFromFollowed.slice(0, 2).map((stream) => (
                 <LiveStreamCard
                   key={`fy-live-${stream.id}`}
@@ -279,9 +279,9 @@ export function HomePage({
             onAction={() => onNavigate({ page: 'live' })}
           />
 
-          <div className="mt-6">
+          <div className="mt-3.5 sm:mt-6">
             {liveState.loading ? (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
                 {[0, 1, 2, 3].map((idx) => (
                   <LiveStreamCardSkeleton key={idx} />
                 ))}
@@ -292,7 +292,7 @@ export function HomePage({
                 onRetry={() => void liveState.refresh()}
               />
             ) : featuredLiveStreams.length > 0 ? (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
                 {featuredLiveStreams.map((stream) => (
                   <LiveStreamCard
                     key={stream.id}
@@ -303,11 +303,11 @@ export function HomePage({
                 ))}
               </div>
             ) : (
-              <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-8 text-center">
-                <p className="font-display text-base font-semibold text-white">
+              <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5 text-center sm:p-8">
+                <p className="font-display text-sm font-semibold text-white sm:text-base">
                   No live streams are currently on air
                 </p>
-                <p className="mt-1 text-sm text-slate-400">
+                <p className="mt-1 text-xs text-slate-400 sm:text-sm">
                   Check back soon or browse recent stream replays in the Videos section.
                 </p>
               </div>
@@ -327,15 +327,15 @@ export function HomePage({
             onAction={() => onNavigate({ page: 'videos' })}
           />
 
-          <div className="mt-6">
+          <div className="mt-3.5 sm:mt-6">
             {videosState.loading && trendingVideos.length === 0 ? (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
                 {[0, 1, 2, 3].map((idx) => (
                   <LiveStreamCardSkeleton key={idx} />
                 ))}
               </div>
             ) : trendingVideos.length > 0 ? (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
                 {trendingVideos.map((video) => (
                   <VideoCard
                     key={video.id}
@@ -346,11 +346,11 @@ export function HomePage({
                 ))}
               </div>
             ) : (
-              <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-8 text-center">
-                <p className="font-display text-base font-semibold text-white">
+              <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5 text-center sm:p-8">
+                <p className="font-display text-sm font-semibold text-white sm:text-base">
                   No gaming videos available yet
                 </p>
-                <p className="mt-1 text-sm text-slate-400">
+                <p className="mt-1 text-xs text-slate-400 sm:text-sm">
                   Ended livestreams and new highlights will appear here automatically.
                 </p>
               </div>
@@ -369,7 +369,7 @@ export function HomePage({
             actionHref={routeToPath({ page: 'games' })}
             onAction={() => onSelectGameCategory('All')}
           />
-          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-3.5 grid grid-cols-1 gap-3.5 sm:mt-6 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
             {popularGames.map((game: GameCategory) => (
               <GameCard
                 key={game.id}
@@ -395,9 +395,9 @@ export function HomePage({
             onAction={() => onNavigate({ page: 'live' })}
           />
 
-          <div className="mt-6">
+          <div className="mt-3.5 sm:mt-6">
             {liveState.loading ? (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
                 {[0, 1, 2, 3].map((idx) => (
                   <LiveStreamCardSkeleton key={idx} />
                 ))}
@@ -408,7 +408,7 @@ export function HomePage({
                 onRetry={() => void liveState.refresh()}
               />
             ) : recentlyDiscoveredStreams.length > 0 ? (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
                 {recentlyDiscoveredStreams.map((stream) => (
                   <LiveStreamCard
                     key={stream.id}
@@ -419,11 +419,11 @@ export function HomePage({
                 ))}
               </div>
             ) : (
-              <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-8 text-center">
-                <p className="font-display text-base font-semibold text-white">
+              <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-5 text-center sm:p-8">
+                <p className="font-display text-sm font-semibold text-white sm:text-base">
                   No recently started streams right now
                 </p>
-                <p className="mt-1 text-sm text-slate-400">
+                <p className="mt-1 text-xs text-slate-400 sm:text-sm">
                   Check back shortly for newly launched gaming broadcasts.
                 </p>
               </div>
@@ -442,7 +442,7 @@ export function HomePage({
             actionHref={routeToPath({ page: 'games' })}
             onAction={() => onSelectGameCategory('All')}
           />
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:mt-6 sm:gap-3 md:grid-cols-4">
             {GAME_DISCOVERY_CATEGORIES.map((category) => {
               const matchingGames = allGames.filter((g) =>
                 g.categories.includes(category)
@@ -490,7 +490,7 @@ export function HomePage({
             actionHref={routeToPath({ page: 'countries' })}
             onAction={() => onNavigate({ page: 'countries' })}
           />
-          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-3.5 grid grid-cols-1 gap-3 sm:mt-6 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
             {countries.map((country) => (
               <CountryCard
                 key={country.code}
@@ -513,7 +513,7 @@ export function HomePage({
             actionHref={routeToPath({ page: 'creators' })}
             onAction={() => onNavigate({ page: 'creators' })}
           />
-          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-3.5 grid grid-cols-1 gap-3.5 sm:mt-6 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
             {creators.map((creator) => (
               <CreatorCard
                 key={creator.id}
@@ -549,15 +549,17 @@ function SectionHeader({
   onAction,
 }: SectionHeaderProps) {
   return (
-    <div className="flex flex-col justify-between gap-3 border-b border-white/[0.07] pb-4 sm:flex-row sm:items-end">
-      <div>
+    <div className="flex items-start justify-between gap-2 border-b border-white/[0.07] pb-2.5 sm:items-end sm:gap-3 sm:pb-4">
+      <div className="min-w-0">
         <div className="flex items-center gap-2">
           {icon}
-          <h2 id={id} className="font-display text-xl font-bold text-white sm:text-2xl">
+          <h2 id={id} className="truncate font-display text-base font-bold text-white sm:text-2xl">
             {title}
           </h2>
         </div>
-        <p className="mt-1 text-sm text-slate-400">{subtitle}</p>
+        <p className="mt-0.5 line-clamp-1 text-xs text-slate-400 sm:mt-1 sm:line-clamp-none sm:text-sm">
+          {subtitle}
+        </p>
       </div>
 
       <a
@@ -566,10 +568,10 @@ function SectionHeader({
           e.preventDefault();
           onAction();
         }}
-        className="inline-flex shrink-0 items-center gap-1.5 self-start whitespace-nowrap text-sm font-medium text-violet-300 transition-colors hover:text-violet-200 sm:self-auto"
+        className="inline-flex min-h-[32px] shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-violet-300 transition-colors hover:text-violet-200 sm:min-h-[36px] sm:gap-1.5 sm:text-sm"
       >
         {actionLabel}
-        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
       </a>
     </div>
   );

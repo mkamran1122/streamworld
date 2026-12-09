@@ -2,11 +2,13 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /_/
+Disallow: /admin
 Disallow: /admin/
 Disallow: /internal/
 Disallow: /debug/
 Disallow: /login
 Disallow: /signup
+Disallow: /register
 Disallow: /forgot-password
 Disallow: /profile
 Disallow: /account
@@ -14,6 +16,6 @@ Disallow: /feed
 Disallow: /notifications
 Disallow: /__watch_shell.html
 Disallow: /__profile_shell.html
+Disallow: /__community_shell.html
 
-# Set VITE_SITE_URL during production build to emit an absolute Sitemap URL automatically.
-Sitemap: /sitemap.xml
+Sitemap: https://streamworld-700b6.web.app/sitemap.xml

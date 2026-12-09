@@ -1,10 +1,15 @@
 import { useEffect } from 'react';
 import type { PageRoute } from '../types';
-import { buildSeoMetadata, type WatchSeoContext } from '../utils/seo';
+import {
+  buildSeoMetadata,
+  type SeoContext,
+  type WatchSeoContext,
+} from '../utils/seo';
 
 interface SeoHeadProps {
   route: PageRoute;
   watchContext?: WatchSeoContext;
+  context?: SeoContext;
 }
 
 function upsertMetaTag(
@@ -12,9 +17,13 @@ function upsertMetaTag(
   attrValue: string,
   content: string
 ): void {
-  let tag = document.head.querySelector<HTMLMetaElement>(
+  const matches = document.head.querySelectorAll<HTMLMetaElement>(
     `meta[${attrName}="${attrValue}"]`
   );
+  let tag = matches[0];
+  for (let i = 1; i < matches.length; i += 1) {
+    matches[i].remove();
+  }
   if (!tag) {
     tag = document.createElement('meta');
     tag.setAttribute(attrName, attrValue);
@@ -24,16 +33,20 @@ function upsertMetaTag(
 }
 
 function removeMetaTag(attrName: 'name' | 'property', attrValue: string): void {
-  const tag = document.head.querySelector<HTMLMetaElement>(
+  const tags = document.head.querySelectorAll<HTMLMetaElement>(
     `meta[${attrName}="${attrValue}"]`
   );
-  if (tag) {
-    tag.remove();
-  }
+  tags.forEach((tag) => tag.remove());
 }
 
 function upsertCanonical(href: string): void {
-  let link = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  const links = document.head.querySelectorAll<HTMLLinkElement>(
+    'link[rel="canonical"]'
+  );
+  let link = links[0];
+  for (let i = 1; i < links.length; i += 1) {
+    links[i].remove();
+  }
   if (!link) {
     link = document.createElement('link');
     link.setAttribute('rel', 'canonical');
@@ -42,12 +55,28 @@ function upsertCanonical(href: string): void {
   link.setAttribute('href', href);
 }
 
-export function SeoHead({ route, watchContext }: SeoHeadProps) {
-  const meta = buildSeoMetadata(route, watchContext);
+function removeCanonical(): void {
+  document.head
+    .querySelectorAll<HTMLLinkElement>('link[rel="canonical"]')
+    .forEach((link) => link.remove());
+}
+
+export function SeoHead({ route, watchContext, context }: SeoHeadProps) {
+  const resolvedContext: SeoContext | undefined = watchContext
+    ? { ...context, watch: watchContext }
+    : context;
+  const meta = buildSeoMetadata(route, resolvedContext);
 
   useEffect(() => {
     document.title = meta.title;
-    upsertCanonical(meta.canonicalUrl);
+
+    if (meta.noindex) {
+      removeCanonical();
+      removeMetaTag('property', 'og:url');
+    } else {
+      upsertCanonical(meta.canonicalUrl);
+      upsertMetaTag('property', 'og:url', meta.canonicalUrl);
+    }
 
     upsertMetaTag('name', 'description', meta.description);
     upsertMetaTag(
@@ -58,9 +87,9 @@ export function SeoHead({ route, watchContext }: SeoHeadProps) {
 
     upsertMetaTag('property', 'og:type', meta.ogType);
     upsertMetaTag('property', 'og:site_name', 'StreamWorld');
+    upsertMetaTag('property', 'og:locale', meta.ogLocale);
     upsertMetaTag('property', 'og:title', meta.title);
     upsertMetaTag('property', 'og:description', meta.description);
-    upsertMetaTag('property', 'og:url', meta.canonicalUrl);
 
     upsertMetaTag('name', 'twitter:card', 'summary_large_image');
     upsertMetaTag('name', 'twitter:title', meta.title);
@@ -102,6 +131,7 @@ export function SeoHead({ route, watchContext }: SeoHeadProps) {
     meta.noindex,
     meta.ogImage,
     meta.ogImageAlt,
+    meta.ogLocale,
     meta.ogType,
     meta.structuredData,
     meta.title,

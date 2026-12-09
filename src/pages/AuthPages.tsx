@@ -146,14 +146,14 @@ export function LoginPage({ onNavigate }: AuthPageProps) {
   };
 
   return (
-    <div className="mx-auto flex max-w-md flex-col px-4 py-12 sm:px-6 lg:py-16">
-      <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-6 sm:p-8">
-        <div className="mb-6">
-          <p className="text-xs font-medium text-violet-300">StreamWorld Account</p>
-          <h1 className="mt-1.5 font-display text-2xl font-bold text-white sm:text-3xl">
+    <div className="mx-auto flex max-w-md flex-col px-3.5 py-4 sm:px-6 sm:py-12 lg:py-16">
+      <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-4 sm:p-8">
+        <div className="mb-4 sm:mb-6">
+          <p className="hidden text-xs font-medium text-violet-300 sm:block">StreamWorld Account</p>
+          <h1 className="font-display text-xl font-bold text-white sm:mt-1.5 sm:text-3xl">
             Sign in to StreamWorld
           </h1>
-          <p className="mt-1.5 text-sm text-slate-400">
+          <p className="mt-1 text-xs text-slate-400 sm:mt-1.5 sm:text-sm">
             Access your gamer profile and account settings across devices.
           </p>
         </div>
@@ -161,7 +161,7 @@ export function LoginPage({ onNavigate }: AuthPageProps) {
         {errorMsg && (
           <div
             role="alert"
-            className="mb-5 flex items-start gap-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200"
+            className="mb-4 flex items-start gap-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200 sm:mb-5"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
             <span>{errorMsg}</span>
@@ -172,7 +172,7 @@ export function LoginPage({ onNavigate }: AuthPageProps) {
           type="button"
           onClick={handleGoogleSignIn}
           disabled={submitting || googleSubmitting}
-          className="flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-white/15 bg-white/[0.04] px-4 text-sm font-semibold text-white transition-colors hover:bg-white/[0.09] disabled:opacity-50"
+          className="flex h-10 w-full items-center justify-center gap-2.5 rounded-lg border border-white/15 bg-white/[0.04] px-4 text-sm font-semibold text-white transition-colors hover:bg-white/[0.09] disabled:opacity-50 sm:h-11"
         >
           {googleSubmitting ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -182,7 +182,7 @@ export function LoginPage({ onNavigate }: AuthPageProps) {
           <span>{googleSubmitting ? 'Connecting to Google...' : 'Continue with Google'}</span>
         </button>
 
-        <div className="my-6 flex items-center gap-3">
+        <div className="my-4 flex items-center gap-3 sm:my-6">
           <div className="h-px flex-1 bg-white/10" />
           <span className="text-xs text-slate-500">or sign in with email</span>
           <div className="h-px flex-1 bg-white/10" />
@@ -246,7 +246,7 @@ export function LoginPage({ onNavigate }: AuthPageProps) {
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1.5 text-slate-400 transition-colors hover:text-white"
+                className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-white"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -407,14 +407,14 @@ export function SignupPage({ onNavigate }: AuthPageProps) {
   };
 
   return (
-    <div className="mx-auto flex max-w-lg flex-col px-4 py-12 sm:px-6">
-      <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-6 sm:p-8">
-        <div className="mb-6">
-          <p className="text-xs font-medium text-violet-300">Join StreamWorld</p>
-          <h1 className="mt-1.5 font-display text-2xl font-bold text-white sm:text-3xl">
+    <div className="mx-auto flex max-w-lg flex-col px-3.5 py-4 sm:px-6 sm:py-12">
+      <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-4 sm:p-8">
+        <div className="mb-4 sm:mb-6">
+          <p className="hidden text-xs font-medium text-violet-300 sm:block">Join StreamWorld</p>
+          <h1 className="font-display text-xl font-bold text-white sm:mt-1.5 sm:text-3xl">
             Create your gamer account
           </h1>
-          <p className="mt-1.5 text-sm text-slate-400">
+          <p className="mt-1 text-xs text-slate-400 sm:mt-1.5 sm:text-sm">
             Claim your unique StreamWorld handle and customize your public profile.
           </p>
         </div>
@@ -422,7 +422,7 @@ export function SignupPage({ onNavigate }: AuthPageProps) {
         {errorMsg && (
           <div
             role="alert"
-            className="mb-5 flex items-start gap-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200"
+            className="mb-4 flex items-start gap-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200 sm:mb-5"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
             <span>{errorMsg}</span>
@@ -433,7 +433,7 @@ export function SignupPage({ onNavigate }: AuthPageProps) {
           type="button"
           onClick={handleGoogleSignup}
           disabled={submitting || googleSubmitting}
-          className="flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-white/15 bg-white/[0.04] px-4 text-sm font-semibold text-white transition-colors hover:bg-white/[0.09] disabled:opacity-50"
+          className="flex h-10 w-full items-center justify-center gap-2.5 rounded-lg border border-white/15 bg-white/[0.04] px-4 text-sm font-semibold text-white transition-colors hover:bg-white/[0.09] disabled:opacity-50 sm:h-11"
         >
           {googleSubmitting ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -443,7 +443,7 @@ export function SignupPage({ onNavigate }: AuthPageProps) {
           <span>{googleSubmitting ? 'Connecting to Google...' : 'Continue with Google'}</span>
         </button>
 
-        <div className="my-6 flex items-center gap-3">
+        <div className="my-4 flex items-center gap-3 sm:my-6">
           <div className="h-px flex-1 bg-white/10" />
           <span className="text-xs text-slate-500">or register with email</span>
           <div className="h-px flex-1 bg-white/10" />
@@ -550,7 +550,7 @@ export function SignupPage({ onNavigate }: AuthPageProps) {
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1.5 text-slate-400 transition-colors hover:text-white"
+                className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-white"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -602,7 +602,7 @@ export function SignupPage({ onNavigate }: AuthPageProps) {
                 aria-label={
                   showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'
                 }
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1.5 text-slate-400 transition-colors hover:text-white"
+                className="absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-white"
               >
                 {showConfirmPassword ? (
                   <EyeOff className="h-4 w-4" />
@@ -677,24 +677,24 @@ export function ForgotPasswordPage({ onNavigate }: AuthPageProps) {
   };
 
   return (
-    <div className="mx-auto flex max-w-md flex-col px-4 py-12 sm:px-6 lg:py-16">
-      <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-6 sm:p-8">
+    <div className="mx-auto flex max-w-md flex-col px-3.5 py-4 sm:px-6 sm:py-12 lg:py-16">
+      <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-4 sm:p-8">
         <a
           href={routeToPath({ page: 'login' })}
           onClick={(e) => {
             e.preventDefault();
             onNavigate({ page: 'login' });
           }}
-          className="mb-5 inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 transition-colors hover:text-white"
+          className="mb-3 inline-flex min-h-[36px] items-center gap-1.5 text-xs font-medium text-slate-400 transition-colors hover:text-white sm:mb-4 sm:min-h-[40px]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to Sign In
         </a>
 
-        <h1 className="font-display text-2xl font-bold text-white">
+        <h1 className="font-display text-xl font-bold text-white sm:text-2xl">
           Reset your password
         </h1>
-        <p className="mt-1.5 text-sm text-slate-400">
+        <p className="mt-1 text-xs text-slate-400 sm:mt-1.5 sm:text-sm">
           Enter the email linked to your StreamWorld account and we will send a password reset link.
         </p>
 

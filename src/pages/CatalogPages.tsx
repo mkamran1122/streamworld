@@ -52,6 +52,7 @@ import {
   LiveStreamCard,
   LiveStreamCardSkeleton,
 } from '../components/LiveStreamCard';
+import { SeoHead } from '../components/SeoHead';
 import { StreamCard } from '../components/StreamCard';
 import { VideoCard } from '../components/VideoCard';
 import { VideoFilterBar } from '../components/VideoFilterBar';
@@ -127,33 +128,39 @@ export function LiveStreamsPage({
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <Radio className="h-5 w-5 text-rose-400" aria-hidden="true" />
-            <h1 className="font-display text-3xl font-bold tracking-tight text-white">
-              Live Gaming Streams
-            </h1>
+    <div className="sw-page space-y-4 sm:space-y-8">
+      <div className="space-y-1.5 sm:space-y-0">
+        <div className="flex items-center justify-between gap-3 sm:items-end">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 sm:gap-2.5">
+              <Radio className="h-4 w-4 shrink-0 text-rose-400 sm:h-5 sm:w-5" aria-hidden="true" />
+              <h1 className="sw-page-title truncate">
+                Live Gaming Streams
+              </h1>
+            </div>
+            <p className="hidden sm:mt-2 sm:block sm:max-w-2xl sm:text-sm sm:text-slate-400">
+              Watch active gaming livestreams from creators, ranked grinds, and esports
+              broadcasts around the world.
+            </p>
           </div>
-          <p className="mt-2 max-w-2xl text-sm text-slate-400">
-            Watch active gaming livestreams from creators, ranked grinds, and esports
-            broadcasts around the world.
-          </p>
-        </div>
 
-        <button
-          type="button"
-          onClick={() => void liveState.refresh()}
-          disabled={liveState.loading}
-          className="inline-flex h-10 shrink-0 items-center gap-2 self-start whitespace-nowrap rounded-lg border border-white/10 bg-[#10141F] px-3.5 text-xs font-semibold text-slate-200 transition-colors hover:border-violet-500/40 hover:text-white disabled:opacity-50 sm:self-auto"
-        >
-          <RefreshCw
-            className={`h-3.5 w-3.5 ${liveState.loading ? 'animate-spin' : ''}`}
-            aria-hidden="true"
-          />
-          Refresh Streams
-        </button>
+          <button
+            type="button"
+            onClick={() => void liveState.refresh()}
+            disabled={liveState.loading}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/10 bg-[#10141F] px-2.5 text-xs font-semibold text-slate-200 transition-colors hover:border-violet-500/40 hover:text-white disabled:opacity-50 sm:h-10 sm:gap-2 sm:px-3.5"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${liveState.loading ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            <span className="sm:hidden">Refresh</span>
+            <span className="hidden sm:inline">Refresh Streams</span>
+          </button>
+        </div>
+        <p className="sw-page-subtitle line-clamp-2 sm:hidden">
+          Active creator livestreams, ranked grinds, and esports broadcasts worldwide.
+        </p>
       </div>
 
       <LiveFilterBar
@@ -176,7 +183,7 @@ export function LiveStreamsPage({
       </div>
 
       {liveState.loading ? (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
           {Array.from({ length: 8 }).map((_, idx) => (
             <LiveStreamCardSkeleton key={idx} />
           ))}
@@ -189,7 +196,7 @@ export function LiveStreamsPage({
       ) : paginatedStreams.length > 0 ? (
         <>
           <h2 className="sr-only">Active Live Gaming Streams</h2>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
             {paginatedStreams.map((stream) => (
               <LiveStreamCard
                 key={stream.id}
@@ -200,13 +207,13 @@ export function LiveStreamsPage({
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.08] pt-6">
+          <div className="flex flex-col items-center justify-between gap-3 border-t border-white/[0.08] pt-4 sm:flex-row sm:gap-4 sm:pt-6">
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 disabled={safePage <= 1}
-                className="inline-flex h-9 items-center gap-1 rounded-lg border border-white/10 bg-[#10141F] px-3 text-xs font-medium text-slate-200 transition-colors hover:border-white/20 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex min-h-[42px] items-center gap-1 rounded-lg border border-white/10 bg-[#10141F] px-3.5 text-xs font-medium text-slate-200 transition-colors hover:border-white/20 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:min-h-0 sm:px-3"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 Previous
@@ -218,7 +225,7 @@ export function LiveStreamsPage({
                 type="button"
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                 disabled={safePage >= totalPages}
-                className="inline-flex h-9 items-center gap-1 rounded-lg border border-white/10 bg-[#10141F] px-3 text-xs font-medium text-slate-200 transition-colors hover:border-white/20 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex min-h-[42px] items-center gap-1 rounded-lg border border-white/10 bg-[#10141F] px-3.5 text-xs font-medium text-slate-200 transition-colors hover:border-white/20 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:min-h-0 sm:px-3"
               >
                 Next
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -230,7 +237,7 @@ export function LiveStreamsPage({
                 type="button"
                 onClick={() => void liveState.loadMore()}
                 disabled={liveState.loadingMore}
-                className="inline-flex h-9 items-center gap-2 rounded-lg bg-violet-600/90 px-4 text-xs font-semibold text-white transition-colors hover:bg-violet-500 disabled:opacity-50"
+                className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-violet-600/90 px-4 text-xs font-semibold text-white transition-colors hover:bg-violet-500 disabled:opacity-50 sm:h-9 sm:min-h-0 sm:w-auto"
               >
                 {liveState.loadingMore ? 'Loading more...' : 'Load More Live Streams'}
               </button>
@@ -325,33 +332,39 @@ export function VideosPage({
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <Film className="h-5 w-5 text-amber-400" aria-hidden="true" />
-            <h1 className="font-display text-3xl font-bold tracking-tight text-white">
-              Trending Gaming Videos
-            </h1>
+    <div className="sw-page space-y-4 sm:space-y-8">
+      <div className="space-y-1.5 sm:space-y-0">
+        <div className="flex items-center justify-between gap-3 sm:items-end">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 sm:gap-2.5">
+              <Film className="h-4 w-4 shrink-0 text-amber-400 sm:h-5 sm:w-5" aria-hidden="true" />
+              <h1 className="sw-page-title truncate">
+                Trending Gaming Videos
+              </h1>
+            </div>
+            <p className="hidden sm:mt-2 sm:block sm:max-w-2xl sm:text-sm sm:text-slate-400">
+              Watch completed livestream replays, tournament highlights, map breakdowns,
+              and creator guides across top games.
+            </p>
           </div>
-          <p className="mt-2 max-w-2xl text-sm text-slate-400">
-            Watch completed livestream replays, tournament highlights, map breakdowns,
-            and creator guides across top games.
-          </p>
-        </div>
 
-        <button
-          type="button"
-          onClick={() => void videosState.refresh()}
-          disabled={videosState.loading}
-          className="inline-flex h-10 shrink-0 items-center gap-2 self-start whitespace-nowrap rounded-lg border border-white/10 bg-[#10141F] px-3.5 text-xs font-semibold text-slate-200 transition-colors hover:border-violet-500/40 hover:text-white disabled:opacity-50 sm:self-auto"
-        >
-          <RefreshCw
-            className={`h-3.5 w-3.5 ${videosState.loading ? 'animate-spin' : ''}`}
-            aria-hidden="true"
-          />
-          Refresh Videos
-        </button>
+          <button
+            type="button"
+            onClick={() => void videosState.refresh()}
+            disabled={videosState.loading}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/10 bg-[#10141F] px-2.5 text-xs font-semibold text-slate-200 transition-colors hover:border-violet-500/40 hover:text-white disabled:opacity-50 sm:h-10 sm:gap-2 sm:px-3.5"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${videosState.loading ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            <span className="sm:hidden">Refresh</span>
+            <span className="hidden sm:inline">Refresh Videos</span>
+          </button>
+        </div>
+        <p className="sw-page-subtitle line-clamp-2 sm:hidden">
+          Stream replays, tournament highlights, map breakdowns, and creator guides.
+        </p>
       </div>
 
       <VideoFilterBar
@@ -382,7 +395,7 @@ export function VideosPage({
       </div>
 
       {videosState.loading && videosState.videos.length === 0 ? (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
           {Array.from({ length: 8 }).map((_, idx) => (
             <LiveStreamCardSkeleton key={idx} />
           ))}
@@ -390,7 +403,7 @@ export function VideosPage({
       ) : paginatedVideos.length > 0 ? (
         <>
           <h2 className="sr-only">Gaming Videos &amp; Stream Replays</h2>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
             {paginatedVideos.map((video) => (
               <VideoCard
                 key={video.id}
@@ -401,13 +414,13 @@ export function VideosPage({
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.08] pt-6">
+          <div className="flex flex-col items-center justify-between gap-3 border-t border-white/[0.08] pt-4 sm:flex-row sm:gap-4 sm:pt-6">
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 disabled={safePage <= 1}
-                className="inline-flex h-9 items-center gap-1 rounded-lg border border-white/10 bg-[#10141F] px-3 text-xs font-medium text-slate-200 transition-colors hover:border-white/20 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex min-h-[42px] items-center gap-1 rounded-lg border border-white/10 bg-[#10141F] px-3.5 text-xs font-medium text-slate-200 transition-colors hover:border-white/20 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:min-h-0 sm:px-3"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 Previous
@@ -419,7 +432,7 @@ export function VideosPage({
                 type="button"
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                 disabled={safePage >= totalPages}
-                className="inline-flex h-9 items-center gap-1 rounded-lg border border-white/10 bg-[#10141F] px-3 text-xs font-medium text-slate-200 transition-colors hover:border-white/20 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex min-h-[42px] items-center gap-1 rounded-lg border border-white/10 bg-[#10141F] px-3.5 text-xs font-medium text-slate-200 transition-colors hover:border-white/20 disabled:cursor-not-allowed disabled:opacity-40 sm:h-9 sm:min-h-0 sm:px-3"
               >
                 Next
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -431,7 +444,7 @@ export function VideosPage({
                 type="button"
                 onClick={() => void videosState.loadMore()}
                 disabled={videosState.loadingMore}
-                className="inline-flex h-9 items-center gap-2 rounded-lg bg-violet-600/90 px-4 text-xs font-semibold text-white transition-colors hover:bg-violet-500 disabled:opacity-50"
+                className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg bg-violet-600/90 px-4 text-xs font-semibold text-white transition-colors hover:bg-violet-500 disabled:opacity-50 sm:h-9 sm:min-h-0 sm:w-auto"
               >
                 {videosState.loadingMore ? 'Loading more...' : 'Load More Videos'}
               </button>
@@ -483,15 +496,15 @@ export function StreamDirectoryPage({
   );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
+    <div className="sw-page space-y-4 sm:space-y-8">
       <div>
-        <div className="flex items-center gap-2.5">
-          <Globe2 className="h-5 w-5 text-blue-400" aria-hidden="true" />
-          <h1 className="font-display text-3xl font-bold tracking-tight text-white">
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          <Globe2 className="h-4 w-4 shrink-0 text-blue-400 sm:h-5 sm:w-5" aria-hidden="true" />
+          <h1 className="sw-page-title">
             Explore Global Gaming
           </h1>
         </div>
-        <p className="mt-2 max-w-2xl text-sm text-slate-400">
+        <p className="sw-page-subtitle line-clamp-2 sm:line-clamp-none">
           Discover gaming videos, regional scenes, languages, and featured creators
           across StreamWorld.
         </p>
@@ -517,7 +530,7 @@ export function StreamDirectoryPage({
       {results.length > 0 ? (
         <>
           <h2 className="sr-only">Filtered Gaming Discovery Results</h2>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
             {results.map((item) => (
               <StreamCard
                 key={item.id}
@@ -532,15 +545,15 @@ export function StreamDirectoryPage({
         <EmptyResultsState onReset={onResetFilters} />
       )}
 
-      <div className="space-y-12 border-t border-white/[0.08] pt-10">
+      <div className="space-y-7 border-t border-white/[0.08] pt-6 sm:space-y-12 sm:pt-10">
         <section>
-          <h2 className="font-display text-xl font-bold text-white">
+          <h2 className="font-display text-lg font-bold text-white sm:text-xl">
             Browse by Country
           </h2>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-xs text-slate-400 sm:text-sm">
             Open any country hub to view regional highlights and languages
           </p>
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="mt-3.5 grid grid-cols-1 gap-3 sm:mt-5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
             {countries.map((country) => (
               <CountryCard
                 key={country.code}
@@ -554,11 +567,11 @@ export function StreamDirectoryPage({
           </div>
         </section>
 
-        <section>
-          <h2 className="font-display text-xl font-bold text-white">
+        <section className="border-t border-white/[0.06] pt-6 sm:border-none sm:pt-0">
+          <h2 className="font-display text-lg font-bold text-white sm:text-xl">
             Featured Gaming Creators
           </h2>
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-3.5 grid grid-cols-1 gap-3 sm:mt-5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
             {creators.map((creator) => (
               <CreatorCard
                 key={creator.id}
@@ -583,22 +596,22 @@ export function CountriesDirectoryPage({ onNavigate }: CountriesDirectoryPagePro
   const allItems = discoveryService.getAllItems();
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
+    <div className="sw-page space-y-4 sm:space-y-8">
       <div>
-        <div className="flex items-center gap-2.5">
-          <Globe2 className="h-5 w-5 text-blue-400" aria-hidden="true" />
-          <h1 className="font-display text-3xl font-bold tracking-tight text-white">
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          <Globe2 className="h-4 w-4 shrink-0 text-blue-400 sm:h-5 sm:w-5" aria-hidden="true" />
+          <h1 className="sw-page-title">
             Gaming by Country &amp; Region
           </h1>
         </div>
-        <p className="mt-2 max-w-2xl text-sm text-slate-400">
+        <p className="sw-page-subtitle line-clamp-2 sm:line-clamp-none">
           Explore international gaming hubs, primary broadcast languages, and regional
           creators worldwide.
         </p>
       </div>
 
       <h2 className="sr-only">Country &amp; Regional Gaming Hubs</h2>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
         {countries.map((country) => (
           <CountryCard
             key={country.code}
@@ -667,25 +680,25 @@ export function CreatorsDirectoryPage({
   }, [liveState?.streams, videosState?.videos]);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-10 px-4 py-10 sm:px-6 lg:px-8">
+    <div className="sw-page space-y-5 sm:space-y-10">
       <div>
-        <div className="flex items-center gap-2.5">
-          <Users className="h-5 w-5 text-violet-400" aria-hidden="true" />
-          <h1 className="font-display text-3xl font-bold tracking-tight text-white">
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          <Users className="h-4 w-4 shrink-0 text-violet-400 sm:h-5 sm:w-5" aria-hidden="true" />
+          <h1 className="sw-page-title">
             Global Gaming Creators
           </h1>
         </div>
-        <p className="mt-2 max-w-2xl text-sm text-slate-400">
+        <p className="sw-page-subtitle line-clamp-2 sm:line-clamp-none">
           Discover competitive players, creative builders, and variety streamers across
           regions and languages. Follow creators to track their streams in your feed.
         </p>
       </div>
 
       <section>
-        <h2 className="font-display text-xl font-bold text-white">
+        <h2 className="font-display text-lg font-bold text-white sm:text-xl">
           Featured Directory Creators
         </h2>
-        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-3.5 grid grid-cols-1 gap-3 sm:mt-5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
           {creators.map((creator) => (
             <CreatorCard
               key={creator.id}
@@ -698,19 +711,19 @@ export function CreatorsDirectoryPage({
       </section>
 
       {activeChannelCreators.length > 0 && (
-        <section className="border-t border-white/[0.08] pt-10">
-          <h2 className="font-display text-xl font-bold text-white">
+        <section className="border-t border-white/[0.08] pt-6 sm:pt-10">
+          <h2 className="font-display text-lg font-bold text-white sm:text-xl">
             Live &amp; Recent YouTube Gaming Channels
           </h2>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-xs text-slate-400 sm:text-sm">
             Active channels currently appearing in StreamWorld live broadcasts and video
             replays
           </p>
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-3.5 grid grid-cols-1 gap-3 sm:mt-5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
             {activeChannelCreators.map((entry) => (
               <article
                 key={entry.target.creatorKey}
-                className="flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#10141F] p-4"
+                className="flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#10141F] p-3.5 sm:p-4"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-3">
@@ -733,7 +746,7 @@ export function CreatorsDirectoryPage({
                   )}
                 </div>
 
-                <div className="mt-4 flex items-center gap-2 border-t border-white/[0.06] pt-3">
+                <div className="mt-3 flex items-center gap-2 border-t border-white/[0.06] pt-2.5 sm:mt-4 sm:pt-3">
                   <FollowCreatorButton target={entry.target} compact />
                   <a
                     href={routeToPath({ page: 'watch', id: entry.sampleVideoId })}
@@ -741,7 +754,7 @@ export function CreatorsDirectoryPage({
                       e.preventDefault();
                       onNavigate({ page: 'watch', id: entry.sampleVideoId });
                     }}
-                    className="inline-flex h-8 flex-1 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-violet-500/40 hover:bg-violet-600/15 hover:text-white"
+                    className="inline-flex min-h-[38px] flex-1 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-violet-500/40 hover:bg-violet-600/15 hover:text-white sm:h-8 sm:min-h-0"
                   >
                     Watch Stream
                   </a>
@@ -814,16 +827,16 @@ export function GamesDirectoryPage({
   }, [games, query, selectedCategory]);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+    <div className="sw-page space-y-4 sm:space-y-8">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end sm:gap-4">
         <div>
-          <div className="flex items-center gap-2.5">
-            <Gamepad2 className="h-5 w-5 text-violet-400" aria-hidden="true" />
-            <h1 className="font-display text-3xl font-bold tracking-tight text-white">
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <Gamepad2 className="h-4 w-4 shrink-0 text-violet-400 sm:h-5 sm:w-5" aria-hidden="true" />
+            <h1 className="sw-page-title">
               Games Directory
             </h1>
           </div>
-          <p className="mt-2 max-w-2xl text-sm text-slate-400">
+          <p className="sw-page-subtitle line-clamp-2 sm:line-clamp-none">
             Browse all {games.length} popular global games across Action &amp;
             Adventure, Battle Royale, FPS, MOBA, RPG, Sports, Survival, and
             Mobile Gaming.
@@ -846,13 +859,17 @@ export function GamesDirectoryPage({
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter games by category">
+      <div
+        className="-mx-3.5 flex gap-1.5 overflow-x-auto no-scrollbar px-3.5 pb-1 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0"
+        role="group"
+        aria-label="Filter games by category"
+      >
         {categoryOptions.map((category) => (
           <button
             key={category}
             type="button"
             onClick={() => onSelectCategory(category)}
-            className={`whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+            className={`inline-flex min-h-[36px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors sm:min-h-[34px] sm:px-3 sm:py-1.5 ${
               selectedCategory === category
                 ? 'border-violet-500/60 bg-violet-600/20 text-white'
                 : 'border-white/10 bg-[#10141F] text-slate-300 hover:border-white/20 hover:text-white'
@@ -878,7 +895,7 @@ export function GamesDirectoryPage({
       {filteredGames.length > 0 ? (
         <>
           <h2 className="sr-only">All Games Catalog</h2>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
             {filteredGames.map((game) => {
               const liveCount = liveState.streams.filter((s) =>
                 doesRecordMatchGame(s.gameCategory, s.matchedGameSlug, game.slug)
@@ -942,11 +959,14 @@ export function IndividualGamePage({
 
   if (!game) {
     return (
-      <NotFoundPage
-        title="Game hub not found"
-        description="This game category is not available in the directory."
-        onNavigate={onNavigate}
-      />
+      <>
+        <SeoHead route={{ page: 'game', slug }} />
+        <NotFoundPage
+          title="Game hub not found"
+          description="This game category is not available in the directory."
+          onNavigate={onNavigate}
+        />
+      </>
     );
   }
 
@@ -978,22 +998,26 @@ export function IndividualGamePage({
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-10 px-4 py-10 sm:px-6 lg:px-8">
+    <div className="sw-page space-y-5 sm:space-y-10">
+      <SeoHead
+        route={{ page: 'game', slug: game.slug }}
+        context={{ game: { reviewSummary } }}
+      />
       <a
         href={routeToPath({ page: 'games' })}
         onClick={(e) => {
           e.preventDefault();
           onNavigate({ page: 'games' });
         }}
-        className="inline-flex items-center gap-2 text-sm font-medium text-slate-400 transition-colors hover:text-white"
+        className="inline-flex min-h-[34px] items-center gap-1.5 text-xs font-medium text-slate-400 transition-colors hover:text-white sm:min-h-[40px] sm:gap-2 sm:text-sm"
       >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        <ArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
         All Games
       </a>
 
       {/* Game Hero Banner */}
       <div className="grid grid-cols-1 items-stretch overflow-hidden rounded-xl border border-white/[0.08] bg-[#10141F] lg:grid-cols-12">
-        <div className="aspect-video w-full lg:col-span-5 lg:aspect-auto lg:min-h-[260px]">
+        <div className="aspect-[16/9] max-h-44 w-full sm:aspect-video sm:max-h-none lg:col-span-5 lg:aspect-auto lg:min-h-[260px]">
           <ArtworkMedia
             src={game.artworkUrl}
             fallbackSrcs={
@@ -1009,25 +1033,25 @@ export function IndividualGamePage({
             eager
           />
         </div>
-        <div className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-7">
+        <div className="flex flex-col justify-between p-3.5 sm:p-8 lg:col-span-7">
           <div>
-            <p className="text-xs font-medium text-violet-300">
+            <p className="text-[11px] font-medium text-violet-300 sm:text-xs">
               {game.genre} · {game.publisher}
             </p>
-            <h1 className="mt-2 font-display text-3xl font-bold text-white sm:text-4xl">
+            <h1 className="mt-1 font-display text-xl font-bold text-white sm:mt-2 sm:text-4xl">
               {game.name}
             </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300">
+            <p className="mt-1.5 line-clamp-3 max-w-2xl text-xs leading-relaxed text-slate-300 sm:mt-3 sm:line-clamp-none sm:text-sm">
               {game.summary}
             </p>
 
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-3 flex flex-wrap gap-1.5 sm:mt-4 sm:gap-2">
               {game.categories.map((category) => (
                 <button
                   key={category}
                   type="button"
                   onClick={() => onSelectGameCategory(category)}
-                  className="rounded-lg border border-white/10 bg-[#090B10] px-2.5 py-1 text-xs font-medium text-slate-300 transition-colors hover:border-violet-500/50 hover:text-white"
+                  className="min-h-[30px] rounded-lg border border-white/10 bg-[#090B10] px-2 py-0.5 text-[11px] font-medium text-slate-300 transition-colors hover:border-violet-500/50 hover:text-white sm:min-h-[34px] sm:px-2.5 sm:py-1 sm:text-xs"
                 >
                   {category}
                 </button>
@@ -1035,8 +1059,8 @@ export function IndividualGamePage({
             </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.06] pt-4">
-            <div className="tabular-nums flex flex-wrap items-center gap-4 text-xs text-slate-400">
+          <div className="mt-4 flex flex-col justify-between gap-3 border-t border-white/[0.06] pt-3 sm:mt-6 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4 sm:pt-4">
+            <div className="tabular-nums flex flex-wrap items-center gap-2.5 text-xs text-slate-400 sm:gap-4">
               <span>
                 {liveStreamsForGame.length}{' '}
                 {liveStreamsForGame.length === 1 ? 'live stream' : 'live streams'}
@@ -1057,7 +1081,7 @@ export function IndividualGamePage({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
               <FavoriteGameButton game={game} variant="labeled" />
 
               <a
@@ -1071,7 +1095,7 @@ export function IndividualGamePage({
                   );
                   onNavigate({ page: 'community' });
                 }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs font-medium text-slate-200 transition-colors hover:border-violet-500/40 hover:text-white"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs font-medium text-slate-200 transition-colors hover:border-violet-500/40 hover:text-white sm:h-9 sm:min-h-0"
               >
                 <MessageSquare className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
                 Discuss
@@ -1081,7 +1105,7 @@ export function IndividualGamePage({
                 value={countryCode}
                 onChange={(e) => setCountryCode(e.target.value)}
                 aria-label="Filter game videos by country"
-                className="h-9 rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs text-slate-200 focus:border-violet-500 focus:outline-none"
+                className="h-10 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 text-xs text-slate-200 focus:border-violet-500 focus:outline-none sm:h-9 sm:w-auto"
               >
                 <option value="all">All Countries</option>
                 {countries.map((c) => (
@@ -1097,12 +1121,12 @@ export function IndividualGamePage({
 
       {/* Live Streams for Game */}
       <section>
-        <h2 className="font-display text-xl font-bold text-white">
+        <h2 className="font-display text-lg font-bold text-white sm:text-xl">
           Live {game.name} Streams
         </h2>
-        <div className="mt-5">
+        <div className="mt-3.5 sm:mt-5">
           {liveState.loading ? (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
               {[0, 1, 2, 3].map((idx) => (
                 <LiveStreamCardSkeleton key={idx} />
               ))}
@@ -1113,7 +1137,7 @@ export function IndividualGamePage({
               onRetry={() => void liveState.refresh()}
             />
           ) : liveStreamsForGame.length > 0 ? (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
               {liveStreamsForGame.map((stream) => (
                 <LiveStreamCard
                   key={stream.id}
@@ -1124,7 +1148,7 @@ export function IndividualGamePage({
               ))}
             </div>
           ) : (
-            <p className="rounded-xl border border-white/[0.06] bg-[#10141F] p-6 text-sm text-slate-400">
+            <p className="rounded-xl border border-white/[0.06] bg-[#10141F] p-4 text-xs text-slate-400 sm:p-6 sm:text-sm">
               No {game.name} streams are currently live right now.
             </p>
           )}
@@ -1132,18 +1156,18 @@ export function IndividualGamePage({
       </section>
 
       {/* Gaming Videos for Game */}
-      <section>
-        <h2 className="font-display text-xl font-bold text-white">
+      <section className="border-t border-white/[0.06] pt-5 sm:border-none sm:pt-0">
+        <h2 className="font-display text-lg font-bold text-white sm:text-xl">
           {game.name} Videos &amp; Stream Replays
         </h2>
         {videosState.loading && videosForGame.length === 0 ? (
-          <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-3.5 grid grid-cols-1 gap-3.5 sm:mt-5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
             {[0, 1, 2, 3].map((idx) => (
               <LiveStreamCardSkeleton key={idx} />
             ))}
           </div>
         ) : videosForGame.length > 0 ? (
-          <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-3.5 grid grid-cols-1 gap-3.5 sm:mt-5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
             {videosForGame.map((video) => (
               <VideoCard
                 key={video.id}
@@ -1154,7 +1178,7 @@ export function IndividualGamePage({
             ))}
           </div>
         ) : (
-          <p className="mt-4 rounded-xl border border-white/[0.06] bg-[#10141F] p-6 text-sm text-slate-400">
+          <p className="mt-3 rounded-xl border border-white/[0.06] bg-[#10141F] p-4 text-xs text-slate-400 sm:mt-4 sm:p-6 sm:text-sm">
             No {game.name} videos match the selected filter yet.
           </p>
         )}
@@ -1170,8 +1194,8 @@ export function IndividualGamePage({
       {/* Related Games */}
       {relatedGames.length > 0 && (
         <section>
-          <div className="flex items-center justify-between gap-4 border-t border-white/[0.08] pt-8">
-            <h2 className="font-display text-xl font-bold text-white">
+          <div className="flex items-center justify-between gap-4 border-t border-white/[0.08] pt-5 sm:pt-8">
+            <h2 className="font-display text-lg font-bold text-white sm:text-xl">
               Related Games
             </h2>
             <a
@@ -1180,12 +1204,12 @@ export function IndividualGamePage({
                 e.preventDefault();
                 onSelectGameCategory(game.categories[0] ?? 'All');
               }}
-              className="text-xs font-medium text-violet-300 transition-colors hover:text-violet-200"
+              className="shrink-0 text-xs font-medium text-violet-300 transition-colors hover:text-violet-200"
             >
               More in {game.categories[0] ?? 'Games'}
             </a>
           </div>
-          <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-3.5 grid grid-cols-1 gap-3.5 sm:mt-5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
             {relatedGames.map((related) => (
               <GameCard
                 key={related.id}
@@ -1238,17 +1262,17 @@ export function CountryPage({
     .filter((creator) => creator.countryCode === country.code);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-10 px-4 py-10 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="sw-page space-y-5 sm:space-y-10">
+      <div className="flex flex-col items-start justify-between gap-2.5 sm:flex-row sm:items-center sm:gap-4">
         <a
           href={routeToPath({ page: 'countries' })}
           onClick={(e) => {
             e.preventDefault();
             onNavigate({ page: 'countries' });
           }}
-          className="inline-flex items-center gap-2 text-sm font-medium text-slate-400 transition-colors hover:text-white"
+          className="inline-flex min-h-[34px] items-center gap-1.5 text-xs font-medium text-slate-400 transition-colors hover:text-white sm:min-h-[40px] sm:gap-2 sm:text-sm"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <ArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
           All Countries
         </a>
 
@@ -1256,7 +1280,7 @@ export function CountryPage({
           value={country.code}
           onChange={(e) => onNavigate({ page: 'country', code: e.target.value })}
           aria-label="Switch country"
-          className="h-9 rounded-lg border border-white/10 bg-[#10141F] px-3 text-xs text-slate-200 focus:border-blue-500 focus:outline-none"
+          className="h-10 w-full rounded-lg border border-white/10 bg-[#10141F] px-3 text-xs text-slate-200 focus:border-blue-500 focus:outline-none sm:h-9 sm:w-auto"
         >
           {allCountries.map((c) => (
             <option key={c.code} value={c.code}>
@@ -1266,34 +1290,34 @@ export function CountryPage({
         </select>
       </div>
 
-      <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-6 sm:p-8">
-        <div className="flex items-center gap-3">
+      <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3.5 sm:p-8">
+        <div className="flex items-center gap-2.5 sm:gap-3">
           <span
-            className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-[#090B10] font-mono text-sm font-bold text-white"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-[#090B10] font-mono text-xs font-bold text-white sm:h-11 sm:w-11 sm:text-sm"
             style={{ borderColor: `${country.accentHex}66` }}
           >
             {country.code}
           </span>
-          <div>
-            <p className="text-xs font-medium text-blue-300">
-              {country.region} · Primary Language: {country.primaryLanguage}
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium text-blue-300 sm:text-xs">
+              {country.region} · {country.primaryLanguage}
             </p>
-            <h1 className="font-display text-3xl font-bold text-white">
+            <h1 className="font-display text-xl font-bold text-white sm:text-3xl">
               Gaming in {country.name}
             </h1>
           </div>
         </div>
-        <p className="mt-4 max-w-2xl text-sm leading-relaxed text-slate-300">
+        <p className="mt-2.5 line-clamp-3 max-w-2xl text-xs leading-relaxed text-slate-300 sm:mt-4 sm:line-clamp-none sm:text-sm">
           {country.description}
         </p>
       </div>
 
       <section>
-        <h2 className="font-display text-xl font-bold text-white">
+        <h2 className="font-display text-lg font-bold text-white sm:text-xl">
           Highlights &amp; Videos from {country.name}
         </h2>
         {regionalItems.length > 0 ? (
-          <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-3.5 grid grid-cols-1 gap-3.5 sm:mt-5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
             {regionalItems.map((item) => (
               <StreamCard
                 key={item.id}
@@ -1304,18 +1328,18 @@ export function CountryPage({
             ))}
           </div>
         ) : (
-          <p className="mt-4 rounded-xl border border-white/[0.06] bg-[#10141F] p-6 text-sm text-slate-400">
+          <p className="mt-3 rounded-xl border border-white/[0.06] bg-[#10141F] p-4 text-xs text-slate-400 sm:mt-4 sm:p-6 sm:text-sm">
             No regional highlights listed for {country.name} yet.
           </p>
         )}
       </section>
 
       {regionalCreators.length > 0 && (
-        <section>
-          <h2 className="font-display text-xl font-bold text-white">
+        <section className="border-t border-white/[0.06] pt-5 sm:border-none sm:pt-0">
+          <h2 className="font-display text-lg font-bold text-white sm:text-xl">
             Featured Creators in {country.name}
           </h2>
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-3.5 grid grid-cols-1 gap-3 sm:mt-5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
             {regionalCreators.map((creator) => (
               <CreatorCard
                 key={creator.id}
@@ -1341,22 +1365,22 @@ export function NotFoundPage({
   onNavigate: (route: PageRoute) => void;
 }) {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-20 text-center sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-3xl px-3.5 py-10 text-center sm:px-6 sm:py-20 lg:px-8">
       <p className="font-mono text-xs font-semibold tracking-wider text-violet-400">
         404
       </p>
-      <h1 className="mt-2 font-display text-3xl font-bold text-white sm:text-4xl">
+      <h1 className="mt-1.5 font-display text-2xl font-bold text-white sm:mt-2 sm:text-4xl">
         {title}
       </h1>
-      <p className="mt-3 text-sm text-slate-400">{description}</p>
-      <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+      <p className="mt-2 text-xs text-slate-400 sm:mt-3 sm:text-sm">{description}</p>
+      <div className="mt-5 flex flex-col items-stretch justify-center gap-2.5 sm:mt-7 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
         <a
           href="/"
           onClick={(e) => {
             e.preventDefault();
             onNavigate({ page: 'home' });
           }}
-          className="rounded-lg bg-violet-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-violet-500"
+          className="inline-flex min-h-[42px] items-center justify-center rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-violet-500 sm:min-h-[38px]"
         >
           Back to Home
         </a>
@@ -1366,7 +1390,7 @@ export function NotFoundPage({
             e.preventDefault();
             onNavigate({ page: 'live' });
           }}
-          className="rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.08]"
+          className="inline-flex min-h-[42px] items-center justify-center rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.08] sm:min-h-[38px]"
         >
           Live Streams
         </a>
@@ -1376,7 +1400,7 @@ export function NotFoundPage({
             e.preventDefault();
             onNavigate({ page: 'videos' });
           }}
-          className="rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.08]"
+          className="inline-flex min-h-[42px] items-center justify-center rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.08] sm:min-h-[38px]"
         >
           Gaming Videos
         </a>
@@ -1395,13 +1419,13 @@ function EmptyResultsState({
   onReset: () => void;
 }) {
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-[#10141F] px-6 py-12 text-center">
-      <p className="font-display text-lg font-semibold text-white">{title}</p>
-      <p className="mt-1.5 text-sm text-slate-400">{subtitle}</p>
+    <div className="rounded-xl border border-white/[0.08] bg-[#10141F] px-4 py-8 text-center sm:px-6 sm:py-12">
+      <p className="font-display text-base font-semibold text-white sm:text-lg">{title}</p>
+      <p className="mt-1 text-xs text-slate-400 sm:mt-1.5 sm:text-sm">{subtitle}</p>
       <button
         type="button"
         onClick={onReset}
-        className="mt-5 rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-violet-500"
+        className="mt-4 inline-flex min-h-[40px] items-center justify-center rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-violet-500 sm:mt-5 sm:min-h-[38px]"
       >
         Reset Filters
       </button>

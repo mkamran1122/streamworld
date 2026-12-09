@@ -35,7 +35,7 @@ export function FavoriteGameButton({
             ? `Remove ${game.name} from favorites`
             : `Add ${game.name} to favorites`
         }
-        className={`inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3.5 text-xs font-semibold transition-colors ${
+        className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3.5 text-xs font-semibold transition-colors sm:min-h-[36px] ${
           favorited
             ? 'border-rose-500/50 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25'
             : 'border-white/15 bg-[#090B10] text-slate-200 hover:border-violet-500/40 hover:text-white'
@@ -61,14 +61,14 @@ export function FavoriteGameButton({
           : `Add ${game.name} to favorites`
       }
       title={favorited ? 'Remove from Favorites' : 'Add to Favorites'}
-      className={`flex h-8 w-8 items-center justify-center rounded-lg border transition-colors backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${
+      className={`flex h-10 w-10 items-center justify-center rounded-lg border transition-colors backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 sm:h-8 sm:w-8 ${
         favorited
           ? 'border-rose-500/50 bg-rose-600/80 text-white hover:bg-rose-600'
           : 'border-white/15 bg-black/65 text-slate-200 hover:border-white/30 hover:bg-black/85 hover:text-white'
       }`}
     >
       <Heart
-        className={`h-3.5 w-3.5 ${favorited ? 'fill-current' : ''}`}
+        className={`h-4 w-4 sm:h-3.5 sm:w-3.5 ${favorited ? 'fill-current' : ''}`}
         aria-hidden="true"
       />
     </button>
@@ -102,7 +102,7 @@ export function WatchlistButton({
             ? `Remove ${item.title} from watchlist`
             : `Save ${item.title} to watchlist`
         }
-        className={`inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-4 text-xs font-semibold transition-colors ${
+        className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-4 text-xs font-semibold transition-colors sm:min-h-[40px] ${
           saved
             ? 'border-violet-500/50 bg-violet-600/20 text-violet-200 hover:bg-violet-600/30'
             : 'border-white/15 bg-white/[0.05] text-white hover:border-violet-500/50 hover:bg-violet-600/20'
@@ -128,14 +128,14 @@ export function WatchlistButton({
           : `Save ${item.title} to watchlist`
       }
       title={saved ? 'Remove from Watchlist' : 'Save to Watchlist'}
-      className={`flex h-8 w-8 items-center justify-center rounded-lg border transition-colors backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${
+      className={`flex h-10 w-10 items-center justify-center rounded-lg border transition-colors backdrop-blur-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 sm:h-8 sm:w-8 ${
         saved
           ? 'border-violet-400/60 bg-violet-600/85 text-white hover:bg-violet-600'
           : 'border-white/15 bg-black/65 text-slate-200 hover:border-white/30 hover:bg-black/85 hover:text-white'
       }`}
     >
       <Bookmark
-        className={`h-3.5 w-3.5 ${saved ? 'fill-current' : ''}`}
+        className={`h-4 w-4 sm:h-3.5 sm:w-3.5 ${saved ? 'fill-current' : ''}`}
         aria-hidden="true"
       />
     </button>
@@ -192,7 +192,7 @@ export function FollowCreatorButton({
           : `Follow ${target.creatorName}`
       }
       className={`inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${
-        compact ? 'h-8 px-2.5 text-xs' : 'h-9 px-3.5 text-xs'
+        compact ? 'min-h-[40px] px-3 text-xs sm:min-h-[32px] sm:px-2.5' : 'min-h-[44px] px-3.5 text-xs sm:min-h-[36px]'
       } ${
         following
           ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'

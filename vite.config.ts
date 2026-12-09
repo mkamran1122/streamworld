@@ -13,6 +13,7 @@ import {
 interface StaticSeoRoute {
   routePath: string;
   canonicalPath?: string;
+  omitCanonical?: boolean;
   title: string;
   description: string;
   ogImage: string;
@@ -22,6 +23,7 @@ interface StaticSeoRoute {
   prerenderHtml: string;
 }
 
+const DEFAULT_CANONICAL_SITE_URL = 'https://streamworld-700b6.web.app';
 const DEFAULT_HERO_IMAGE = '/src/assets/images/hero_gaming_arena_1796534603294.jpg';
 const DEFAULT_HERO_ALT =
   'StreamWorld global gaming streams and esports arena showcase';
@@ -81,6 +83,18 @@ function renderShellContent(
     {href: '/games', label: 'Games'},
     {href: '/community', label: 'Community'},
     {href: '/explore', label: 'Explore'},
+    {href: '/affiliate-products', label: 'Gaming Gear'},
+  ]
+    .map((l) => `<a href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a>`)
+    .join(' · ');
+
+  const footerLinks = [
+    {href: '/countries', label: 'Countries'},
+    {href: '/creators', label: 'Creators'},
+    {href: '/about', label: 'About'},
+    {href: '/contact', label: 'Contact'},
+    {href: '/privacy', label: 'Privacy Policy'},
+    {href: '/terms', label: 'Terms of Service'},
   ]
     .map((l) => `<a href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a>`)
     .join(' · ');
@@ -99,6 +113,9 @@ function renderShellContent(
     ${extraHtml}
     ${bodyLinks ? `<ul class="grid grid-cols-2 gap-2 sm:grid-cols-4 pt-4 text-sm text-violet-300">${bodyLinks}</ul>` : ''}
   </main>
+  <footer class="border-t border-white/10 pt-4 text-xs text-slate-400">
+    <nav aria-label="Footer Navigation">${footerLinks}</nav>
+  </footer>
 </div>`;
 }
 
@@ -140,28 +157,30 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       routePath: '/',
       title: 'StreamWorld — Live Gaming Streams, Videos & Games',
       description:
-        'Discover live gaming streams, trending gaming videos, 40 popular game hubs, and gaming creators worldwide on StreamWorld.',
+        'Watch live gaming streams, trending gaming videos, 40 popular game hubs, community discussions, and gaming gear worldwide on StreamWorld.',
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [websiteSchema, organizationSchema],
       prerenderHtml: renderShellContent(
         "Discover Gaming. Watch What's Live.",
-        'Explore global gaming livestreams, recent stream replays, trending videos, and regional creator communities across 40 major titles—organized cleanly by game, country, and language.',
+        'Explore global gaming livestreams, recent stream replays, trending videos, community discussions, gaming gear, and regional creator hubs across 40 major titles.',
         [
           {href: '/live', label: 'Explore Live Streams'},
           {href: '/videos', label: 'Trending Gaming Videos'},
           {href: '/games', label: 'Browse All 40 Games'},
+          {href: '/community', label: 'Community Discussions'},
+          {href: '/affiliate-products', label: 'Gaming Gear'},
           {href: '/countries', label: 'Discover by Country'},
-          ...gameLinks.slice(0, 12),
+          ...gameLinks.slice(0, 10),
         ],
         `<section class="pt-4"><h2 class="text-lg font-semibold text-white">Popular Gaming Categories</h2><p class="text-sm text-slate-400">${escapeHtml(GAME_DISCOVERY_CATEGORIES.join(' · '))}</p></section>`
       ),
     },
     {
       routePath: '/live',
-      title: 'Live Gaming Streams — Watch Active Broadcasts | StreamWorld',
+      title: 'Live Gaming Streams & Esports Broadcasts | StreamWorld',
       description:
-        'Browse active gaming livestreams across VALORANT, Minecraft, GTA V, PUBG Mobile, Fortnite, and more from creators worldwide on StreamWorld.',
+        'Watch active gaming livestreams and esports broadcasts across VALORANT, Minecraft, GTA V, PUBG Mobile, Fortnite, and more from global creators.',
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [
@@ -180,7 +199,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       routePath: '/videos',
       title: 'Trending Gaming Videos & Stream Replays | StreamWorld',
       description:
-        'Watch recent gaming videos, archived livestream replays, tournament highlights, and strategy guides across top titles on StreamWorld.',
+        'Watch recent gaming videos, archived livestream replays, esports highlights, and gameplay guides across PC, console, and mobile titles.',
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [
@@ -199,7 +218,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       routePath: '/games',
       title: '40 Popular Global Games & Categories | StreamWorld',
       description:
-        'Explore 40 popular global games across Action & Adventure, Battle Royale, FPS, MOBA, Sports, RPG, Survival, and Mobile Gaming on StreamWorld.',
+        'Browse 40 popular PC, console, and mobile game hubs across FPS, Battle Royale, MOBA, RPG, Survival, and Sports & Racing on StreamWorld.',
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [
@@ -218,7 +237,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       routePath: '/community',
       title: 'Gaming Community Hub — Discussions & Reviews | StreamWorld',
       description:
-        'Join gaming discussions, read player game reviews, share guides, and talk esports across 40 popular titles on the StreamWorld Community Hub.',
+        'Join PC, console, and mobile gaming discussions, esports threads, game guides, and player reviews on the StreamWorld Community Hub.',
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [
@@ -229,12 +248,44 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       ],
       prerenderHtml: renderShellContent(
         'Gaming Community Hub',
-        'Discuss patches, esports tournaments, game strategies, setups, and player reviews across 40 global gaming titles.',
+        'Discuss patches, esports tournaments, game strategies, setups, and player reviews across global gaming titles.',
         [
           {href: '/games', label: 'Browse All 40 Games'},
           {href: '/live', label: 'Live Streams'},
           {href: '/videos', label: 'Trending Videos'},
           ...gameLinks.slice(0, 8),
+        ]
+      ),
+    },
+    {
+      routePath: '/affiliate-products',
+      title: 'Gaming Gear — Headsets, Keyboards & Peripherals | StreamWorld',
+      description:
+        'Explore curated gaming gear, headsets, mechanical keyboards, mice, monitors, and creator accessories featured on StreamWorld.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      structuredData: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: 'Gaming Gear — StreamWorld',
+          description:
+            'Explore curated gaming gear, headsets, mechanical keyboards, mice, monitors, and creator accessories featured on StreamWorld.',
+          url: toAbsoluteUrl(siteOrigin, '/affiliate-products'),
+        },
+        buildBreadcrumbJsonLd(siteOrigin, [
+          {name: 'Home', path: '/'},
+          {name: 'Gaming Gear', path: '/affiliate-products'},
+        ]),
+      ],
+      prerenderHtml: renderShellContent(
+        'Gaming Gear',
+        'Discover gaming accessories, hardware, headsets, mechanical keyboards, monitors, and creator setup gear curated on StreamWorld.',
+        [
+          {href: '/live', label: 'Live Streams'},
+          {href: '/games', label: 'Games Directory'},
+          {href: '/community', label: 'Community Hub'},
+          {href: '/creators', label: 'Gaming Creators'},
         ]
       ),
     },
@@ -392,14 +443,27 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
 
     return {
       routePath: `/games/${game.slug}`,
-      title: `${game.name} Live Streams & Videos | StreamWorld`,
+      title: `${game.name} Live Streams, Videos & Reviews | StreamWorld`,
       description: truncateText(
-        `${game.name} (${game.genre}) live streams and gaming videos on StreamWorld. ${game.summary}`,
+        `Watch ${game.name} live streams, gameplay videos, and player reviews on StreamWorld. ${game.summary}`,
         160
       ),
       ogImage: artworkUrl,
       ogImageAlt: `${game.name} — ${game.genre} official game artwork`,
       structuredData: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'VideoGame',
+          name: game.name,
+          description: game.summary,
+          genre: game.genre,
+          url: toAbsoluteUrl(siteOrigin, `/games/${game.slug}`),
+          image: toAbsoluteUrl(siteOrigin, artworkUrl),
+          publisher: {
+            '@type': 'Organization',
+            name: game.publisher,
+          },
+        },
         buildBreadcrumbJsonLd(siteOrigin, [
           {name: 'Home', path: '/'},
           {name: 'Games', path: '/games'},
@@ -611,6 +675,12 @@ function injectRouteMeta(
   const canonicalHref = siteOrigin ? `${siteOrigin}${canonicalPath}` : '';
 
   let html = templateHtml
+    .replace(/\s*<link\s+rel=["']canonical["'][^>]*>\s*/gi, '\n')
+    .replace(/\s*<meta\s+property=["']og:url["'][^>]*>\s*/gi, '\n')
+    .replace(
+      /\s*<script[^>]*data-streamworld-seo=["']jsonld["'][^>]*>[\s\S]*?<\/script>\s*/gi,
+      '\n'
+    )
     .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapedTitle}</title>`)
     .replace(
       /<meta\s+name="robots"\s+content="[^"]*"\s*\/>/,
@@ -654,7 +724,7 @@ function injectRouteMeta(
     );
 
   const headExtras: string[] = [];
-  if (canonicalHref && !route.noindex) {
+  if (canonicalHref && !route.noindex && !route.omitCanonical) {
     headExtras.push(`<link rel="canonical" href="${escapeHtml(canonicalHref)}" />`);
     headExtras.push(`<meta property="og:url" content="${escapeHtml(canonicalHref)}" />`);
   }
@@ -704,12 +774,15 @@ export default defineConfig(() => {
             );
           }
 
-          const rawSiteUrl = (process.env.VITE_SITE_URL || '').replace(/\/+$/, '');
+          const rawSiteUrl = (
+            process.env.VITE_SITE_URL || DEFAULT_CANONICAL_SITE_URL
+          ).replace(/\/+$/, '');
           const baseHtmlPath = path.join(distDir, 'index.html');
           if (fs.existsSync(baseHtmlPath)) {
             const baseHtml = fs.readFileSync(baseHtmlPath, 'utf-8');
             const watchShellRoute: StaticSeoRoute = {
               routePath: '/watch',
+              omitCanonical: true,
               title: 'Watch Gaming Stream & Video | StreamWorld',
               description:
                 'Watch live gaming broadcasts, completed stream replays, and creator highlights on StreamWorld.',
@@ -734,6 +807,7 @@ export default defineConfig(() => {
 
             const profileShellRoute: StaticSeoRoute = {
               routePath: '/u',
+              omitCanonical: true,
               title: 'Gamer Profile | StreamWorld',
               description: 'View a public StreamWorld gamer profile.',
               ogImage: DEFAULT_HERO_IMAGE,
@@ -756,6 +830,7 @@ export default defineConfig(() => {
 
             const communityShellRoute: StaticSeoRoute = {
               routePath: '/community',
+              omitCanonical: true,
               title: 'Community Discussion Thread | StreamWorld',
               description:
                 'Read player replies, share feedback, and join the gaming discussion on StreamWorld Community.',
@@ -811,6 +886,7 @@ export default defineConfig(() => {
             if (fs.existsSync(sitemapPath)) {
               const sitemap = fs
                 .readFileSync(sitemapPath, 'utf-8')
+                .replace(/<loc>https:\/\/streamworld-700b6\.web\.app/g, `<loc>${rawSiteUrl}`)
                 .replace(/<loc>\//g, `<loc>${rawSiteUrl}/`);
               fs.writeFileSync(sitemapPath, sitemap, 'utf-8');
             }
@@ -818,7 +894,10 @@ export default defineConfig(() => {
             if (fs.existsSync(robotsPath)) {
               const robots = fs
                 .readFileSync(robotsPath, 'utf-8')
-                .replace('Sitemap: /sitemap.xml', `Sitemap: ${rawSiteUrl}/sitemap.xml`);
+                .replace(
+                  /Sitemap:\s*(?:https:\/\/streamworld-700b6\.web\.app)?\/sitemap\.xml/g,
+                  `Sitemap: ${rawSiteUrl}/sitemap.xml`
+                );
               fs.writeFileSync(robotsPath, robots, 'utf-8');
             }
           }
