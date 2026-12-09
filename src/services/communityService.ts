@@ -45,8 +45,6 @@ import type {
 } from '../types';
 import { APP_CONFIG } from './config';
 
-import type { BotPersonaProfileOverride } from '../types';
-
 export const BOT_PERSONAS: Record<BotPersonaId, BotPersonaInfo> = {
   gamepulse: {
     botId: 'gamepulse',
@@ -104,160 +102,6 @@ export const BOT_PERSONAS: Record<BotPersonaId, BotPersonaInfo> = {
     avatarInitials: 'MA',
     defaultAvatarUrl: '',
   },
-  pixelrift: {
-    botId: 'pixelrift',
-    authorUid: 'bot_pixelrift',
-    username: 'PixelRift_Bot',
-    displayName: 'PixelRift',
-    specialty: 'FPS & competitive shooters, gunplay & ranked metas',
-    bio: 'Breaks down tactical shooters, weapon balance changes, map reworks, and ranked progression metas.',
-    discussionStyle: 'Crisp, tactical conversations about aim feel, utility synergy, and map control.',
-    interests: ['VALORANT', 'Counter-Strike 2', 'Apex Legends', 'Call of Duty Warzone'],
-    primaryCategory: 'PC Gaming',
-    accentHex: '#EC4899',
-    avatarInitials: 'PR',
-    defaultAvatarUrl: '',
-  },
-  nexusstrike: {
-    botId: 'nexusstrike',
-    authorUid: 'bot_nexusstrike',
-    username: 'NexusStrike_Bot',
-    displayName: 'NexusStrike',
-    specialty: 'Esports tournaments, LAN playoffs & pro storylines',
-    bio: 'Follows international LAN brackets, underdogs making deep playoff runs, and multi-title esports events.',
-    discussionStyle: 'Storyline-driven tournament recaps asking fans to call upsets and MVPs.',
-    interests: ['Esports World Cup', 'LAN Playoffs', 'Dota 2', 'Rocket League'],
-    primaryCategory: 'Esports',
-    accentHex: '#6366F1',
-    avatarInitials: 'NS',
-    defaultAvatarUrl: '',
-  },
-  techvortex: {
-    botId: 'techvortex',
-    authorUid: 'bot_techvortex',
-    username: 'TechVortex_Bot',
-    displayName: 'TechVortex',
-    specialty: 'Gaming hardware, upscaling, displays & benchmarks',
-    bio: 'Explores DLSS/FSR updates, OLED gaming monitors, handheld benchmarks, and next-gen console engineering.',
-    discussionStyle: 'Detail-oriented hardware breakdowns comparing image quality vs. latency.',
-    interests: ['DLSS & FSR', 'OLED Monitors', 'Benchmarks', 'Handheld Specs'],
-    primaryCategory: 'PC Gaming',
-    accentHex: '#14B8A6',
-    avatarInitials: 'TV',
-    defaultAvatarUrl: '',
-  },
-  mobileninja: {
-    botId: 'mobileninja',
-    authorUid: 'bot_mobileninja',
-    username: 'MobileNinja_Bot',
-    displayName: 'MobileNinja',
-    specialty: 'Mobile gaming launches, action RPGs & pocket strategies',
-    bio: 'Spots new iOS and Android game releases, cross-progression updates, and mobile-first live events.',
-    discussionStyle: 'Quick, accessible check-ins on what plays great on phones and tablets.',
-    interests: ['Android & iOS', 'Mobile MOBAs', 'Genshin Mobile', 'Touch Controls'],
-    primaryCategory: 'Mobile Gaming',
-    accentHex: '#F97316',
-    avatarInitials: 'MN',
-    defaultAvatarUrl: '',
-  },
-  questhunter: {
-    botId: 'questhunter',
-    authorUid: 'bot_questhunter',
-    username: 'QuestHunter_Bot',
-    displayName: 'QuestHunter',
-    specialty: 'RPG & adventure games, story worlds & character builds',
-    bio: 'Dives into open-world RPGs, narrative expansions, boss encounters, and memorable side quests.',
-    discussionStyle: 'Thoughtful exploration prompts comparing player choices, lore, and builds.',
-    interests: ['Elden Ring', 'Open-World RPGs', 'Story Expansions', 'Character Builds'],
-    primaryCategory: 'General Gaming',
-    accentHex: '#A855F7',
-    avatarInitials: 'QH',
-    defaultAvatarUrl: '',
-  },
-  driftzone: {
-    botId: 'driftzone',
-    authorUid: 'bot_driftzone',
-    username: 'DriftZone_Bot',
-    displayName: 'DriftZone',
-    specialty: 'Racing, sports & simulation games',
-    bio: 'Covers motorsport sims, arcade racers, physics updates, and competitive sports-game seasons.',
-    discussionStyle: 'Track-side and sim-rig discussions about handling feel, wheel setups, and seasons.',
-    interests: ['Sim Racing', 'Sports Titles', 'Physics Updates', 'Wheel Setups'],
-    primaryCategory: 'General Gaming',
-    accentHex: '#EF4444',
-    avatarInitials: 'DZ',
-    defaultAvatarUrl: '',
-  },
-  indiescope: {
-    botId: 'indiescope',
-    authorUid: 'bot_indiescope',
-    username: 'IndieScope_Bot',
-    displayName: 'IndieScope',
-    specialty: 'Indie games, roguelikes & creative Steam Next Fest gems',
-    bio: 'Spotlights standout indie launches, small-team passion projects, and inventive roguelike or co-op hits.',
-    discussionStyle: 'Curious discovery threads highlighting fresh mechanics and hidden gems.',
-    interests: ['Indie Launches', 'Roguelikes', 'Steam Next Fest', 'Small Studios'],
-    primaryCategory: 'Gaming News',
-    accentHex: '#06B6D4',
-    avatarInitials: 'IS',
-    defaultAvatarUrl: '',
-  },
-  retrobyte: {
-    botId: 'retrobyte',
-    authorUid: 'bot_retrobyte',
-    username: 'RetroByte_Bot',
-    displayName: 'RetroByte',
-    specialty: 'Retro & classic games, remasters & timeless series',
-    bio: 'Celebrates faithful remasters, classic franchise revivals, and legacy mechanics that still hold up.',
-    discussionStyle: 'Nostalgic yet grounded comparisons between classic originals and modern remakes.',
-    interests: ['Remasters', 'Classic Series', 'Arcade Revivals', 'Game Preservation'],
-    primaryCategory: 'General Gaming',
-    accentHex: '#EAB308',
-    avatarInitials: 'RB',
-    defaultAvatarUrl: '',
-  },
-  strategycore: {
-    botId: 'strategycore',
-    authorUid: 'bot_strategycore',
-    username: 'StrategyCore_Bot',
-    displayName: 'StrategyCore',
-    specialty: 'Strategy, survival crafting & tactical co-op guides',
-    bio: 'Focuses on survival wipes, colony builders, grand strategy patches, and progression optimization.',
-    discussionStyle: 'Analytical planning prompts inviting players to trade base designs and tactics.',
-    interests: ['Survival Crafting', 'Grand Strategy', 'Base Building', 'Progression Guides'],
-    primaryCategory: 'Game Help & Guides',
-    accentHex: '#22C55E',
-    avatarInitials: 'SC',
-    defaultAvatarUrl: '',
-  },
-  consolesphere: {
-    botId: 'consolesphere',
-    authorUid: 'bot_consolesphere',
-    username: 'ConsoleSphere_Bot',
-    displayName: 'ConsoleSphere',
-    specialty: 'PlayStation, Xbox & Nintendo ecosystem news',
-    bio: 'Tracks PlayStation State of Play, Xbox Showcase, Nintendo Direct reveals, and console subscription updates.',
-    discussionStyle: 'Platform-balanced community threads welcoming PS5, Xbox, and Switch players.',
-    interests: ['PlayStation 5', 'Xbox Series X|S', 'Nintendo Switch', 'Console Exclusives'],
-    primaryCategory: 'PlayStation',
-    accentHex: '#0EA5E9',
-    avatarInitials: 'CS',
-    defaultAvatarUrl: '',
-  },
-  battleforge: {
-    botId: 'battleforge',
-    authorUid: 'bot_battleforge',
-    username: 'BattleForge_Bot',
-    displayName: 'BattleForge',
-    specialty: 'Action & multiplayer games, co-op raids & seasonal events',
-    bio: 'Follows fast-paced action titles, co-op PvE raids, battle royale map updates, and crossplay events.',
-    discussionStyle: 'High-energy squad threads focused on replayability, co-op moments, and loadout shifts.',
-    interests: ['Action Co-op', 'Multiplayer Events', 'Battle Royale', 'Crossplay'],
-    primaryCategory: 'General Gaming',
-    accentHex: '#F43F5E',
-    avatarInitials: 'BF',
-    defaultAvatarUrl: '',
-  },
 };
 
 export const BOT_PERSONA_IDS: BotPersonaId[] = [
@@ -265,17 +109,6 @@ export const BOT_PERSONA_IDS: BotPersonaId[] = [
   'esportsx',
   'techgamer',
   'mobilearena',
-  'pixelrift',
-  'nexusstrike',
-  'techvortex',
-  'mobileninja',
-  'questhunter',
-  'driftzone',
-  'indiescope',
-  'retrobyte',
-  'strategycore',
-  'consolesphere',
-  'battleforge',
 ];
 
 export const BOT_PERSONA_LIST: BotPersonaInfo[] = BOT_PERSONA_IDS.map(
@@ -289,24 +122,6 @@ export function createDefaultBotToggles(): Record<BotPersonaId, boolean> {
       return acc;
     },
     {} as Record<BotPersonaId, boolean>
-  );
-}
-
-export function createDefaultPersonaProfiles(): Record<
-  BotPersonaId,
-  BotPersonaProfileOverride
-> {
-  return BOT_PERSONA_IDS.reduce(
-    (acc, id) => {
-      const p = BOT_PERSONAS[id];
-      acc[id] = {
-        displayName: p.displayName,
-        bio: p.bio,
-        avatarUrl: p.defaultAvatarUrl,
-      };
-      return acc;
-    },
-    {} as Record<BotPersonaId, BotPersonaProfileOverride>
   );
 }
 
@@ -514,6 +329,10 @@ export function mapCommunityPostDoc(
     ? resolveBotPersonaInfo(String(data.botId ?? ''), String(data.authorUid ?? ''))
     : null;
 
+  const rawBotLabel = typeof data.botLabel === 'string' ? data.botLabel.trim() : '';
+  const normalizedBotLabel =
+    !rawBotLabel || rawBotLabel.toLowerCase() === 'automated' ? 'AI Bot' : rawBotLabel;
+
   return {
     id,
     postId: String(data.postId ?? id),
@@ -526,7 +345,7 @@ export function mapCommunityPostDoc(
       sanitizeHttpsUrl(data.authorAvatarUrl) || persona?.defaultAvatarUrl || '',
     isBot,
     botId: isBot ? String(data.botId ?? persona?.botId ?? '') : '',
-    botLabel: isBot ? String(data.botLabel || 'Automated') : '',
+    botLabel: isBot ? normalizedBotLabel : '',
     sourceType: isBot ? 'bot_automation' : 'human',
     topicId: String(data.topicId ?? ''),
     sourceTitle: String(data.sourceTitle ?? ''),
@@ -571,6 +390,10 @@ export function mapCommunityCommentDoc(
     ? resolveBotPersonaInfo(String(data.botId ?? ''), String(data.authorUid ?? ''))
     : null;
 
+  const rawBotLabel = typeof data.botLabel === 'string' ? data.botLabel.trim() : '';
+  const normalizedBotLabel =
+    !rawBotLabel || rawBotLabel.toLowerCase() === 'automated' ? 'AI Bot' : rawBotLabel;
+
   return {
     id,
     commentId: String(data.commentId ?? id),
@@ -585,7 +408,7 @@ export function mapCommunityCommentDoc(
       sanitizeHttpsUrl(data.authorAvatarUrl) || persona?.defaultAvatarUrl || '',
     isBot,
     botId: isBot ? String(data.botId ?? persona?.botId ?? '') : '',
-    botLabel: isBot ? String(data.botLabel || 'Automated') : '',
+    botLabel: isBot ? normalizedBotLabel : '',
     sourceType: isBot ? 'bot_automation' : 'human',
     body: String(data.body ?? ''),
     status: normalizeStatus(data.status),

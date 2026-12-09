@@ -198,12 +198,17 @@ function PersonaProfileModal({
               size="lg"
             />
             <div className="min-w-0">
-              <h2
-                id="persona-profile-title"
-                className="truncate font-display text-lg font-bold text-white"
-              >
-                {displayName}
-              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2
+                  id="persona-profile-title"
+                  className="truncate font-display text-lg font-bold text-white"
+                >
+                  {displayName}
+                </h2>
+                <span className="inline-flex items-center rounded border border-cyan-500/30 bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-200">
+                  AI Bot
+                </span>
+              </div>
               <p className="truncate text-xs text-slate-400">
                 @{persona.username} · {persona.primaryCategory}
               </p>
@@ -237,7 +242,7 @@ function PersonaProfileModal({
           <div className="flex items-start gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 text-[11px] text-slate-400">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
             <span>
-              Automated StreamWorld community account. Shares curated gaming news
+              AI Bot community account on StreamWorld. Shares curated gaming news
               and discussion prompts; does not represent an individual verified player.
             </span>
           </div>
@@ -803,7 +808,7 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
                 [
                   { id: 'all', label: 'All' },
                   { id: 'humans', label: 'Players' },
-                  { id: 'bots', label: 'Automated' },
+                  { id: 'bots', label: 'AI Bot' },
                 ] as const
               ).map((tab) => (
                 <button
@@ -981,20 +986,26 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
                     )}
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2 text-xs">
-                        {post.isBot && persona ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setPersonaProfileTarget({
-                                persona,
-                                displayName: post.authorDisplayName,
-                                avatarUrl: post.authorAvatarUrl,
-                              })
-                            }
-                            className="font-semibold text-white hover:text-violet-300"
-                          >
-                            {post.authorDisplayName}
-                          </button>
+                        {post.isBot ? (
+                          persona ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPersonaProfileTarget({
+                                  persona,
+                                  displayName: post.authorDisplayName,
+                                  avatarUrl: post.authorAvatarUrl,
+                                })
+                              }
+                              className="font-semibold text-white hover:text-violet-300"
+                            >
+                              {post.authorDisplayName}
+                            </button>
+                          ) : (
+                            <span className="font-semibold text-white">
+                              {post.authorDisplayName}
+                            </span>
+                          )
                         ) : (
                           <a
                             href={routeToPath({
@@ -1012,6 +1023,11 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
                           >
                             {post.authorDisplayName}
                           </a>
+                        )}
+                        {post.isBot && (
+                          <span className="inline-flex items-center rounded border border-cyan-500/30 bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-200">
+                            {post.botLabel || 'AI Bot'}
+                          </span>
                         )}
                         <span className="text-slate-400">@{post.authorUsername}</span>
                         <span aria-hidden="true" className="text-slate-600">
@@ -1949,20 +1965,26 @@ export function CommunityPostDetailPage({
             )}
             <div>
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                {comment.isBot && commentPersona ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPersonaProfileTarget({
-                        persona: commentPersona,
-                        displayName: comment.authorDisplayName,
-                        avatarUrl: comment.authorAvatarUrl,
-                      })
-                    }
-                    className="font-semibold text-white hover:text-violet-300"
-                  >
-                    {comment.authorDisplayName}
-                  </button>
+                {comment.isBot ? (
+                  commentPersona ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPersonaProfileTarget({
+                          persona: commentPersona,
+                          displayName: comment.authorDisplayName,
+                          avatarUrl: comment.authorAvatarUrl,
+                        })
+                      }
+                      className="font-semibold text-white hover:text-violet-300"
+                    >
+                      {comment.authorDisplayName}
+                    </button>
+                  ) : (
+                    <span className="font-semibold text-white">
+                      {comment.authorDisplayName}
+                    </span>
+                  )
                 ) : (
                   <a
                     href={routeToPath({
@@ -1980,6 +2002,11 @@ export function CommunityPostDetailPage({
                   >
                     {comment.authorDisplayName}
                   </a>
+                )}
+                {comment.isBot && (
+                  <span className="inline-flex items-center rounded border border-cyan-500/30 bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-200">
+                    {comment.botLabel || 'AI Bot'}
+                  </span>
                 )}
                 <span className="text-slate-400">@{comment.authorUsername}</span>
                 <span aria-hidden="true" className="text-slate-600">
@@ -2256,20 +2283,26 @@ export function CommunityPostDetailPage({
                   )}
                   <div>
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      {post.isBot && postPersona ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPersonaProfileTarget({
-                              persona: postPersona,
-                              displayName: post.authorDisplayName,
-                              avatarUrl: post.authorAvatarUrl,
-                            })
-                          }
-                          className="font-semibold text-white hover:text-violet-300"
-                        >
-                          {post.authorDisplayName}
-                        </button>
+                      {post.isBot ? (
+                        postPersona ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPersonaProfileTarget({
+                                persona: postPersona,
+                                displayName: post.authorDisplayName,
+                                avatarUrl: post.authorAvatarUrl,
+                              })
+                            }
+                            className="font-semibold text-white hover:text-violet-300"
+                          >
+                            {post.authorDisplayName}
+                          </button>
+                        ) : (
+                          <span className="font-semibold text-white">
+                            {post.authorDisplayName}
+                          </span>
+                        )
                       ) : (
                         <a
                           href={routeToPath({
@@ -2287,6 +2320,11 @@ export function CommunityPostDetailPage({
                         >
                           {post.authorDisplayName}
                         </a>
+                      )}
+                      {post.isBot && (
+                        <span className="inline-flex items-center rounded border border-cyan-500/30 bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-200">
+                          {post.botLabel || 'AI Bot'}
+                        </span>
                       )}
                       <span className="text-slate-400">@{post.authorUsername}</span>
                     </div>

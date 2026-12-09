@@ -577,18 +577,7 @@ export type BotPersonaId =
   | 'gamepulse'
   | 'esportsx'
   | 'techgamer'
-  | 'mobilearena'
-  | 'pixelrift'
-  | 'nexusstrike'
-  | 'techvortex'
-  | 'mobileninja'
-  | 'questhunter'
-  | 'driftzone'
-  | 'indiescope'
-  | 'retrobyte'
-  | 'strategycore'
-  | 'consolesphere'
-  | 'battleforge';
+  | 'mobilearena';
 
 export interface BotPersonaInfo {
   botId: BotPersonaId;
@@ -603,12 +592,6 @@ export interface BotPersonaInfo {
   accentHex: string;
   avatarInitials: string;
   defaultAvatarUrl: string;
-}
-
-export interface BotPersonaProfileOverride {
-  displayName: string;
-  bio: string;
-  avatarUrl: string;
 }
 
 export interface CommunityPostItem {
@@ -741,42 +724,11 @@ export interface ContentReportItem {
 
 export type BotRunFetchStatus = 'idle' | 'success' | 'partial' | 'error' | 'paused';
 export type BotQuotaStatus = 'ok' | 'warning' | 'exceeded';
-export type BotTopicTrendLabel =
-  | 'corroborated_trend'
-  | 'official_or_major_event'
-  | 'recent_gaming_news'
-  | 'evergreen';
-
-export interface BotTrendingTopicSummary {
-  title: string;
-  gameName: string;
-  sourceTitle: string;
-  sourceCount: number;
-  trendLabel: BotTopicTrendLabel;
-  platformTag: string;
-  genreTag: string;
-}
-
-export interface BotDiscoveryStats {
-  sourcesScanned: number;
-  sourcesErrored: number;
-  headlinesCollected: number;
-  topicsAccepted: number;
-  topicsRejected: number;
-  gamesDiscoveredCount: number;
-  discoveredGames: string[];
-  trendingTopics: BotTrendingTopicSummary[];
-  platformCounts: Record<string, number>;
-  genreCounts: Record<string, number>;
-  lastSuccessfulCollectionAtIso: string;
-  feedErrors: string[];
-}
 
 export interface CommunityBotConfig {
   masterEnabled: boolean;
   paused: boolean;
   bots: Record<BotPersonaId, boolean>;
-  personaProfiles: Record<BotPersonaId, BotPersonaProfileOverride>;
   dailyPostLimit: number;
   dailyReplyLimit: number;
   maxBotRepliesPerThread: number;
@@ -789,7 +741,6 @@ export interface CommunityBotConfig {
   urlFetchCallsToday: number;
   lastErrorMessage: string;
   lastQuotaStatus: BotQuotaStatus;
-  discoveryStats: BotDiscoveryStats;
   updatedAtIso: string;
   updatedBy: string;
   existsInFirestore: boolean;
@@ -815,12 +766,6 @@ export interface CommunityBotTopicItem {
   botId: BotPersonaId;
   gameSlug: string;
   gameName: string;
-  platformTag: string;
-  genreTag: string;
-  trendLabel: BotTopicTrendLabel;
-  corroborationCount: number;
-  qualityScore: number;
-  rejectionReason: string;
   isEvergreen: boolean;
   status: BotTopicStatus;
   usedPostId: string;

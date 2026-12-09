@@ -10,7 +10,6 @@ import {
   EyeOff,
   Film,
   Flag,
-  Globe,
   Info,
   KeyRound,
   LayoutDashboard,
@@ -75,9 +74,7 @@ import {
 import {
   BOT_PERSONA_IDS,
   BOT_PERSONA_LIST,
-  BOT_PERSONAS,
   createDefaultBotToggles,
-  createDefaultPersonaProfiles,
   isSafeHttpsUrl,
   resolveBotPersonaInfo,
 } from '../services/communityService';
@@ -94,7 +91,6 @@ import type {
   AffiliateProductItem,
   AffiliateProductStatus,
   BotPersonaId,
-  BotPersonaProfileOverride,
   CommunityBotActivityItem,
   CommunityBotConfig,
   CommunityBotTopicItem,
@@ -206,21 +202,6 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-function formatBotTrendLabel(label?: string, corroborationCount?: number): string {
-  if (label === 'corroborated_trend') {
-    return corroborationCount && corroborationCount > 1
-      ? `Corroborated Trend (${corroborationCount} sources)`
-      : 'Corroborated Trend';
-  }
-  if (label === 'official_or_major_event') {
-    return 'Official / Major Event';
-  }
-  if (label === 'evergreen') {
-    return 'Evergreen Prompt';
-  }
-  return 'Recent Gaming News';
-}
-
 export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
   const {
     user,
@@ -284,7 +265,6 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
     masterEnabled: boolean;
     paused: boolean;
     bots: Record<BotPersonaId, boolean>;
-    personaProfiles: Record<BotPersonaId, BotPersonaProfileOverride>;
     dailyPostLimit: number;
     dailyReplyLimit: number;
     maxBotRepliesPerThread: number;
@@ -292,13 +272,10 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
     masterEnabled: DEFAULT_COMMUNITY_BOT_CONFIG.masterEnabled,
     paused: DEFAULT_COMMUNITY_BOT_CONFIG.paused,
     bots: createDefaultBotToggles(),
-    personaProfiles: createDefaultPersonaProfiles(),
     dailyPostLimit: DEFAULT_COMMUNITY_BOT_CONFIG.dailyPostLimit,
     dailyReplyLimit: DEFAULT_COMMUNITY_BOT_CONFIG.dailyReplyLimit,
     maxBotRepliesPerThread: DEFAULT_COMMUNITY_BOT_CONFIG.maxBotRepliesPerThread,
   });
-  const [personaSearch, setPersonaSearch] = useState('');
-  const [editingPersonaId, setEditingPersonaId] = useState<BotPersonaId | null>(null);
   const [botPosts, setBotPosts] = useState<CommunityPostItem[]>([]);
   const [botTopics, setBotTopics] = useState<CommunityBotTopicItem[]>([]);
   const [botActivity, setBotActivity] = useState<CommunityBotActivityItem[]>([]);
@@ -542,7 +519,6 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
         masterEnabled: cfg.masterEnabled,
         paused: cfg.paused,
         bots: { ...cfg.bots },
-        personaProfiles: { ...cfg.personaProfiles },
         dailyPostLimit: cfg.dailyPostLimit,
         dailyReplyLimit: cfg.dailyReplyLimit,
         maxBotRepliesPerThread: cfg.maxBotRepliesPerThread,
@@ -884,7 +860,6 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
         masterEnabled: saved.masterEnabled,
         paused: saved.paused,
         bots: { ...saved.bots },
-        personaProfiles: { ...saved.personaProfiles },
         dailyPostLimit: saved.dailyPostLimit,
         dailyReplyLimit: saved.dailyReplyLimit,
         maxBotRepliesPerThread: saved.maxBotRepliesPerThread,
@@ -917,7 +892,6 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
         masterEnabled: saved.masterEnabled,
         paused: saved.paused,
         bots: { ...saved.bots },
-        personaProfiles: { ...saved.personaProfiles },
         dailyPostLimit: saved.dailyPostLimit,
         dailyReplyLimit: saved.dailyReplyLimit,
         maxBotRepliesPerThread: saved.maxBotRepliesPerThread,
@@ -2698,196 +2672,6 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                     </p>
                   </div>
                 </div>
-
-                {/* Global Game Discovery & Trends Telemetry */}
-                <div className="mt-3.5 space-y-3 rounded-xl border border-white/[0.08] bg-[#090B10]/80 p-3 sm:mt-5 sm:space-y-4 sm:p-4">
-                  <div className="flex flex-col justify-between gap-1.5 border-b border-white/[0.06] pb-2.5 sm:flex-row sm:items-center sm:gap-2 sm:pb-3">
-                    <div className="flex items-center gap-2">
-                      <Globe className="h-4 w-4 text-cyan-400" aria-hidden="true" />
-                      <h3 className="font-display text-xs font-semibold text-white sm:text-sm">
-                        Global Game Discovery &amp; Trend Intelligence
-                      </h3>
-                    </div>
-                    <span className="tabular-nums text-[11px] text-slate-400">
-                      Last successful collection:{' '}
-                      {botConfig.discoveryStats.lastSuccessfulCollectionAtIso
-                        ? formatDateTime(botConfig.discoveryStats.lastSuccessfulCollectionAtIso)
-                        : 'Pending first live discovery run'}
-                    </span>
-                  </div>
-
-                  {/* Discovery Pipeline Counts */}
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-                    <div className="rounded-lg border border-white/[0.06] bg-[#10141F]/60 px-2.5 py-2 sm:px-3 sm:py-2.5">
-                      <p className="text-[11px] text-slate-400">Sources Scanned</p>
-                      <p className="tabular-nums mt-0.5 text-xs font-semibold text-white sm:text-sm">
-                        {botConfig.discoveryStats.sourcesScanned} feeds
-                        {botConfig.discoveryStats.sourcesErrored > 0 ? (
-                          <span className="ml-1.5 text-xs font-normal text-amber-300">
-                            ({botConfig.discoveryStats.sourcesErrored} errored)
-                          </span>
-                        ) : null}
-                      </p>
-                    </div>
-                    <div className="rounded-lg border border-white/[0.06] bg-[#10141F]/60 px-2.5 py-2 sm:px-3 sm:py-2.5">
-                      <p className="text-[11px] text-slate-400">Headlines Collected</p>
-                      <p className="tabular-nums mt-0.5 text-xs font-semibold text-white sm:text-sm">
-                        {botConfig.discoveryStats.headlinesCollected}
-                      </p>
-                    </div>
-                    <div className="rounded-lg border border-white/[0.06] bg-[#10141F]/60 px-2.5 py-2 sm:px-3 sm:py-2.5">
-                      <p className="text-[11px] text-slate-400">Accepted / Rejected</p>
-                      <p className="tabular-nums mt-0.5 text-xs font-semibold text-white sm:text-sm">
-                        <span className="text-emerald-300">
-                          {botConfig.discoveryStats.topicsAccepted}
-                        </span>
-                        <span className="mx-1 text-slate-500">/</span>
-                        <span className="text-slate-300">
-                          {botConfig.discoveryStats.topicsRejected}
-                        </span>
-                      </p>
-                    </div>
-                    <div className="rounded-lg border border-white/[0.06] bg-[#10141F]/60 px-2.5 py-2 sm:px-3 sm:py-2.5">
-                      <p className="text-[11px] text-slate-400">Games Discovered</p>
-                      <p className="tabular-nums mt-0.5 text-xs font-semibold text-cyan-300 sm:text-sm">
-                        {botConfig.discoveryStats.gamesDiscoveredCount} outside catalog
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Discovered Games Index */}
-                  <div>
-                    <p className="text-[11px] font-medium text-slate-400">
-                      Dynamically Discovered Games (Latest Run)
-                    </p>
-                    {botConfig.discoveryStats.discoveredGames.length > 0 ? (
-                      <p className="mt-1 text-xs leading-relaxed text-slate-200">
-                        {botConfig.discoveryStats.discoveredGames.join(' · ')}
-                      </p>
-                    ) : (
-                      <p className="mt-1 text-xs text-slate-500">
-                        No non-catalog games logged yet — runs discover upcoming, indie, and regional releases dynamically from feed headlines.
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Platform & Genre Distribution */}
-                  {(Object.keys(botConfig.discoveryStats.platformCounts).length > 0 ||
-                    Object.keys(botConfig.discoveryStats.genreCounts).length > 0) && (
-                    <div className="grid grid-cols-1 gap-4 pt-1 md:grid-cols-2">
-                      <div className="space-y-2">
-                        <p className="text-[11px] font-medium text-slate-400">
-                          Platform Breakdown
-                        </p>
-                        {(() => {
-                          const entries = Object.entries(
-                            botConfig.discoveryStats.platformCounts
-                          ).sort((a, b) => b[1] - a[1]);
-                          const maxVal = entries[0]?.[1] || 1;
-                          return entries.slice(0, 6).map(([name, count]) => (
-                            <div key={name} className="space-y-1">
-                              <div className="flex items-center justify-between text-xs">
-                                <span className="text-slate-200">{name}</span>
-                                <span className="tabular-nums text-slate-400">{count}</span>
-                              </div>
-                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
-                                <div
-                                  className="h-full rounded-full bg-cyan-500/80"
-                                  style={{
-                                    width: `${Math.max(8, Math.round((count / maxVal) * 100))}%`,
-                                  }}
-                                />
-                              </div>
-                            </div>
-                          ));
-                        })()}
-                      </div>
-
-                      <div className="space-y-2">
-                        <p className="text-[11px] font-medium text-slate-400">
-                          Genre Breakdown
-                        </p>
-                        {(() => {
-                          const entries = Object.entries(
-                            botConfig.discoveryStats.genreCounts
-                          ).sort((a, b) => b[1] - a[1]);
-                          const maxVal = entries[0]?.[1] || 1;
-                          return entries.slice(0, 6).map(([name, count]) => (
-                            <div key={name} className="space-y-1">
-                              <div className="flex items-center justify-between text-xs">
-                                <span className="text-slate-200">{name}</span>
-                                <span className="tabular-nums text-slate-400">{count}</span>
-                              </div>
-                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
-                                <div
-                                  className="h-full rounded-full bg-violet-500/80"
-                                  style={{
-                                    width: `${Math.max(8, Math.round((count / maxVal) * 100))}%`,
-                                  }}
-                                />
-                              </div>
-                            </div>
-                          ));
-                        })()}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Honest Trending & Corroborated Topics */}
-                  {botConfig.discoveryStats.trendingTopics.length > 0 && (
-                    <div className="space-y-2 pt-1">
-                      <p className="text-[11px] font-medium text-slate-400">
-                        Top Corroborated &amp; Major Gaming Topics
-                      </p>
-                      <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
-                        {botConfig.discoveryStats.trendingTopics.map((trend, idx) => (
-                          <div
-                            key={`${trend.title}-${idx}`}
-                            className="rounded-lg border border-white/[0.06] bg-[#10141F]/60 px-3 py-2"
-                          >
-                            <div className="flex items-center justify-between gap-2 text-[11px]">
-                              <span
-                                className={
-                                  trend.trendLabel === 'corroborated_trend'
-                                    ? 'font-semibold text-emerald-300'
-                                    : trend.trendLabel === 'official_or_major_event'
-                                      ? 'font-semibold text-cyan-300'
-                                      : 'text-slate-400'
-                                }
-                              >
-                                {formatBotTrendLabel(trend.trendLabel, trend.sourceCount)}
-                              </span>
-                              <span className="tabular-nums text-slate-400">
-                                {trend.platformTag} · {trend.genreTag}
-                              </span>
-                            </div>
-                            <p className="mt-1 truncate text-xs font-medium text-white">
-                              {trend.title}
-                            </p>
-                            <p className="mt-0.5 text-[11px] text-slate-400">
-                              {trend.gameName ? `${trend.gameName} · ` : ''}
-                              {trend.sourceTitle}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Feed Health / Errors */}
-                  <div className="border-t border-white/[0.06] pt-2.5 text-[11px]">
-                    {botConfig.discoveryStats.feedErrors.length > 0 ? (
-                      <p className="text-amber-300">
-                        Feed warnings ({botConfig.discoveryStats.feedErrors.length}):{' '}
-                        {botConfig.discoveryStats.feedErrors.join(' | ')}
-                      </p>
-                    ) : (
-                      <p className="text-slate-400">
-                        Feed health: All scanned public RSS/Atom sources responded cleanly.
-                      </p>
-                    )}
-                  </div>
-                </div>
               </div>
 
               {/* Bot Personas & Limits Configuration Form */}
@@ -2907,8 +2691,8 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                       </span>
                     </div>
                     <p className="mt-0.5 line-clamp-2 text-xs text-slate-400 sm:line-clamp-none">
-                      Each daily run selects ~3–5 topic-relevant personas with rotation
-                      and never creates fake likes, reviews, or player profiles.
+                      Each daily run selects relevant enabled personas and never creates fake
+                      likes, reviews, or player profiles.
                     </p>
                   </div>
 
@@ -2928,59 +2712,10 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                   </label>
                 </div>
 
-                {/* Persona Filter Bar */}
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="relative flex-1 sm:max-w-xs">
-                    <Search
-                      className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
-                      aria-hidden="true"
-                    />
-                    <input
-                      type="search"
-                      value={personaSearch}
-                      onChange={(e) => setPersonaSearch(e.target.value)}
-                      placeholder="Filter 15 personas by name or topic..."
-                      aria-label="Filter community personas"
-                      className="h-9 w-full rounded-lg border border-white/10 bg-[#090B10] pr-3 pl-8 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
-                    />
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setBotDraft((prev) => ({
-                          ...prev,
-                          bots: createDefaultBotToggles(),
-                        }))
-                      }
-                      className="inline-flex min-h-[34px] items-center rounded-md border border-white/10 bg-[#090B10] px-3 py-1 text-[11px] font-medium text-slate-300 hover:text-white sm:min-h-[32px]"
-                    >
-                      Enable All 15
-                    </button>
-                  </div>
-                </div>
-
                 <div className="grid grid-cols-1 gap-2.5 sm:gap-3 md:grid-cols-2">
-                  {BOT_PERSONA_LIST.filter((persona) => {
-                    const q = personaSearch.trim().toLowerCase();
-                    if (!q) return true;
-                    const profileDraft = botDraft.personaProfiles[persona.botId];
-                    return `${profileDraft?.displayName ?? persona.displayName} ${persona.username} ${persona.primaryCategory} ${profileDraft?.bio ?? persona.bio} ${persona.specialty}`
-                      .toLowerCase()
-                      .includes(q);
-                  }).map((persona) => {
+                  {BOT_PERSONA_LIST.map((persona) => {
                     const enabled = botDraft.bots[persona.botId];
-                    const profileOverride = botDraft.personaProfiles[persona.botId] ?? {
-                      displayName: persona.displayName,
-                      bio: persona.bio,
-                      avatarUrl: persona.defaultAvatarUrl,
-                    };
                     const statsForPersona = personaStats[persona.botId];
-                    const isEditing = editingPersonaId === persona.botId;
-                    const hasSafeCustomAvatar = Boolean(
-                      profileOverride.avatarUrl &&
-                        isSafeHttpsUrl(profileOverride.avatarUrl)
-                    );
 
                     return (
                       <div
@@ -2993,30 +2728,21 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex min-w-0 items-start gap-3">
-                            {hasSafeCustomAvatar ? (
-                              <img
-                                src={profileOverride.avatarUrl}
-                                alt={`${profileOverride.displayName} avatar`}
-                                referrerPolicy="no-referrer"
-                                className="h-9 w-9 shrink-0 rounded-full border border-white/15 bg-[#10141F] object-cover"
-                              />
-                            ) : (
-                              <span
-                                aria-hidden="true"
-                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border font-display text-xs font-bold text-white"
-                                style={{
-                                  background: `linear-gradient(135deg, ${persona.accentHex}44, ${persona.accentHex}1A)`,
-                                  borderColor: `${persona.accentHex}55`,
-                                }}
-                              >
-                                {persona.avatarInitials}
-                              </span>
-                            )}
+                            <span
+                              aria-hidden="true"
+                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border font-display text-xs font-bold text-white"
+                              style={{
+                                background: `linear-gradient(135deg, ${persona.accentHex}44, ${persona.accentHex}1A)`,
+                                borderColor: `${persona.accentHex}55`,
+                              }}
+                            >
+                              {persona.avatarInitials}
+                            </span>
 
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="truncate text-sm font-semibold text-white">
-                                  {profileOverride.displayName || persona.displayName}
+                                  {persona.displayName}
                                 </span>
                                 <span className="text-[11px] text-slate-400">
                                   @{persona.username}
@@ -3026,7 +2752,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                                 {persona.primaryCategory} · {persona.specialty}
                               </p>
                               <p className="mt-1 line-clamp-2 text-xs text-slate-300">
-                                {profileOverride.bio || persona.bio}
+                                {persona.bio}
                               </p>
 
                               <div className="tabular-nums mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
@@ -3060,149 +2786,22 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                             </div>
                           </div>
 
-                          <div className="flex shrink-0 flex-col items-end gap-2">
-                            <input
-                              type="checkbox"
-                              checked={enabled}
-                              onChange={(e) =>
-                                setBotDraft((prev) => ({
-                                  ...prev,
-                                  bots: {
-                                    ...prev.bots,
-                                    [persona.botId]: e.target.checked,
-                                  },
-                                }))
-                              }
-                              aria-label={`Enable ${profileOverride.displayName || persona.displayName}`}
-                              className="h-4 w-4 rounded border-white/20 bg-[#10141F] text-violet-500 focus:ring-violet-500"
-                            />
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setEditingPersonaId((prev) =>
-                                  prev === persona.botId ? null : persona.botId
-                                )
-                              }
-                              className="inline-flex min-h-[34px] items-center gap-1 rounded border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:text-white sm:min-h-[28px]"
-                            >
-                              <Edit3 className="h-3 w-3" aria-hidden="true" />
-                              {isEditing ? 'Done' : 'Edit'}
-                            </button>
-                          </div>
+                          <input
+                            type="checkbox"
+                            checked={enabled}
+                            onChange={(e) =>
+                              setBotDraft((prev) => ({
+                                ...prev,
+                                bots: {
+                                  ...prev.bots,
+                                  [persona.botId]: e.target.checked,
+                                },
+                              }))
+                            }
+                            aria-label={`Enable ${persona.displayName}`}
+                            className="mt-0.5 h-4 w-4 shrink-0 rounded border-white/20 bg-[#10141F] text-violet-500 focus:ring-violet-500"
+                          />
                         </div>
-
-                        {isEditing && (
-                          <div className="mt-3 space-y-2.5 border-t border-white/[0.08] pt-3">
-                            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                              <div>
-                                <label
-                                  htmlFor={`persona-name-${persona.botId}`}
-                                  className="block text-[11px] font-medium text-slate-300"
-                                >
-                                  Display Name (2–40 chars)
-                                </label>
-                                <input
-                                  id={`persona-name-${persona.botId}`}
-                                  type="text"
-                                  maxLength={40}
-                                  value={profileOverride.displayName}
-                                  onChange={(e) =>
-                                    setBotDraft((prev) => ({
-                                      ...prev,
-                                      personaProfiles: {
-                                        ...prev.personaProfiles,
-                                        [persona.botId]: {
-                                          ...profileOverride,
-                                          displayName: e.target.value,
-                                        },
-                                      },
-                                    }))
-                                  }
-                                  className="mt-1 h-8 w-full rounded border border-white/10 bg-[#10141F] px-2.5 text-xs text-white focus:border-violet-500 focus:outline-none"
-                                />
-                              </div>
-
-                              <div>
-                                <label
-                                  htmlFor={`persona-avatar-${persona.botId}`}
-                                  className="block text-[11px] font-medium text-slate-300"
-                                >
-                                  Avatar URL (optional https://)
-                                </label>
-                                <input
-                                  id={`persona-avatar-${persona.botId}`}
-                                  type="url"
-                                  maxLength={500}
-                                  placeholder="Leave blank for initials avatar"
-                                  value={profileOverride.avatarUrl}
-                                  onChange={(e) =>
-                                    setBotDraft((prev) => ({
-                                      ...prev,
-                                      personaProfiles: {
-                                        ...prev.personaProfiles,
-                                        [persona.botId]: {
-                                          ...profileOverride,
-                                          avatarUrl: e.target.value,
-                                        },
-                                      },
-                                    }))
-                                  }
-                                  className="mt-1 h-8 w-full rounded border border-white/10 bg-[#10141F] px-2.5 text-xs text-white placeholder:text-slate-500 focus:border-violet-500 focus:outline-none"
-                                />
-                              </div>
-                            </div>
-
-                            <div>
-                              <div className="flex items-center justify-between">
-                                <label
-                                  htmlFor={`persona-bio-${persona.botId}`}
-                                  className="block text-[11px] font-medium text-slate-300"
-                                >
-                                  Bio (max 240 chars)
-                                </label>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const def = BOT_PERSONAS[persona.botId];
-                                    setBotDraft((prev) => ({
-                                      ...prev,
-                                      personaProfiles: {
-                                        ...prev.personaProfiles,
-                                        [persona.botId]: {
-                                          displayName: def.displayName,
-                                          bio: def.bio,
-                                          avatarUrl: def.defaultAvatarUrl,
-                                        },
-                                      },
-                                    }));
-                                  }}
-                                  className="text-[11px] text-slate-400 hover:text-violet-300"
-                                >
-                                  Reset default
-                                </button>
-                              </div>
-                              <textarea
-                                id={`persona-bio-${persona.botId}`}
-                                rows={2}
-                                maxLength={240}
-                                value={profileOverride.bio}
-                                onChange={(e) =>
-                                  setBotDraft((prev) => ({
-                                    ...prev,
-                                    personaProfiles: {
-                                      ...prev.personaProfiles,
-                                      [persona.botId]: {
-                                        ...profileOverride,
-                                        bio: e.target.value,
-                                      },
-                                    },
-                                  }))
-                                }
-                                className="mt-1 w-full rounded border border-white/10 bg-[#10141F] px-2.5 py-1.5 text-xs text-white focus:border-violet-500 focus:outline-none"
-                              />
-                            </div>
-                          </div>
-                        )}
                       </div>
                     );
                   })}
@@ -3458,16 +3057,6 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                                     · {topic.gameName}
                                   </span>
                                 )}
-                                {topic.platformTag && (
-                                  <span className="text-[11px] text-slate-400">
-                                    · {topic.platformTag}
-                                  </span>
-                                )}
-                                {topic.genreTag && (
-                                  <span className="text-[11px] text-slate-400">
-                                    · {topic.genreTag}
-                                  </span>
-                                )}
                               </div>
                               <p className="mt-1 text-xs font-semibold text-white">
                                 {topic.title}
@@ -3476,15 +3065,6 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                                 Collected {formatDateTime(topic.retrievedAtIso)}
                                 {topic.publishedAtIso
                                   ? ` · Source published ${formatShortDate(topic.publishedAtIso)}`
-                                  : ''}
-                                {topic.trendLabel
-                                  ? ` · ${formatBotTrendLabel(topic.trendLabel, topic.corroborationCount)}`
-                                  : ''}
-                                {typeof topic.qualityScore === 'number' && topic.qualityScore > 0
-                                  ? ` · Score ${topic.qualityScore}`
-                                  : ''}
-                                {topic.rejectionReason
-                                  ? ` · Filtered (${topic.rejectionReason.replace(/_/g, ' ')})`
                                   : ''}
                               </p>
                             </div>
