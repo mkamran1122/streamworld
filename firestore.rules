@@ -2182,6 +2182,7 @@ service cloud.firestore {
         && data.preferredCurrency.size() <= 10
         && data.activeProvider in ['demo_mock', 'aliexpress_api']
         && data.scheduleEnabled is bool
+        && data.scheduleEnabled == false
         && data.scheduleHourUtc is int
         && data.scheduleHourUtc >= 0
         && data.scheduleHourUtc <= 23
