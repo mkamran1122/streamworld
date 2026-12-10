@@ -64,5 +64,8 @@ export const APP_CONFIG: AppRuntimeConfig = {
     communityBotTopics: 'community_bot_topics',
     communityBotActivity: 'community_bot_activity',
     affiliateProducts: 'affiliate_products',
+    gearDiscoveryConfig: 'gear_discovery_config',
+    gearDiscoveryCandidates: 'gear_discovery_candidates',
+    gearDiscoveryLogs: 'gear_discovery_logs',
   },
 };

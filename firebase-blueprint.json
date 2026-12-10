@@ -942,6 +942,168 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "GearDiscoveryConfig": {
+      "title": "GearDiscoveryConfig",
+      "description": "Super-Admin-only configuration and scan telemetry for Gaming Gear Auto Discovery at gear_discovery_config/settings.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "enabledCategories": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "minRelevanceScore": { "type": "integer" },
+        "minRating": { "type": "number" },
+        "maxCandidatesPerScan": { "type": "integer" },
+        "requireApprovalBeforePublish": { "type": "boolean" },
+        "preferredCurrency": { "type": "string", "maxLength": 10 },
+        "activeProvider": { "type": "string", "enum": ["demo_mock", "aliexpress_api"] },
+        "scheduleEnabled": { "type": "boolean" },
+        "scheduleHourUtc": { "type": "integer" },
+        "lastScanAt": { "type": "string", "format": "date-time" },
+        "lastScanStatus": { "type": "string", "enum": ["idle", "success", "partial", "error", "not_configured"] },
+        "lastScanMode": { "type": "string", "enum": ["demo", "aliexpress_api", "none"] },
+        "lastScanSummary": { "type": "string", "maxLength": 300 },
+        "lastScanError": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": [
+        "enabled",
+        "enabledCategories",
+        "minRelevanceScore",
+        "minRating",
+        "maxCandidatesPerScan",
+        "requireApprovalBeforePublish",
+        "preferredCurrency",
+        "activeProvider",
+        "scheduleEnabled",
+        "scheduleHourUtc",
+        "lastScanAt",
+        "lastScanStatus",
+        "lastScanMode",
+        "lastScanSummary",
+        "lastScanError",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "GearDiscoveryCandidate": {
+      "title": "GearDiscoveryCandidate",
+      "description": "Super-Admin-only Gaming Gear discovery candidate queued for preview, edit, approval, or rejection.",
+      "type": "object",
+      "properties": {
+        "candidateId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "externalProductId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "providerId": { "type": "string", "enum": ["demo_mock", "aliexpress_api"] },
+        "isDemo": { "type": "boolean" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 600 },
+        "productUrl": { "type": "string", "maxLength": 1000 },
+        "affiliateUrl": { "type": "string", "maxLength": 1000 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "sourceCategory": { "type": "string", "maxLength": 120 },
+        "discoveryCategoryId": { "type": "string", "maxLength": 64 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "price": { "type": "string", "maxLength": 32 },
+        "originalPrice": { "type": "string", "maxLength": 32 },
+        "currency": { "type": "string", "maxLength": 10 },
+        "network": { "type": "string", "enum": ["AliExpress", "Amazon", "eBay", "Other"] },
+        "targetRegion": { "type": "string", "maxLength": 64 },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "ordersCount": { "type": "integer" },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "integer" },
+        "commissionRate": { "type": "number" },
+        "relevanceScore": { "type": "integer" },
+        "relevanceConfidence": { "type": "string", "enum": ["high", "medium", "low"] },
+        "matchedKeywords": { "type": "array", "items": { "type": "string" } },
+        "scoreReasons": { "type": "array", "items": { "type": "string" } },
+        "popularityScore": { "type": "integer" },
+        "availableMetricsCount": { "type": "integer" },
+        "reviewStatus": { "type": "string", "enum": ["pending", "approved", "rejected", "published"] },
+        "rejectionReason": { "type": "string", "maxLength": 300 },
+        "duplicateWarning": { "type": "string", "maxLength": 240 },
+        "publishedProductId": { "type": "string", "maxLength": 128 },
+        "lastScanId": { "type": "string", "maxLength": 128 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "candidateId",
+        "externalProductId",
+        "providerId",
+        "isDemo",
+        "title",
+        "description",
+        "productUrl",
+        "affiliateUrl",
+        "imageUrl",
+        "sourceCategory",
+        "discoveryCategoryId",
+        "category",
+        "price",
+        "originalPrice",
+        "currency",
+        "network",
+        "targetRegion",
+        "tags",
+        "ordersCount",
+        "rating",
+        "reviewCount",
+        "commissionRate",
+        "relevanceScore",
+        "relevanceConfidence",
+        "matchedKeywords",
+        "scoreReasons",
+        "popularityScore",
+        "availableMetricsCount",
+        "reviewStatus",
+        "rejectionReason",
+        "duplicateWarning",
+        "publishedProductId",
+        "lastScanId",
+        "createdBy",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GearDiscoveryLog": {
+      "title": "GearDiscoveryLog",
+      "description": "Immutable Super-Admin-only scan history and error log for Gaming Gear Auto Discovery.",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerId": { "type": "string", "enum": ["demo_mock", "aliexpress_api"] },
+        "isDemo": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["idle", "success", "partial", "error", "not_configured"] },
+        "scannedCount": { "type": "integer" },
+        "acceptedCount": { "type": "integer" },
+        "filteredOutCount": { "type": "integer" },
+        "duplicateCount": { "type": "integer" },
+        "summary": { "type": "string", "maxLength": 300 },
+        "errorMessage": { "type": "string", "maxLength": 300 },
+        "actorEmail": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "logId",
+        "providerId",
+        "isDemo",
+        "status",
+        "scannedCount",
+        "acceptedCount",
+        "filteredOutCount",
+        "duplicateCount",
+        "summary",
+        "errorMessage",
+        "actorEmail",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -1094,6 +1256,24 @@
         "$ref": "#/entities/AffiliateProduct"
       },
       "description": "Affiliate products catalog curated by Super Admin; public users can read published items only."
+    },
+    "/gear_discovery_config/{configId}": {
+      "schema": {
+        "$ref": "#/entities/GearDiscoveryConfig"
+      },
+      "description": "Super-Admin-only Gaming Gear Auto Discovery configuration (settings)."
+    },
+    "/gear_discovery_candidates/{candidateId}": {
+      "schema": {
+        "$ref": "#/entities/GearDiscoveryCandidate"
+      },
+      "description": "Super-Admin-only Gaming Gear Auto Discovery candidate review queue (strictly isolated from public affiliate_products)."
+    },
+    "/gear_discovery_logs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/GearDiscoveryLog"
+      },
+      "description": "Super-Admin-only scan history and error log for Gaming Gear Auto Discovery."
     }
   }
 }

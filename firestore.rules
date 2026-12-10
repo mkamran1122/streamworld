@@ -106,7 +106,9 @@ service cloud.firestore {
           'game_review',
           'content_report',
           'community_bot_config',
-          'affiliate_product'
+          'affiliate_product',
+          'gear_discovery_config',
+          'gear_discovery_candidate'
         ]
         && data.targetId is string
         && data.targetId.size() >= 1
@@ -2102,6 +2104,362 @@ service cloud.firestore {
                     && isValidAffiliateProductUpdate(request.resource.data, resource.data, productId);
       allow delete: if isSuperAdmin()
                     && isValidId(productId);
+    }
+
+    // -----------------------------------------------------------------------
+    // Phase 6: Gaming Gear Auto Discovery (Strictly Super Admin only)
+    // -----------------------------------------------------------------------
+
+    function isValidOptionalAffiliateHttpsUrl(url) {
+      return url is string
+        && url.size() <= 1000
+        && (url == '' || isValidAffiliateHttpsUrl(url));
+    }
+
+    function isValidStringArrayBounded(listData, maxItems) {
+      return listData is list
+        && listData.size() <= maxItems
+        && (listData.size() == 0 || listData[0] is string);
+    }
+
+    function isValidGearDiscoveryConfigData(data) {
+      return data.keys().hasAll([
+          'enabled',
+          'enabledCategories',
+          'minRelevanceScore',
+          'minRating',
+          'maxCandidatesPerScan',
+          'requireApprovalBeforePublish',
+          'preferredCurrency',
+          'activeProvider',
+          'scheduleEnabled',
+          'scheduleHourUtc',
+          'lastScanAt',
+          'lastScanStatus',
+          'lastScanMode',
+          'lastScanSummary',
+          'lastScanError',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'enabled',
+          'enabledCategories',
+          'minRelevanceScore',
+          'minRating',
+          'maxCandidatesPerScan',
+          'requireApprovalBeforePublish',
+          'preferredCurrency',
+          'activeProvider',
+          'scheduleEnabled',
+          'scheduleHourUtc',
+          'lastScanAt',
+          'lastScanStatus',
+          'lastScanMode',
+          'lastScanSummary',
+          'lastScanError',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.enabled is bool
+        && data.enabledCategories is list
+        && data.enabledCategories.size() >= 1
+        && data.enabledCategories.size() <= 8
+        && data.enabledCategories[0] is string
+        && data.minRelevanceScore is int
+        && data.minRelevanceScore >= 0
+        && data.minRelevanceScore <= 100
+        && (data.minRating == null
+            || ((data.minRating is int || data.minRating is float)
+                && data.minRating >= 1
+                && data.minRating <= 5))
+        && data.maxCandidatesPerScan is int
+        && data.maxCandidatesPerScan >= 1
+        && data.maxCandidatesPerScan <= 50
+        && data.requireApprovalBeforePublish is bool
+        && data.preferredCurrency is string
+        && data.preferredCurrency.size() >= 2
+        && data.preferredCurrency.size() <= 10
+        && data.activeProvider in ['demo_mock', 'aliexpress_api']
+        && data.scheduleEnabled is bool
+        && data.scheduleHourUtc is int
+        && data.scheduleHourUtc >= 0
+        && data.scheduleHourUtc <= 23
+        && (data.lastScanAt == null || data.lastScanAt is timestamp)
+        && data.lastScanStatus in ['idle', 'success', 'partial', 'error', 'not_configured']
+        && data.lastScanMode in ['demo', 'aliexpress_api', 'none']
+        && data.lastScanSummary is string
+        && data.lastScanSummary.size() <= 300
+        && data.lastScanError is string
+        && data.lastScanError.size() <= 300
+        && data.updatedAt == request.time
+        && data.updatedBy == request.auth.uid;
+    }
+
+    match /gear_discovery_config/{configId} {
+      allow get: if isSuperAdmin() && configId == 'settings';
+      allow list: if false;
+      allow create: if isSuperAdmin()
+                    && configId == 'settings'
+                    && isValidGearDiscoveryConfigData(request.resource.data);
+      allow update: if isSuperAdmin()
+                    && configId == 'settings'
+                    && isValidGearDiscoveryConfigData(request.resource.data)
+                    && (
+                      request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                        'enabled',
+                        'enabledCategories',
+                        'minRelevanceScore',
+                        'minRating',
+                        'maxCandidatesPerScan',
+                        'requireApprovalBeforePublish',
+                        'preferredCurrency',
+                        'activeProvider',
+                        'scheduleEnabled',
+                        'scheduleHourUtc',
+                        'updatedAt',
+                        'updatedBy'
+                      ])
+                      ||
+                      (
+                        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                          'lastScanAt',
+                          'lastScanStatus',
+                          'lastScanMode',
+                          'lastScanSummary',
+                          'lastScanError',
+                          'updatedAt',
+                          'updatedBy'
+                        ])
+                        && request.resource.data.lastScanAt == request.time
+                      )
+                    );
+      allow delete: if false;
+    }
+
+    function isValidGearDiscoveryCandidateData(data, candidateId) {
+      return data.keys().hasAll([
+          'candidateId',
+          'externalProductId',
+          'providerId',
+          'isDemo',
+          'title',
+          'description',
+          'productUrl',
+          'affiliateUrl',
+          'imageUrl',
+          'sourceCategory',
+          'discoveryCategoryId',
+          'category',
+          'price',
+          'originalPrice',
+          'currency',
+          'network',
+          'targetRegion',
+          'tags',
+          'ordersCount',
+          'rating',
+          'reviewCount',
+          'commissionRate',
+          'relevanceScore',
+          'relevanceConfidence',
+          'matchedKeywords',
+          'scoreReasons',
+          'popularityScore',
+          'availableMetricsCount',
+          'reviewStatus',
+          'rejectionReason',
+          'duplicateWarning',
+          'publishedProductId',
+          'lastScanId',
+          'createdBy',
+          'updatedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'candidateId',
+          'externalProductId',
+          'providerId',
+          'isDemo',
+          'title',
+          'description',
+          'productUrl',
+          'affiliateUrl',
+          'imageUrl',
+          'sourceCategory',
+          'discoveryCategoryId',
+          'category',
+          'price',
+          'originalPrice',
+          'currency',
+          'network',
+          'targetRegion',
+          'tags',
+          'ordersCount',
+          'rating',
+          'reviewCount',
+          'commissionRate',
+          'relevanceScore',
+          'relevanceConfidence',
+          'matchedKeywords',
+          'scoreReasons',
+          'popularityScore',
+          'availableMetricsCount',
+          'reviewStatus',
+          'rejectionReason',
+          'duplicateWarning',
+          'publishedProductId',
+          'lastScanId',
+          'createdBy',
+          'updatedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.candidateId == candidateId
+        && data.externalProductId is string
+        && data.externalProductId.size() >= 1
+        && data.externalProductId.size() <= 128
+        && data.providerId in ['demo_mock', 'aliexpress_api']
+        && data.isDemo is bool
+        && data.title is string
+        && data.title.size() >= 2
+        && data.title.size() <= 160
+        && data.description is string
+        && data.description.size() <= 600
+        && isValidOptionalAffiliateHttpsUrl(data.productUrl)
+        && isValidOptionalAffiliateHttpsUrl(data.affiliateUrl)
+        && isValidOptionalAffiliateHttpsUrl(data.imageUrl)
+        && data.sourceCategory is string
+        && data.sourceCategory.size() <= 120
+        && data.discoveryCategoryId is string
+        && data.discoveryCategoryId.size() <= 64
+        && data.category is string
+        && data.category.size() >= 2
+        && data.category.size() <= 64
+        && data.price is string
+        && data.price.size() <= 32
+        && data.originalPrice is string
+        && data.originalPrice.size() <= 32
+        && data.currency is string
+        && data.currency.size() <= 10
+        && data.network in ['AliExpress', 'Amazon', 'eBay', 'Other']
+        && data.targetRegion is string
+        && data.targetRegion.size() <= 64
+        && isValidStringArrayBounded(data.tags, 10)
+        && (data.ordersCount == null || (data.ordersCount is int && data.ordersCount >= 0))
+        && (data.rating == null || ((data.rating is int || data.rating is float) && data.rating >= 0 && data.rating <= 5))
+        && (data.reviewCount == null || (data.reviewCount is int && data.reviewCount >= 0))
+        && (data.commissionRate == null || ((data.commissionRate is int || data.commissionRate is float) && data.commissionRate >= 0 && data.commissionRate <= 100))
+        && data.relevanceScore is int
+        && data.relevanceScore >= 0
+        && data.relevanceScore <= 100
+        && data.relevanceConfidence in ['high', 'medium', 'low']
+        && isValidStringArrayBounded(data.matchedKeywords, 10)
+        && isValidStringArrayBounded(data.scoreReasons, 8)
+        && data.popularityScore is int
+        && data.popularityScore >= 0
+        && data.popularityScore <= 100
+        && data.availableMetricsCount is int
+        && data.availableMetricsCount >= 0
+        && data.availableMetricsCount <= 4
+        && data.reviewStatus in ['pending', 'approved', 'rejected', 'published']
+        && data.rejectionReason is string
+        && data.rejectionReason.size() <= 300
+        && data.duplicateWarning is string
+        && data.duplicateWarning.size() <= 240
+        && data.publishedProductId is string
+        && data.publishedProductId.size() <= 128
+        && data.lastScanId is string
+        && data.lastScanId.size() <= 128;
+    }
+
+    match /gear_discovery_candidates/{candidateId} {
+      allow get: if isSuperAdmin() && isValidId(candidateId);
+      allow list: if isSuperAdmin()
+                  && request.query.limit != null
+                  && request.query.limit <= 100;
+      allow create: if isSuperAdmin()
+                    && isValidId(candidateId)
+                    && isValidGearDiscoveryCandidateData(request.resource.data, candidateId)
+                    && request.resource.data.createdBy == request.auth.uid
+                    && request.resource.data.updatedBy == request.auth.uid
+                    && request.resource.data.createdAt == request.time
+                    && request.resource.data.updatedAt == request.time;
+      allow update: if isSuperAdmin()
+                    && isValidId(candidateId)
+                    && isValidGearDiscoveryCandidateData(request.resource.data, candidateId)
+                    && request.resource.data.isDemo == resource.data.isDemo
+                    && request.resource.data.createdBy == resource.data.createdBy
+                    && request.resource.data.createdAt == resource.data.createdAt
+                    && request.resource.data.updatedBy == request.auth.uid
+                    && request.resource.data.updatedAt == request.time;
+      allow delete: if isSuperAdmin() && isValidId(candidateId);
+    }
+
+    function isValidGearDiscoveryLogCreate(data, logId) {
+      return data.keys().hasAll([
+          'logId',
+          'providerId',
+          'isDemo',
+          'status',
+          'scannedCount',
+          'acceptedCount',
+          'filteredOutCount',
+          'duplicateCount',
+          'summary',
+          'errorMessage',
+          'actorEmail',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'logId',
+          'providerId',
+          'isDemo',
+          'status',
+          'scannedCount',
+          'acceptedCount',
+          'filteredOutCount',
+          'duplicateCount',
+          'summary',
+          'errorMessage',
+          'actorEmail',
+          'createdAt'
+        ])
+        && data.logId == logId
+        && data.providerId in ['demo_mock', 'aliexpress_api']
+        && data.isDemo is bool
+        && data.status in ['idle', 'success', 'partial', 'error', 'not_configured']
+        && data.scannedCount is int
+        && data.scannedCount >= 0
+        && data.scannedCount <= 1000
+        && data.acceptedCount is int
+        && data.acceptedCount >= 0
+        && data.acceptedCount <= 1000
+        && data.filteredOutCount is int
+        && data.filteredOutCount >= 0
+        && data.filteredOutCount <= 1000
+        && data.duplicateCount is int
+        && data.duplicateCount >= 0
+        && data.duplicateCount <= 1000
+        && data.summary is string
+        && data.summary.size() <= 300
+        && data.errorMessage is string
+        && data.errorMessage.size() <= 300
+        && data.actorEmail is string
+        && data.actorEmail.size() <= 200
+        && data.createdAt == request.time;
+    }
+
+    match /gear_discovery_logs/{logId} {
+      allow get: if isSuperAdmin() && isValidId(logId);
+      allow list: if isSuperAdmin()
+                  && request.query.limit != null
+                  && request.query.limit <= 100;
+      allow create: if isSuperAdmin()
+                    && isValidId(logId)
+                    && isValidGearDiscoveryLogCreate(request.resource.data, logId);
+      allow update, delete: if false;
     }
   }
 }

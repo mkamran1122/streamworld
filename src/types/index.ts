@@ -297,6 +297,9 @@ export interface FirestoreCollectionPaths {
   communityBotTopics: string;
   communityBotActivity: string;
   affiliateProducts: string;
+  gearDiscoveryConfig: string;
+  gearDiscoveryCandidates: string;
+  gearDiscoveryLogs: string;
 }
 
 export interface FirestoreUserDoc {
@@ -838,5 +841,210 @@ export interface AffiliateProductInput {
   tags?: string[];
   status: AffiliateProductStatus;
 }
+
+// ---------------------------------------------------------------------------
+// Phase 6: Gaming Gear Auto Discovery (Phase 1 - API-Ready + Demo Mode)
+// ---------------------------------------------------------------------------
+
+export type GearDiscoveryCategoryId =
+  | 'gaming_mice_keyboards'
+  | 'headsets_microphones'
+  | 'controllers_gamepads'
+  | 'gaming_chairs_desks'
+  | 'pc_components_accessories'
+  | 'rgb_lighting_streaming'
+  | 'console_gaming_accessories'
+  | 'mobile_gaming_accessories';
+
+export type GearDiscoveryProviderId = 'demo_mock' | 'aliexpress_api';
+
+export type GearDiscoveryCandidateStatus =
+  | 'pending'
+  | 'approved'
+  | 'rejected'
+  | 'published';
+
+export type GearDiscoveryScanStatus =
+  | 'idle'
+  | 'success'
+  | 'partial'
+  | 'error'
+  | 'not_configured';
+
+export type GearDiscoveryConfidence = 'high' | 'medium' | 'low';
+
+export interface GearDiscoveryCategoryDefinition {
+  id: GearDiscoveryCategoryId;
+  label: string;
+  mappedCatalogCategory: string;
+}
+
+export interface GearDiscoveryRelevanceResult {
+  score: number;
+  matchedCategory: GearDiscoveryCategoryId | null;
+  matchedCategoryLabel: string;
+  mappedCatalogCategory: string;
+  confidence: GearDiscoveryConfidence;
+  matchedKeywords: string[];
+  negativeKeywords: string[];
+  scoreReasons: string[];
+  passedFilter: boolean;
+  filterFailureReason: string;
+}
+
+export interface GearDiscoveryMetricSignal {
+  available: boolean;
+  value: number | null;
+  points: number;
+  maxPoints: number;
+  displayValue: string;
+}
+
+export interface GearDiscoveryPopularityResult {
+  score: number;
+  availableSignalsCount: number;
+  totalSignalsCount: number;
+  completenessLabel: string;
+  ordersSignal: GearDiscoveryMetricSignal;
+  ratingSignal: GearDiscoveryMetricSignal;
+  reviewsSignal: GearDiscoveryMetricSignal;
+  discountSignal: GearDiscoveryMetricSignal;
+}
+
+export interface GearDiscoveryDuplicateStatus {
+  isDuplicate: boolean;
+  duplicateReason: string;
+  matchedExistingProductId: string;
+  matchedCandidateId: string;
+}
+
+export interface GearDiscoveryRawCandidate {
+  externalProductId: string;
+  providerId: GearDiscoveryProviderId;
+  isDemo: boolean;
+  title: string;
+  description: string;
+  productUrl: string;
+  affiliateUrl: string;
+  imageUrl: string;
+  sourceCategory: string;
+  price: string;
+  originalPrice: string;
+  currency: string;
+  network: AffiliateNetwork;
+  targetRegion: string;
+  tags: string[];
+  ordersCount: number | null;
+  rating: number | null;
+  reviewCount: number | null;
+  commissionRate: number | null;
+}
+
+export interface GearDiscoveryCandidateItem {
+  id: string;
+  candidateId: string;
+  externalProductId: string;
+  providerId: GearDiscoveryProviderId;
+  isDemo: boolean;
+  title: string;
+  description: string;
+  productUrl: string;
+  affiliateUrl: string;
+  imageUrl: string;
+  sourceCategory: string;
+  discoveryCategoryId: GearDiscoveryCategoryId | '';
+  category: string;
+  price: string;
+  originalPrice: string;
+  currency: string;
+  network: AffiliateNetwork;
+  targetRegion: string;
+  tags: string[];
+  ordersCount: number | null;
+  rating: number | null;
+  reviewCount: number | null;
+  commissionRate: number | null;
+  relevanceScore: number;
+  relevanceConfidence: GearDiscoveryConfidence;
+  matchedKeywords: string[];
+  scoreReasons: string[];
+  popularityScore: number;
+  availableMetricsCount: number;
+  reviewStatus: GearDiscoveryCandidateStatus;
+  rejectionReason: string;
+  duplicateWarning: string;
+  publishedProductId: string;
+  lastScanId: string;
+  createdBy: string;
+  updatedBy: string;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export interface GearDiscoveryCandidateEditInput {
+  title: string;
+  description: string;
+  category: string;
+  discoveryCategoryId: GearDiscoveryCategoryId | '';
+  affiliateUrl: string;
+  imageUrl: string;
+  price: string;
+  originalPrice: string;
+  currency: string;
+  network: AffiliateNetwork;
+  targetRegion: string;
+  tags: string[];
+}
+
+export interface GearDiscoveryConfig {
+  enabled: boolean;
+  enabledCategories: GearDiscoveryCategoryId[];
+  minRelevanceScore: number;
+  minRating: number | null;
+  maxCandidatesPerScan: number;
+  requireApprovalBeforePublish: boolean;
+  preferredCurrency: string;
+  activeProvider: GearDiscoveryProviderId;
+  scheduleEnabled: boolean;
+  scheduleHourUtc: number;
+  lastScanAtIso: string;
+  lastScanStatus: GearDiscoveryScanStatus;
+  lastScanMode: 'demo' | 'aliexpress_api' | 'none';
+  lastScanSummary: string;
+  lastScanError: string;
+  updatedAtIso: string;
+  updatedBy: string;
+  existsInFirestore: boolean;
+}
+
+export interface GearDiscoveryConfigInput {
+  enabled: boolean;
+  enabledCategories: GearDiscoveryCategoryId[];
+  minRelevanceScore: number;
+  minRating: number | null;
+  maxCandidatesPerScan: number;
+  requireApprovalBeforePublish: boolean;
+  preferredCurrency: string;
+  activeProvider: GearDiscoveryProviderId;
+  scheduleEnabled: boolean;
+  scheduleHourUtc: number;
+}
+
+export interface GearDiscoveryLogItem {
+  id: string;
+  logId: string;
+  providerId: GearDiscoveryProviderId;
+  isDemo: boolean;
+  status: GearDiscoveryScanStatus;
+  scannedCount: number;
+  acceptedCount: number;
+  filteredOutCount: number;
+  duplicateCount: number;
+  summary: string;
+  errorMessage: string;
+  actorEmail: string;
+  createdAtIso: string;
+}
+
 
 
