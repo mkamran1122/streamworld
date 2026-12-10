@@ -1016,12 +1016,9 @@ export async function setDiscoveryCandidateReviewStatus(params: {
         'Cannot approve candidate: a valid external https:// Affiliate URL is required.'
       );
     }
-    if (
-      params.candidate.productUrl.trim() &&
-      !validateExactHttpsUrl(params.candidate.productUrl)
-    ) {
+    if (!validateExactHttpsUrl(params.candidate.productUrl ?? '')) {
       throw new Error(
-        'Cannot approve candidate: Product URL is invalid. Edit details first.'
+        'Cannot approve candidate: a valid external https:// Product URL is required.'
       );
     }
     if (

@@ -893,7 +893,7 @@ export function evaluateCandidateCompleteness(
 
   const cleanProductUrl = (candidate.productUrl ?? '').trim();
   if (!cleanProductUrl) {
-    incompleteWarnings.push('Source product URL is missing.');
+    blockingErrors.push('Source product URL is missing.');
   } else if (!validateExactHttpsUrl(cleanProductUrl)) {
     blockingErrors.push('Source product URL is not a valid external https:// link.');
   }
