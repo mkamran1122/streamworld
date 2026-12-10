@@ -8,12 +8,17 @@ import {
   limit,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
+  startAfter,
   Timestamp,
   updateDoc,
   writeBatch,
+  type DocumentData,
+  type Query,
   type QueryDocumentSnapshot,
+  type QuerySnapshot,
 } from 'firebase/firestore';
 import {
   getFirestoreDb,
@@ -38,9 +43,11 @@ import type {
 import {
   AFFILIATE_CURRENCIES,
   AFFILIATE_NETWORKS,
-  createAffiliateProduct,
+  buildAffiliateProductCreateRecord,
+  fetchAllAdminAffiliateProducts,
   normalizeAffiliateTags,
   validateExactHttpsUrl,
+  writeAffiliateAuditLog,
   type AffiliateActorContext,
 } from './affiliateProductService';
 import { APP_CONFIG } from './config';
@@ -181,6 +188,11 @@ function buildSafeCandidateDocId(
     .slice(0, 90);
   const id = `${prefix}${cleanExt || Date.now().toString(36)}`.slice(0, 120);
   return /^[a-zA-Z0-9_-]+$/.test(id) ? id : `cand_${Date.now().toString(36)}`;
+}
+
+export function buildDeterministicCatalogProductId(candidateId: string): string {
+  const clean = candidateId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 123);
+  return `disc_${clean || 'cand'}`.slice(0, 128);
 }
 
 async function writeDiscoveryAuditLog(
@@ -350,10 +362,10 @@ export async function saveGearDiscoveryConfig(
   }
 }
 
-function mapCandidateDoc(
-  docSnap: QueryDocumentSnapshot
+function mapCandidateData(
+  docId: string,
+  data: Record<string, unknown>
 ): GearDiscoveryCandidateItem {
-  const data = docSnap.data();
   const created = toIsoString(data.createdAt);
   const updated = toIsoString(data.updatedAt);
 
@@ -367,8 +379,8 @@ function mapCandidateDoc(
       : [];
 
   return {
-    id: docSnap.id,
-    candidateId: String(data.candidateId ?? docSnap.id),
+    id: docId,
+    candidateId: String(data.candidateId ?? docId),
     externalProductId: String(data.externalProductId ?? ''),
     providerId: normalizeProviderId(data.providerId),
     isDemo: Boolean(data.isDemo),
@@ -410,6 +422,12 @@ function mapCandidateDoc(
   };
 }
 
+function mapCandidateDoc(
+  docSnap: QueryDocumentSnapshot
+): GearDiscoveryCandidateItem {
+  return mapCandidateData(docSnap.id, docSnap.data());
+}
+
 export async function fetchGearDiscoveryCandidates(
   maxResults = 100
 ): Promise<GearDiscoveryCandidateItem[]> {
@@ -429,6 +447,70 @@ export async function fetchGearDiscoveryCandidates(
     );
     const snap = await getDocs(q);
     return snap.docs.map(mapCandidateDoc);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, col);
+  }
+}
+
+export const DISCOVERY_CANDIDATE_PAGE_SIZE = 100;
+export const DISCOVERY_CANDIDATE_MAX_PAGES = 20;
+
+/**
+ * Fetches all discovery candidates across cursor-paginated pages (limit 100 per query)
+ * so duplicate detection, ID lookup, and queue totals cover records beyond #100
+ * while staying within Firestore rules and Spark memory bounds.
+ */
+export async function fetchAllGearDiscoveryCandidates(options?: {
+  pageSize?: number;
+  maxPages?: number;
+}): Promise<GearDiscoveryCandidateItem[]> {
+  const db = getFirestoreDb();
+  if (!db) {
+    throw new Error('Content service environment variables are missing.');
+  }
+
+  const col = APP_CONFIG.firestoreCollections.gearDiscoveryCandidates;
+  const pageSize = Math.min(
+    Math.max(Math.round(options?.pageSize ?? DISCOVERY_CANDIDATE_PAGE_SIZE), 1),
+    100
+  );
+  const maxPages = Math.min(
+    Math.max(Math.round(options?.maxPages ?? DISCOVERY_CANDIDATE_MAX_PAGES), 1),
+    50
+  );
+
+  try {
+    const candidatesById = new Map<string, GearDiscoveryCandidateItem>();
+    let lastDoc: QueryDocumentSnapshot | null = null;
+
+    for (let page = 0; page < maxPages; page += 1) {
+      const q: Query<DocumentData> = lastDoc
+        ? query(
+            collection(db, col),
+            orderBy('updatedAt', 'desc'),
+            startAfter(lastDoc),
+            limit(pageSize)
+          )
+        : query(
+            collection(db, col),
+            orderBy('updatedAt', 'desc'),
+            limit(pageSize)
+          );
+
+      const snap: QuerySnapshot<DocumentData> = await getDocs(q);
+      for (const docSnap of snap.docs) {
+        if (!candidatesById.has(docSnap.id)) {
+          candidatesById.set(docSnap.id, mapCandidateDoc(docSnap));
+        }
+      }
+
+      if (snap.empty || snap.docs.length < pageSize) {
+        break;
+      }
+      lastDoc = snap.docs[snap.docs.length - 1];
+    }
+
+    return Array.from(candidatesById.values());
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, col);
   }
@@ -665,14 +747,13 @@ export async function runGearDiscoveryScan(params: {
     }
   }
 
-  const existingById = new Map(existingCandidates.map((item) => [item.candidateId, item]));
   const filteredOutDetails: RunGearDiscoveryScanResult['filteredOutDetails'] = [];
-
-  let acceptedCount = 0;
-  let duplicateCount = 0;
-
-  const batch = writeBatch(db);
-  const workingCandidates: GearDiscoveryCandidateItem[] = [...existingCandidates];
+  const passedEntries: Array<{
+    raw: GearDiscoveryRawCandidate;
+    relevance: ReturnType<typeof evaluateGamingRelevance>;
+    candidateId: string;
+    docRef: ReturnType<typeof doc>;
+  }> = [];
 
   for (const raw of response.candidates) {
     const relevance = evaluateGamingRelevance(raw, {
@@ -697,6 +778,52 @@ export async function runGearDiscoveryScan(params: {
       raw.isDemo
     );
 
+    passedEntries.push({
+      raw,
+      relevance,
+      candidateId,
+      docRef: doc(db, candidatesCol, candidateId),
+    });
+  }
+
+  // Verify authoritative existence in Firestore for every accepted candidate ID so
+  // candidates beyond paginated memory or created in another session are updated
+  // without blindly calling batch.set() and violating immutable createdAt/createdBy rules.
+  let existingSnaps;
+  try {
+    existingSnaps = await Promise.all(
+      passedEntries.map((entry) => getDoc(entry.docRef))
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, candidatesCol);
+  }
+
+  const workingCandidates: GearDiscoveryCandidateItem[] = [...existingCandidates];
+  const workingById = new Map(
+    workingCandidates.map((item) => [item.candidateId, item])
+  );
+
+  for (let idx = 0; idx < passedEntries.length; idx += 1) {
+    const snap = existingSnaps[idx];
+    if (snap.exists() && !workingById.has(passedEntries[idx].candidateId)) {
+      const hydrated = mapCandidateData(snap.id, snap.data());
+      workingCandidates.push(hydrated);
+      workingById.set(hydrated.candidateId, hydrated);
+    }
+  }
+
+  let acceptedCount = 0;
+  let duplicateCount = 0;
+
+  const batch = writeBatch(db);
+
+  for (let idx = 0; idx < passedEntries.length; idx += 1) {
+    const { raw, relevance, candidateId, docRef } = passedEntries[idx];
+    const existingSnap = existingSnaps[idx];
+    const existingRecord = existingSnap.exists()
+      ? mapCandidateData(existingSnap.id, existingSnap.data())
+      : workingById.get(candidateId);
+
     const dupStatus = detectDuplicateCandidate(
       {
         candidateId,
@@ -714,7 +841,6 @@ export async function runGearDiscoveryScan(params: {
     }
 
     const popularity = calculatePopularityScore(raw);
-    const existingRecord = existingById.get(candidateId);
 
     const safeProductUrl = validateExactHttpsUrl(raw.productUrl) ?? '';
     const safeAffiliateUrl = validateExactHttpsUrl(raw.affiliateUrl) ?? '';
@@ -725,19 +851,20 @@ export async function runGearDiscoveryScan(params: {
       ? existingRecord.reviewStatus
       : 'pending';
 
-    const docRef = doc(db, candidatesCol, candidateId);
-    const baseData = {
+    const updateFields = {
       candidateId,
       externalProductId: raw.externalProductId.slice(0, 128),
       providerId: raw.providerId,
-      isDemo: Boolean(raw.isDemo),
+      isDemo: existingRecord ? existingRecord.isDemo : Boolean(raw.isDemo),
       title: raw.title.slice(0, 160),
       description: raw.description.slice(0, 600),
       productUrl: safeProductUrl,
       affiliateUrl: safeAffiliateUrl,
       imageUrl: safeImageUrl,
       sourceCategory: raw.sourceCategory.slice(0, 120),
-      discoveryCategoryId: relevance.matchedCategory ?? '',
+      discoveryCategoryId: (relevance.matchedCategory ?? '') as
+        | GearDiscoveryCategoryId
+        | '',
       category: relevance.mappedCatalogCategory.slice(0, 64),
       price: raw.price.slice(0, 32),
       originalPrice: raw.originalPrice.slice(0, 32),
@@ -764,22 +891,24 @@ export async function runGearDiscoveryScan(params: {
       updatedAt: serverTimestamp(),
     };
 
-    if (existingRecord) {
-      batch.update(docRef, baseData);
+    if (existingSnap.exists()) {
+      batch.update(docRef, updateFields);
     } else {
       batch.set(docRef, {
-        ...baseData,
+        ...updateFields,
         createdBy: actor.actorUid,
         createdAt: serverTimestamp(),
       });
-      workingCandidates.push({
+      const newCandidate: GearDiscoveryCandidateItem = {
         id: candidateId,
-        ...baseData,
+        ...updateFields,
         reviewStatus: nextReviewStatus,
         createdBy: actor.actorUid,
         createdAtIso: new Date().toISOString(),
         updatedAtIso: new Date().toISOString(),
-      } as GearDiscoveryCandidateItem);
+      };
+      workingCandidates.push(newCandidate);
+      workingById.set(candidateId, newCandidate);
     }
 
     acceptedCount += 1;
@@ -1062,8 +1191,9 @@ export async function setDiscoveryCandidateReviewStatus(params: {
 }
 
 /**
- * Publishes an approved, non-demo candidate to the real `affiliate_products` collection
- * using the existing `createAffiliateProduct` service.
+ * Atomically and idempotently publishes an approved, non-demo candidate to the
+ * `affiliate_products` collection inside a Firestore transaction, ensuring
+ * concurrent publish attempts or retries cannot create duplicate catalog items.
  */
 export async function publishDiscoveryCandidateToCatalog(params: {
   candidate: GearDiscoveryCandidateItem;
@@ -1071,7 +1201,12 @@ export async function publishDiscoveryCandidateToCatalog(params: {
   existingProducts: readonly AffiliateProductItem[];
   actor: AffiliateActorContext;
 }): Promise<string> {
-  const { candidate, config, existingProducts, actor } = params;
+  const db = getFirestoreDb();
+  if (!db) {
+    throw new Error('Content service environment variables are missing.');
+  }
+
+  const { candidate, config, actor } = params;
 
   if (candidate.isDemo || candidate.providerId === 'demo_mock') {
     throw new Error(
@@ -1079,67 +1214,161 @@ export async function publishDiscoveryCandidateToCatalog(params: {
     );
   }
 
-  if (config.requireApprovalBeforePublish && candidate.reviewStatus !== 'approved') {
-    throw new Error(
-      'Approval is required before publishing. Approve this candidate first.'
-    );
-  }
+  const allCatalogProducts = await fetchAllAdminAffiliateProducts();
 
-  if (!validateExactHttpsUrl(candidate.imageUrl ?? '')) {
-    throw new Error(
-      'An external HTTPS image URL is required before publishing to Gaming Gear. Edit the candidate first.'
-    );
-  }
+  const candidatesCol = APP_CONFIG.firestoreCollections.gearDiscoveryCandidates;
+  const productsCol = APP_CONFIG.firestoreCollections.affiliateProducts;
+  const productId = buildDeterministicCatalogProductId(candidate.candidateId);
+  const candidateRef = doc(db, candidatesCol, candidate.candidateId);
+  const productRef = doc(db, productsCol, productId);
 
-  const dupCheck = detectDuplicateCandidate(
-    {
-      candidateId: candidate.candidateId,
-      externalProductId: candidate.externalProductId,
-      productUrl: candidate.productUrl,
-      affiliateUrl: candidate.affiliateUrl,
-      title: candidate.title,
-    },
-    existingProducts,
-    []
-  );
-  if (dupCheck.isDuplicate) {
-    throw new Error(`Duplicate detected: ${dupCheck.duplicateReason}`);
-  }
+  let committedSummary: {
+    productId: string;
+    title: string;
+    network: AffiliateNetwork;
+    status: 'published';
+  };
 
-  const productId = await createAffiliateProduct(
-    {
-      title: candidate.title,
-      description: candidate.description,
-      affiliateUrl: candidate.affiliateUrl,
-      imageUrl: candidate.imageUrl,
-      category: candidate.category || 'Other Gear',
-      price: candidate.price,
-      currency: candidate.currency || config.preferredCurrency || 'USD',
-      originalPrice: candidate.originalPrice,
-      network: candidate.network,
-      targetRegion: candidate.targetRegion,
-      tags: candidate.tags,
-      status: 'published',
-    },
-    actor
-  );
+  try {
+    committedSummary = await runTransaction(db, async (tx) => {
+      const [candidateSnap, existingProductSnap] = await Promise.all([
+        tx.get(candidateRef),
+        tx.get(productRef),
+      ]);
 
-  const db = getFirestoreDb();
-  if (db) {
-    const col = APP_CONFIG.firestoreCollections.gearDiscoveryCandidates;
-    try {
-      await updateDoc(doc(db, col, candidate.candidateId), {
+      if (!candidateSnap.exists()) {
+        throw new Error('Discovery candidate no longer exists.');
+      }
+
+      const freshCandidate = mapCandidateData(
+        candidateSnap.id,
+        candidateSnap.data()
+      );
+
+      if (freshCandidate.isDemo || freshCandidate.providerId === 'demo_mock') {
+        throw new Error(
+          'Demo candidates cannot be published to the public Gaming Gear page. Real AliExpress API credentials are required for live product publishing.'
+        );
+      }
+
+      if (
+        freshCandidate.reviewStatus === 'published' ||
+        freshCandidate.publishedProductId.trim() !== ''
+      ) {
+        throw new Error(
+          'This discovery candidate has already been published to Gaming Gear.'
+        );
+      }
+
+      if (freshCandidate.reviewStatus !== 'approved') {
+        throw new Error(
+          'Only approved discovery candidates can be published. Approve this candidate first.'
+        );
+      }
+
+      if (existingProductSnap.exists()) {
+        throw new Error(
+          'A catalog product for this discovery candidate already exists.'
+        );
+      }
+
+      if (!validateExactHttpsUrl(freshCandidate.productUrl ?? '')) {
+        throw new Error(
+          'Cannot publish candidate: a valid external https:// Product URL is required. Edit details first.'
+        );
+      }
+
+      const dupCheck = detectDuplicateCandidate(
+        {
+          candidateId: freshCandidate.candidateId,
+          externalProductId: freshCandidate.externalProductId,
+          productUrl: freshCandidate.productUrl,
+          affiliateUrl: freshCandidate.affiliateUrl,
+          title: freshCandidate.title,
+        },
+        allCatalogProducts,
+        []
+      );
+      if (dupCheck.isDuplicate) {
+        throw new Error(`Duplicate detected: ${dupCheck.duplicateReason}`);
+      }
+
+      const { payload, record } = buildAffiliateProductCreateRecord(
+        productId,
+        {
+          title: freshCandidate.title,
+          description: freshCandidate.description,
+          affiliateUrl: freshCandidate.affiliateUrl,
+          imageUrl: freshCandidate.imageUrl,
+          category: freshCandidate.category,
+          price: freshCandidate.price,
+          currency: freshCandidate.currency || config.preferredCurrency || 'USD',
+          originalPrice: freshCandidate.originalPrice,
+          network: freshCandidate.network,
+          targetRegion: freshCandidate.targetRegion,
+          tags: freshCandidate.tags,
+          status: 'published',
+        },
+        actor
+      );
+
+      if (payload.price && Number(payload.price) <= 0) {
+        throw new Error('Price must be greater than zero when provided.');
+      }
+      if (payload.price && !payload.currency) {
+        throw new Error('Currency code is required when price is provided.');
+      }
+      if (
+        payload.price &&
+        payload.originalPrice &&
+        Number(payload.originalPrice) <= Number(payload.price)
+      ) {
+        throw new Error(
+          'Original price must be greater than current price when both are set.'
+        );
+      }
+
+      tx.set(productRef, record);
+      tx.update(candidateRef, {
         reviewStatus: 'published',
         publishedProductId: productId,
         updatedBy: actor.actorUid,
         updatedAt: serverTimestamp(),
       });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `${col}/${candidate.candidateId}`);
+
+      return {
+        productId,
+        title: payload.title,
+        network: payload.network,
+        status: 'published' as const,
+      };
+    });
+  } catch (error) {
+    if (error instanceof Error && !('code' in error)) {
+      throw error;
     }
+    handleFirestoreError(
+      error,
+      OperationType.WRITE,
+      `${candidatesCol}/${candidate.candidateId}`
+    );
   }
 
-  return productId;
+  try {
+    await writeAffiliateAuditLog(
+      actor,
+      'create_affiliate_product',
+      committedSummary.productId,
+      `Published affiliate product "${committedSummary.title}" (${committedSummary.network}, status: ${committedSummary.status}) from discovery candidate "${candidate.candidateId}".`
+    );
+  } catch (auditError) {
+    console.warn(
+      'Secondary audit log failed after candidate publish commit:',
+      auditError
+    );
+  }
+
+  return committedSummary.productId;
 }
 
 export async function inspectCandidateDetailsWithProvider(

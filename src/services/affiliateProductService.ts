@@ -9,10 +9,14 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  startAfter,
   Timestamp,
   updateDoc,
   where,
+  type DocumentData,
+  type Query,
   type QueryDocumentSnapshot,
+  type QuerySnapshot,
 } from 'firebase/firestore';
 import {
   getFirestoreDb,
@@ -316,7 +320,49 @@ function mapAffiliateProductDoc(
   };
 }
 
-async function writeAffiliateAuditLog(
+export interface AffiliateProductCreateRecord {
+  productId: string;
+  title: string;
+  description: string;
+  affiliateUrl: string;
+  imageUrl: string;
+  category: string;
+  price: string;
+  currency: string;
+  originalPrice: string;
+  network: AffiliateNetwork;
+  targetRegion: string;
+  tags: string[];
+  status: AffiliateProductStatus;
+  createdBy: string;
+  updatedBy: string;
+  createdAt: ReturnType<typeof serverTimestamp>;
+  updatedAt: ReturnType<typeof serverTimestamp>;
+}
+
+export function buildAffiliateProductCreateRecord(
+  productId: string,
+  input: AffiliateProductInput,
+  actor: AffiliateActorContext
+): {
+  payload: ValidatedAffiliateProductPayload;
+  record: AffiliateProductCreateRecord;
+} {
+  const payload = validateAffiliateProductInput(input);
+  return {
+    payload,
+    record: {
+      productId,
+      ...payload,
+      createdBy: actor.actorUid,
+      updatedBy: actor.actorUid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    },
+  };
+}
+
+export async function writeAffiliateAuditLog(
   actor: AffiliateActorContext,
   action: string,
   productId: string,
@@ -393,6 +439,69 @@ export async function fetchAdminAffiliateProducts(
   }
 }
 
+export const ADMIN_AFFILIATE_PAGE_SIZE = 100;
+export const ADMIN_AFFILIATE_MAX_PAGES = 20;
+
+/**
+ * Fetches all affiliate products across cursor-paginated pages (limit 100 per query)
+ * for accurate admin management and duplicate comparison without unbounded reads.
+ */
+export async function fetchAllAdminAffiliateProducts(options?: {
+  pageSize?: number;
+  maxPages?: number;
+}): Promise<AffiliateProductItem[]> {
+  const db = getFirestoreDb();
+  if (!db) {
+    throw new Error('Content service environment variables are missing.');
+  }
+
+  const col = APP_CONFIG.firestoreCollections.affiliateProducts;
+  const pageSize = Math.min(
+    Math.max(Math.round(options?.pageSize ?? ADMIN_AFFILIATE_PAGE_SIZE), 1),
+    100
+  );
+  const maxPages = Math.min(
+    Math.max(Math.round(options?.maxPages ?? ADMIN_AFFILIATE_MAX_PAGES), 1),
+    50
+  );
+
+  try {
+    const itemsById = new Map<string, AffiliateProductItem>();
+    let lastDoc: QueryDocumentSnapshot | null = null;
+
+    for (let page = 0; page < maxPages; page += 1) {
+      const q: Query<DocumentData> = lastDoc
+        ? query(
+            collection(db, col),
+            orderBy('updatedAt', 'desc'),
+            startAfter(lastDoc),
+            limit(pageSize)
+          )
+        : query(
+            collection(db, col),
+            orderBy('updatedAt', 'desc'),
+            limit(pageSize)
+          );
+
+      const snap: QuerySnapshot<DocumentData> = await getDocs(q);
+      for (const docSnap of snap.docs) {
+        if (!itemsById.has(docSnap.id)) {
+          itemsById.set(docSnap.id, mapAffiliateProductDoc(docSnap));
+        }
+      }
+
+      if (snap.empty || snap.docs.length < pageSize) {
+        break;
+      }
+      lastDoc = snap.docs[snap.docs.length - 1];
+    }
+
+    return Array.from(itemsById.values());
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, col);
+  }
+}
+
 export async function createAffiliateProduct(
   input: AffiliateProductInput,
   actor: AffiliateActorContext
@@ -402,20 +511,13 @@ export async function createAffiliateProduct(
     throw new Error('Content service environment variables are missing.');
   }
 
-  const payload = validateAffiliateProductInput(input);
   const col = APP_CONFIG.firestoreCollections.affiliateProducts;
   const docRef = doc(collection(db, col));
   const productId = docRef.id;
+  const { payload, record } = buildAffiliateProductCreateRecord(productId, input, actor);
 
   try {
-    await setDoc(docRef, {
-      productId,
-      ...payload,
-      createdBy: actor.actorUid,
-      updatedBy: actor.actorUid,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+    await setDoc(docRef, record);
 
     await writeAffiliateAuditLog(
       actor,

@@ -51,7 +51,7 @@ import {
 import {
   clearDemoDiscoveryCandidates,
   DEFAULT_GEAR_DISCOVERY_CONFIG,
-  fetchGearDiscoveryCandidates,
+  fetchAllGearDiscoveryCandidates,
   fetchGearDiscoveryConfig,
   fetchGearDiscoveryLogs,
   generateAffiliateLinkWithProvider,
@@ -248,7 +248,7 @@ export function GearAutoDiscoveryWorkspace({
     try {
       const [cfg, candidateList, logList] = await Promise.all([
         fetchGearDiscoveryConfig(),
-        fetchGearDiscoveryCandidates(100),
+        fetchAllGearDiscoveryCandidates(),
         fetchGearDiscoveryLogs(30),
       ]);
       setConfig(cfg);

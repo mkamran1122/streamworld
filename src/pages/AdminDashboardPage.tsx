@@ -42,7 +42,7 @@ import {
   AFFILIATE_NETWORKS,
   createAffiliateProduct,
   deleteAffiliateProduct,
-  fetchAdminAffiliateProducts,
+  fetchAllAdminAffiliateProducts,
   formatAffiliatePrice,
   isSafeExternalHttpsUrl,
   setAffiliateProductStatus,
@@ -541,7 +541,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
     setAffiliatesLoading(true);
     setAffiliatesError(null);
     try {
-      const items = await fetchAdminAffiliateProducts(100);
+      const items = await fetchAllAdminAffiliateProducts();
       setAffiliateProducts(items);
     } catch (err) {
       setAffiliatesError(mapAdminServiceError(err));
