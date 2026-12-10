@@ -44,7 +44,12 @@ import {
   type AffiliateActorContext,
 } from './affiliateProductService';
 import { APP_CONFIG } from './config';
-import { getGearDiscoveryProvider } from './gearDiscoveryProvider';
+import {
+  getGearDiscoveryProvider,
+  type GearAffiliateLinkResponse,
+  type GearProductEnrichmentResponse,
+  type GearSyncProductsResponse,
+} from './gearDiscoveryProvider';
 import {
   ALL_GEAR_DISCOVERY_CATEGORY_IDS,
   calculatePopularityScore,
@@ -856,18 +861,23 @@ export async function updateDiscoveryCandidateDetails(
     throw new Error('Content service environment variables are missing.');
   }
 
-  const title = updates.title.replace(/\s+/g, ' ').trim();
+  const title = (updates.title ?? '').replace(/\s+/g, ' ').trim();
   if (title.length < 2 || title.length > 160) {
     throw new Error('Product title must be between 2 and 160 characters.');
   }
 
-  const affiliateUrl = validateExactHttpsUrl(updates.affiliateUrl);
+  const productUrl = validateExactHttpsUrl(updates.productUrl ?? '');
+  if (!productUrl) {
+    throw new Error('Product URL must be a valid external https:// link without spaces.');
+  }
+
+  const affiliateUrl = validateExactHttpsUrl(updates.affiliateUrl ?? '');
   if (!affiliateUrl) {
-    throw new Error('Affiliate URL must be a valid external https:// link.');
+    throw new Error('Affiliate URL must be a valid external https:// link without spaces.');
   }
 
   let imageUrl = '';
-  if (updates.imageUrl.trim()) {
+  if ((updates.imageUrl ?? '').trim()) {
     const validatedImage = validateExactHttpsUrl(updates.imageUrl);
     if (!validatedImage) {
       throw new Error('Image URL must be a valid external https:// link or left blank.');
@@ -875,20 +885,32 @@ export async function updateDiscoveryCandidateDetails(
     imageUrl = validatedImage;
   }
 
-  const cleanPrice = updates.price.trim().replace(/,/g, '');
+  const cleanPrice = (updates.price ?? '').trim().replace(/,/g, '');
   if (cleanPrice && !/^\d{1,9}(?:\.\d{1,2})?$/.test(cleanPrice)) {
     throw new Error('Price must be a valid positive number (e.g. 49.99).');
   }
-  const cleanOriginalPrice = updates.originalPrice.trim().replace(/,/g, '');
+  const cleanOriginalPrice = (updates.originalPrice ?? '').trim().replace(/,/g, '');
   if (cleanOriginalPrice && !/^\d{1,9}(?:\.\d{1,2})?$/.test(cleanOriginalPrice)) {
     throw new Error('Original price must be a valid positive number.');
+  }
+  if (cleanPrice && cleanOriginalPrice) {
+    const priceNum = Number(cleanPrice);
+    const origNum = Number(cleanOriginalPrice);
+    if (Number.isFinite(priceNum) && Number.isFinite(origNum) && origNum <= priceNum) {
+      throw new Error('Original price must be greater than current price when both are set.');
+    }
+  }
+
+  const currency = (updates.currency || 'USD').trim().toUpperCase().slice(0, 10);
+  if (currency.length < 2) {
+    throw new Error('Currency code must be at least 2 characters (e.g. USD).');
   }
 
   const tags = normalizeAffiliateTags(updates.tags);
   const relevance = evaluateGamingRelevance(
     {
       title,
-      description: updates.description.trim(),
+      description: (updates.description ?? '').trim(),
       sourceCategory: candidate.sourceCategory,
       tags,
       rating: candidate.rating,
@@ -912,7 +934,7 @@ export async function updateDiscoveryCandidateDetails(
     {
       candidateId: candidate.candidateId,
       externalProductId: candidate.externalProductId,
-      productUrl: candidate.productUrl,
+      productUrl,
       affiliateUrl,
       title,
     },
@@ -922,9 +944,12 @@ export async function updateDiscoveryCandidateDetails(
 
   const selectedDef = getDiscoveryCategoryDefinition(updates.discoveryCategoryId);
   const nextCategory =
-    updates.category.trim().slice(0, 64) ||
+    (updates.category ?? '').replace(/\s+/g, ' ').trim().slice(0, 64) ||
     selectedDef?.mappedCatalogCategory ||
     relevance.mappedCatalogCategory;
+  if (nextCategory.length < 2) {
+    throw new Error('Catalog category must be between 2 and 64 characters.');
+  }
 
   const col = APP_CONFIG.firestoreCollections.gearDiscoveryCandidates;
   const docRef = doc(db, col, candidate.candidateId);
@@ -932,16 +957,17 @@ export async function updateDiscoveryCandidateDetails(
   try {
     await updateDoc(docRef, {
       title: title.slice(0, 160),
-      description: updates.description.trim().slice(0, 600),
+      description: (updates.description ?? '').trim().slice(0, 600),
       category: nextCategory,
       discoveryCategoryId: updates.discoveryCategoryId || relevance.matchedCategory || '',
+      productUrl,
       affiliateUrl,
       imageUrl,
       price: cleanPrice,
       originalPrice: cleanOriginalPrice,
-      currency: (updates.currency || 'USD').trim().toUpperCase().slice(0, 10),
+      currency,
       network: normalizeNetwork(updates.network),
-      targetRegion: updates.targetRegion.trim().slice(0, 64),
+      targetRegion: (updates.targetRegion ?? '').replace(/\s+/g, ' ').trim().slice(0, 64),
       tags,
       relevanceScore: relevance.score,
       relevanceConfidence: relevance.confidence,
@@ -959,7 +985,7 @@ export async function updateDiscoveryCandidateDetails(
       'edit_discovery_candidate',
       'gear_discovery_candidate',
       candidate.candidateId,
-      `Updated discovery candidate "${title}".`
+      `Enriched discovery candidate "${title}".`
     );
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `${col}/${candidate.candidateId}`);
@@ -975,6 +1001,37 @@ export async function setDiscoveryCandidateReviewStatus(params: {
   const db = getFirestoreDb();
   if (!db) {
     throw new Error('Content service environment variables are missing.');
+  }
+
+  if (params.nextStatus === 'approved') {
+    const cleanTitle = (params.candidate.title ?? '').trim();
+    const cleanCategory = (params.candidate.category ?? '').trim();
+    if (cleanTitle.length < 2 || cleanCategory.length < 2) {
+      throw new Error(
+        'Cannot approve candidate: title and category are required. Edit details first.'
+      );
+    }
+    if (!validateExactHttpsUrl(params.candidate.affiliateUrl ?? '')) {
+      throw new Error(
+        'Cannot approve candidate: a valid external https:// Affiliate URL is required.'
+      );
+    }
+    if (
+      params.candidate.productUrl.trim() &&
+      !validateExactHttpsUrl(params.candidate.productUrl)
+    ) {
+      throw new Error(
+        'Cannot approve candidate: Product URL is invalid. Edit details first.'
+      );
+    }
+    if (
+      params.candidate.imageUrl.trim() &&
+      !validateExactHttpsUrl(params.candidate.imageUrl)
+    ) {
+      throw new Error(
+        'Cannot approve candidate: Image URL is invalid. Edit details first.'
+      );
+    }
   }
 
   const col = APP_CONFIG.firestoreCollections.gearDiscoveryCandidates;
@@ -1031,6 +1088,12 @@ export async function publishDiscoveryCandidateToCatalog(params: {
     );
   }
 
+  if (!validateExactHttpsUrl(candidate.imageUrl ?? '')) {
+    throw new Error(
+      'An external HTTPS image URL is required before publishing to Gaming Gear. Edit the candidate first.'
+    );
+  }
+
   const dupCheck = detectDuplicateCandidate(
     {
       candidateId: candidate.candidateId,
@@ -1067,15 +1130,47 @@ export async function publishDiscoveryCandidateToCatalog(params: {
   const db = getFirestoreDb();
   if (db) {
     const col = APP_CONFIG.firestoreCollections.gearDiscoveryCandidates;
-    await updateDoc(doc(db, col, candidate.candidateId), {
-      reviewStatus: 'published',
-      publishedProductId: productId,
-      updatedBy: actor.actorUid,
-      updatedAt: serverTimestamp(),
-    });
+    try {
+      await updateDoc(doc(db, col, candidate.candidateId), {
+        reviewStatus: 'published',
+        publishedProductId: productId,
+        updatedBy: actor.actorUid,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `${col}/${candidate.candidateId}`);
+    }
   }
 
   return productId;
+}
+
+export async function inspectCandidateDetailsWithProvider(
+  candidate: GearDiscoveryCandidateItem
+): Promise<GearProductEnrichmentResponse> {
+  const adapter = getGearDiscoveryProvider(candidate.providerId);
+  return adapter.enrichProductDetails(candidate.externalProductId, {
+    preferredCurrency: candidate.currency,
+    targetRegion: candidate.targetRegion,
+  });
+}
+
+export async function generateAffiliateLinkWithProvider(
+  candidate: GearDiscoveryCandidateItem
+): Promise<GearAffiliateLinkResponse> {
+  const adapter = getGearDiscoveryProvider(candidate.providerId);
+  return adapter.generateAffiliateLink(
+    candidate.productUrl || candidate.affiliateUrl,
+    candidate.externalProductId
+  );
+}
+
+export async function syncCatalogProductsWithProvider(
+  externalProductIds: readonly string[],
+  providerId: GearDiscoveryProviderId
+): Promise<GearSyncProductsResponse> {
+  const adapter = getGearDiscoveryProvider(providerId);
+  return adapter.syncProducts(externalProductIds);
 }
 
 export async function clearDemoDiscoveryCandidates(

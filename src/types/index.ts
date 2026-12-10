@@ -986,6 +986,7 @@ export interface GearDiscoveryCandidateEditInput {
   description: string;
   category: string;
   discoveryCategoryId: GearDiscoveryCategoryId | '';
+  productUrl: string;
   affiliateUrl: string;
   imageUrl: string;
   price: string;
@@ -995,6 +996,25 @@ export interface GearDiscoveryCandidateEditInput {
   targetRegion: string;
   tags: string[];
 }
+
+export interface GearDiscoveryValidationSummary {
+  isValidForApproval: boolean;
+  isReadyToPublish: boolean;
+  blockingErrors: string[];
+  incompleteWarnings: string[];
+  unavailableMetrics: string[];
+  publishBlockReasons: string[];
+  duplicateStatus: GearDiscoveryDuplicateStatus;
+}
+
+export type GearProviderErrorCode =
+  | 'NONE'
+  | 'NOT_CONFIGURED'
+  | 'API_APPROVAL_PENDING'
+  | 'INVALID_INPUT'
+  | 'NOT_FOUND'
+  | 'UNSUPPORTED_IN_DEMO'
+  | 'PROVIDER_UNAVAILABLE';
 
 export interface GearDiscoveryConfig {
   enabled: boolean;

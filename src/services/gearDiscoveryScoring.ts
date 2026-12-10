@@ -4,12 +4,15 @@ import type {
   GearDiscoveryCategoryDefinition,
   GearDiscoveryCategoryId,
   GearDiscoveryConfidence,
+  GearDiscoveryConfig,
   GearDiscoveryDuplicateStatus,
   GearDiscoveryMetricSignal,
   GearDiscoveryPopularityResult,
   GearDiscoveryRawCandidate,
   GearDiscoveryRelevanceResult,
+  GearDiscoveryValidationSummary,
 } from '../types';
+import { validateExactHttpsUrl } from './affiliateProductService';
 
 export const GEAR_DISCOVERY_CATEGORIES: readonly GearDiscoveryCategoryDefinition[] = [
   {
@@ -727,6 +730,25 @@ export function extractExternalProductIdentifier(
   return '';
 }
 
+function tokenizeNormalizedTitle(title: string): Set<string> {
+  const tokens = title
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((token) => token.length >= 2);
+  return new Set(tokens);
+}
+
+function computeTokenJaccard(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 || b.size === 0) return 0;
+  let intersection = 0;
+  for (const token of a) {
+    if (b.has(token)) intersection += 1;
+  }
+  const union = a.size + b.size - intersection;
+  return union === 0 ? 0 : intersection / union;
+}
+
 export function detectDuplicateCandidate(
   target: {
     candidateId?: string;
@@ -750,6 +772,7 @@ export function detectDuplicateCandidate(
     ].filter(Boolean)
   );
   const normalizedTitle = target.title.replace(/\s+/g, ' ').trim().toLowerCase();
+  const targetTokens = tokenizeNormalizedTitle(normalizedTitle);
 
   for (const product of existingProducts) {
     const prodUrlKey = normalizeProductUrlKey(product.affiliateUrl);
@@ -770,16 +793,25 @@ export function detectDuplicateCandidate(
         matchedCandidateId: '',
       };
     }
-    if (
-      normalizedTitle.length >= 12 &&
-      product.title.replace(/\s+/g, ' ').trim().toLowerCase() === normalizedTitle
-    ) {
+    const productTitleNorm = product.title.replace(/\s+/g, ' ').trim().toLowerCase();
+    if (normalizedTitle.length >= 12 && productTitleNorm === normalizedTitle) {
       return {
         isDuplicate: true,
         duplicateReason: `Exact title match with existing Gear Catalog item ("${product.title}")`,
         matchedExistingProductId: product.productId,
         matchedCandidateId: '',
       };
+    }
+    if (targetTokens.size >= 4) {
+      const prodTokens = tokenizeNormalizedTitle(productTitleNorm);
+      if (prodTokens.size >= 4 && computeTokenJaccard(targetTokens, prodTokens) >= 0.85) {
+        return {
+          isDuplicate: true,
+          duplicateReason: `High title similarity with existing Gear Catalog item ("${product.title}")`,
+          matchedExistingProductId: product.productId,
+          matchedCandidateId: '',
+        };
+      }
     }
   }
 
@@ -812,6 +844,15 @@ export function detectDuplicateCandidate(
         matchedCandidateId: other.candidateId,
       };
     }
+    const otherTitleNorm = other.title.replace(/\s+/g, ' ').trim().toLowerCase();
+    if (normalizedTitle.length >= 12 && otherTitleNorm === normalizedTitle) {
+      return {
+        isDuplicate: true,
+        duplicateReason: `Exact title match with queued candidate ("${other.title}")`,
+        matchedExistingProductId: '',
+        matchedCandidateId: other.candidateId,
+      };
+    }
   }
 
   return {
@@ -819,5 +860,152 @@ export function detectDuplicateCandidate(
     duplicateReason: '',
     matchedExistingProductId: '',
     matchedCandidateId: '',
+  };
+}
+
+export function evaluateCandidateCompleteness(
+  candidate: GearDiscoveryCandidateItem,
+  existingProducts: readonly AffiliateProductItem[],
+  existingCandidates: readonly GearDiscoveryCandidateItem[],
+  config?: Pick<GearDiscoveryConfig, 'minRelevanceScore' | 'requireApprovalBeforePublish'>
+): GearDiscoveryValidationSummary {
+  const blockingErrors: string[] = [];
+  const incompleteWarnings: string[] = [];
+  const unavailableMetrics: string[] = [];
+  const publishBlockReasons: string[] = [];
+
+  const cleanTitle = (candidate.title ?? '').replace(/\s+/g, ' ').trim();
+  if (cleanTitle.length < 2 || cleanTitle.length > 160) {
+    blockingErrors.push('Product title must be between 2 and 160 characters.');
+  }
+
+  const cleanCategory = (candidate.category ?? '').replace(/\s+/g, ' ').trim();
+  if (cleanCategory.length < 2 || cleanCategory.length > 64) {
+    blockingErrors.push('Catalog category must be between 2 and 64 characters.');
+  }
+
+  const cleanAffiliateUrl = (candidate.affiliateUrl ?? '').trim();
+  if (!cleanAffiliateUrl) {
+    blockingErrors.push('Affiliate URL is missing.');
+  } else if (!validateExactHttpsUrl(cleanAffiliateUrl)) {
+    blockingErrors.push('Affiliate URL is not a valid external https:// link.');
+  }
+
+  const cleanProductUrl = (candidate.productUrl ?? '').trim();
+  if (!cleanProductUrl) {
+    incompleteWarnings.push('Source product URL is missing.');
+  } else if (!validateExactHttpsUrl(cleanProductUrl)) {
+    blockingErrors.push('Source product URL is not a valid external https:// link.');
+  }
+
+  const cleanImageUrl = (candidate.imageUrl ?? '').trim();
+  if (!cleanImageUrl) {
+    incompleteWarnings.push(
+      'Missing product image URL (required before publishing to Gaming Gear).'
+    );
+  } else if (!validateExactHttpsUrl(cleanImageUrl)) {
+    blockingErrors.push('Image URL is not a valid external https:// image link.');
+  }
+
+  const cleanPrice = (candidate.price ?? '').trim().replace(/,/g, '');
+  const cleanOriginalPrice = (candidate.originalPrice ?? '').trim().replace(/,/g, '');
+  if (cleanPrice && !/^\d{1,9}(?:\.\d{1,2})?$/.test(cleanPrice)) {
+    blockingErrors.push('Price has an invalid numeric format.');
+  }
+  if (cleanOriginalPrice && !/^\d{1,9}(?:\.\d{1,2})?$/.test(cleanOriginalPrice)) {
+    blockingErrors.push('Original price has an invalid numeric format.');
+  }
+  if (!cleanPrice) {
+    incompleteWarnings.push('Product price is missing.');
+  } else if (!(candidate.currency ?? '').trim()) {
+    blockingErrors.push('Currency code is required when price is provided.');
+  }
+
+  if (cleanPrice && cleanOriginalPrice) {
+    const priceNum = Number(cleanPrice);
+    const origNum = Number(cleanOriginalPrice);
+    if (Number.isFinite(priceNum) && Number.isFinite(origNum) && origNum <= priceNum) {
+      incompleteWarnings.push('Original price is not higher than current price.');
+    }
+  }
+
+  const cleanDesc = (candidate.description ?? '').trim();
+  if (cleanDesc.length < 10) {
+    incompleteWarnings.push('Description is missing or shorter than 10 characters.');
+  }
+
+  if (!(candidate.targetRegion ?? '').trim()) {
+    incompleteWarnings.push('Target region is not specified.');
+  }
+
+  if (!Array.isArray(candidate.tags) || candidate.tags.length === 0) {
+    incompleteWarnings.push('No discovery tags assigned.');
+  }
+
+  if (candidate.ordersCount === null) unavailableMetrics.push('Orders');
+  if (candidate.rating === null) unavailableMetrics.push('Rating');
+  if (candidate.reviewCount === null) unavailableMetrics.push('Reviews');
+  if (candidate.commissionRate === null) unavailableMetrics.push('Commission');
+
+  if (unavailableMetrics.length > 0) {
+    incompleteWarnings.push(
+      `API-derived metrics unavailable: ${unavailableMetrics.join(', ')}`
+    );
+  }
+
+  const minScore = config?.minRelevanceScore ?? 45;
+  if (candidate.relevanceScore < minScore) {
+    blockingErrors.push(
+      `Relevance score (${candidate.relevanceScore}/100) is below the configured minimum (${minScore}).`
+    );
+  }
+
+  const duplicateStatus = detectDuplicateCandidate(
+    {
+      candidateId: candidate.candidateId,
+      externalProductId: candidate.externalProductId,
+      productUrl: candidate.productUrl,
+      affiliateUrl: candidate.affiliateUrl,
+      title: candidate.title,
+    },
+    existingProducts,
+    existingCandidates
+  );
+
+  if (candidate.isDemo || candidate.providerId === 'demo_mock') {
+    publishBlockReasons.push(
+      'Demo data candidates are permanently blocked from publishing to Gaming Gear.'
+    );
+  }
+  if (candidate.reviewStatus === 'published') {
+    publishBlockReasons.push('Candidate has already been published.');
+  }
+  if (candidate.reviewStatus === 'rejected') {
+    publishBlockReasons.push('Rejected candidates cannot be published.');
+  }
+  if (
+    (config?.requireApprovalBeforePublish ?? true) &&
+    candidate.reviewStatus !== 'approved'
+  ) {
+    publishBlockReasons.push('Super Admin approval is required before publishing.');
+  }
+  if (!cleanImageUrl) {
+    publishBlockReasons.push('External HTTPS image URL is required before publishing.');
+  }
+  if (blockingErrors.length > 0) {
+    publishBlockReasons.push(...blockingErrors);
+  }
+  if (duplicateStatus.isDuplicate) {
+    publishBlockReasons.push(`Duplicate conflict: ${duplicateStatus.duplicateReason}`);
+  }
+
+  return {
+    isValidForApproval: blockingErrors.length === 0,
+    isReadyToPublish: publishBlockReasons.length === 0,
+    blockingErrors,
+    incompleteWarnings,
+    unavailableMetrics,
+    publishBlockReasons,
+    duplicateStatus,
   };
 }

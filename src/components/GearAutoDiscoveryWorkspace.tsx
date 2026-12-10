@@ -37,12 +37,15 @@ import {
   type AffiliateActorContext,
 } from '../services/affiliateProductService';
 import { mapAdminServiceError } from '../services/adminService';
-import { getGearDiscoveryProvider } from '../services/gearDiscoveryProvider';
+import {
+  getAllGearDiscoveryProviderStatuses,
+  type GearProviderStatus,
+} from '../services/gearDiscoveryProvider';
 import {
   ALL_GEAR_DISCOVERY_CATEGORY_IDS,
   GEAR_DISCOVERY_CATEGORIES,
   calculatePopularityScore,
-  detectDuplicateCandidate,
+  evaluateCandidateCompleteness,
   getDiscoveryCategoryDefinition,
 } from '../services/gearDiscoveryScoring';
 import {
@@ -51,10 +54,13 @@ import {
   fetchGearDiscoveryCandidates,
   fetchGearDiscoveryConfig,
   fetchGearDiscoveryLogs,
+  generateAffiliateLinkWithProvider,
+  inspectCandidateDetailsWithProvider,
   publishDiscoveryCandidateToCatalog,
   runGearDiscoveryScan,
   saveGearDiscoveryConfig,
   setDiscoveryCandidateReviewStatus,
+  syncCatalogProductsWithProvider,
   updateDiscoveryCandidateDetails,
   type RunGearDiscoveryScanResult,
 } from '../services/gearDiscoveryService';
@@ -68,10 +74,11 @@ import type {
   GearDiscoveryConfig,
   GearDiscoveryLogItem,
   GearDiscoveryProviderId,
+  GearDiscoveryValidationSummary,
 } from '../types';
 
 type DiscoverySubTab = 'queue' | 'settings' | 'logs';
-type QueueStatusFilter = 'all' | GearDiscoveryCandidateStatus;
+type QueueStatusFilter = 'all' | 'needs_attention' | GearDiscoveryCandidateStatus;
 
 interface GearAutoDiscoveryWorkspaceProps {
   existingProducts: readonly AffiliateProductItem[];
@@ -202,21 +209,30 @@ export function GearAutoDiscoveryWorkspace({
   const [busyCandidateId, setBusyCandidateId] = useState<string | null>(null);
   const [previewCandidate, setPreviewCandidate] =
     useState<GearDiscoveryCandidateItem | null>(null);
+  const [previewAdapterMessage, setPreviewAdapterMessage] = useState<{
+    tone: 'info' | 'warning';
+    text: string;
+  } | null>(null);
+  const [previewAdapterBusy, setPreviewAdapterBusy] = useState(false);
+  const [syncCheckBusy, setSyncCheckBusy] = useState(false);
+  const [syncCheckResult, setSyncCheckResult] = useState<string | null>(null);
   const [editingCandidate, setEditingCandidate] =
     useState<GearDiscoveryCandidateItem | null>(null);
   const [rejectingCandidate, setRejectingCandidate] =
     useState<GearDiscoveryCandidateItem | null>(null);
   const [rejectionNote, setRejectionNote] = useState('');
 
-  // Edit form state
+  // Edit / manual enrichment form state
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editCategory, setEditCategory] = useState('');
   const [editDiscoveryCatId, setEditDiscoveryCatId] = useState<
     GearDiscoveryCategoryId | ''
   >('');
+  const [editProductUrl, setEditProductUrl] = useState('');
   const [editAffiliateUrl, setEditAffiliateUrl] = useState('');
   const [editImageUrl, setEditImageUrl] = useState('');
+  const [editImageBroken, setEditImageBroken] = useState(false);
   const [editPrice, setEditPrice] = useState('');
   const [editOriginalPrice, setEditOriginalPrice] = useState('');
   const [editCurrency, setEditCurrency] = useState('USD');
@@ -261,14 +277,27 @@ export function GearAutoDiscoveryWorkspace({
     void loadWorkspace();
   }, [loadWorkspace]);
 
-  const demoProviderStatus = useMemo(
-    () => getGearDiscoveryProvider('demo_mock').getProviderStatus(),
+  const providerStatuses = useMemo<GearProviderStatus[]>(
+    () => getAllGearDiscoveryProviderStatuses(),
     []
   );
   const aliExpressStatus = useMemo(
-    () => getGearDiscoveryProvider('aliexpress_api').getProviderStatus(),
-    []
+    () =>
+      providerStatuses.find((p) => p.providerId === 'aliexpress_api') ??
+      providerStatuses[0],
+    [providerStatuses]
   );
+
+  const validationByCandidateId = useMemo(() => {
+    const map = new Map<string, GearDiscoveryValidationSummary>();
+    for (const item of candidates) {
+      map.set(
+        item.candidateId,
+        evaluateCandidateCompleteness(item, existingProducts, candidates, config)
+      );
+    }
+    return map;
+  }, [candidates, config, existingProducts]);
 
   const stats = useMemo(() => {
     let pending = 0;
@@ -276,6 +305,7 @@ export function GearAutoDiscoveryWorkspace({
     let published = 0;
     let rejected = 0;
     let demoCount = 0;
+    let needsAttention = 0;
 
     for (const item of candidates) {
       if (item.isDemo) demoCount += 1;
@@ -283,6 +313,16 @@ export function GearAutoDiscoveryWorkspace({
       else if (item.reviewStatus === 'approved') approved += 1;
       else if (item.reviewStatus === 'published') published += 1;
       else if (item.reviewStatus === 'rejected') rejected += 1;
+
+      const validation = validationByCandidateId.get(item.candidateId);
+      if (
+        validation &&
+        (validation.blockingErrors.length > 0 ||
+          validation.incompleteWarnings.length > 0 ||
+          validation.duplicateStatus.isDuplicate)
+      ) {
+        needsAttention += 1;
+      }
     }
 
     return {
@@ -292,13 +332,25 @@ export function GearAutoDiscoveryWorkspace({
       published,
       rejected,
       demoCount,
+      needsAttention,
     };
-  }, [candidates]);
+  }, [candidates, validationByCandidateId]);
 
   const filteredCandidates = useMemo(() => {
     const q = queueSearch.trim().toLowerCase();
     return candidates.filter((item) => {
-      if (queueStatusFilter !== 'all' && item.reviewStatus !== queueStatusFilter) {
+      if (queueStatusFilter === 'needs_attention') {
+        const validation = validationByCandidateId.get(item.candidateId);
+        const hasFlag =
+          Boolean(validation) &&
+          (validation!.blockingErrors.length > 0 ||
+            validation!.incompleteWarnings.length > 0 ||
+            validation!.duplicateStatus.isDuplicate);
+        if (!hasFlag) return false;
+      } else if (
+        queueStatusFilter !== 'all' &&
+        item.reviewStatus !== queueStatusFilter
+      ) {
         return false;
       }
       if (
@@ -321,6 +373,7 @@ export function GearAutoDiscoveryWorkspace({
     queueMinScore,
     queueSearch,
     queueStatusFilter,
+    validationByCandidateId,
   ]);
 
   const handleRunScan = async (providerId: GearDiscoveryProviderId) => {
@@ -456,8 +509,10 @@ export function GearAutoDiscoveryWorkspace({
     setEditDescription(candidate.description);
     setEditCategory(candidate.category || AFFILIATE_PRODUCT_CATEGORIES[0]);
     setEditDiscoveryCatId(candidate.discoveryCategoryId);
+    setEditProductUrl(candidate.productUrl);
     setEditAffiliateUrl(candidate.affiliateUrl);
     setEditImageUrl(candidate.imageUrl);
+    setEditImageBroken(false);
     setEditPrice(candidate.price);
     setEditOriginalPrice(candidate.originalPrice);
     setEditCurrency(candidate.currency || config.preferredCurrency || 'USD');
@@ -470,6 +525,25 @@ export function GearAutoDiscoveryWorkspace({
   const handleEditSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!editingCandidate) return;
+
+    const cleanTitle = editTitle.replace(/\s+/g, ' ').trim();
+    if (cleanTitle.length < 2 || cleanTitle.length > 160) {
+      setEditError('Product title must be between 2 and 160 characters.');
+      return;
+    }
+    if (!isSafeExternalHttpsUrl(editProductUrl)) {
+      setEditError('Source Product URL must be a valid external https:// link without spaces.');
+      return;
+    }
+    if (!isSafeExternalHttpsUrl(editAffiliateUrl)) {
+      setEditError('Affiliate URL must be a valid external https:// link without spaces.');
+      return;
+    }
+    if (editImageUrl.trim() && !isSafeExternalHttpsUrl(editImageUrl)) {
+      setEditError('Image URL must be a valid external https:// image link or left blank.');
+      return;
+    }
+
     setEditSaving(true);
     setEditError(null);
 
@@ -478,6 +552,7 @@ export function GearAutoDiscoveryWorkspace({
       description: editDescription,
       category: editCategory,
       discoveryCategoryId: editDiscoveryCatId,
+      productUrl: editProductUrl,
       affiliateUrl: editAffiliateUrl,
       imageUrl: editImageUrl,
       price: editPrice,
@@ -499,7 +574,7 @@ export function GearAutoDiscoveryWorkspace({
       );
       setEditingCandidate(null);
       await loadWorkspace();
-      onNotice(`Updated candidate "${editTitle.trim()}".`);
+      onNotice(`Enriched and updated candidate "${cleanTitle}".`);
     } catch (err) {
       setEditError(
         err instanceof Error && !err.message.startsWith('{')
@@ -508,6 +583,57 @@ export function GearAutoDiscoveryWorkspace({
       );
     } finally {
       setEditSaving(false);
+    }
+  };
+
+  const handleTestProviderDetailEnrichment = async (
+    candidate: GearDiscoveryCandidateItem
+  ) => {
+    setPreviewAdapterBusy(true);
+    setPreviewAdapterMessage(null);
+    try {
+      const res = await inspectCandidateDetailsWithProvider(candidate);
+      setPreviewAdapterMessage({
+        tone: res.ok ? 'info' : 'warning',
+        text: res.ok
+          ? `Provider enrichment check passed (${res.providerId}${res.isDemo ? ' · DEMO DATA' : ''}).`
+          : `[${res.errorCode}] ${res.errorMessage}`,
+      });
+    } finally {
+      setPreviewAdapterBusy(false);
+    }
+  };
+
+  const handleTestProviderLinkGen = async (
+    candidate: GearDiscoveryCandidateItem
+  ) => {
+    setPreviewAdapterBusy(true);
+    setPreviewAdapterMessage(null);
+    try {
+      const res = await generateAffiliateLinkWithProvider(candidate);
+      setPreviewAdapterMessage({
+        tone: res.ok ? 'info' : 'warning',
+        text: res.ok
+          ? `Affiliate link generated: ${res.affiliateUrl}`
+          : `[${res.errorCode}] ${res.errorMessage}`,
+      });
+    } finally {
+      setPreviewAdapterBusy(false);
+    }
+  };
+
+  const handleTestAliExpressSyncReadiness = async () => {
+    setSyncCheckBusy(true);
+    setSyncCheckResult(null);
+    try {
+      const ids = candidates.slice(0, 3).map((c) => c.externalProductId);
+      const res = await syncCatalogProductsWithProvider(
+        ids.length > 0 ? ids : ['sample-check-id'],
+        'aliexpress_api'
+      );
+      setSyncCheckResult(`[${res.errorCode}] ${res.errorMessage}`);
+    } finally {
+      setSyncCheckBusy(false);
     }
   };
 
@@ -751,6 +877,7 @@ export function GearAutoDiscoveryWorkspace({
                 [
                   { id: 'all', label: `All (${stats.total})` },
                   { id: 'pending', label: `Pending (${stats.pending})` },
+                  { id: 'needs_attention', label: `Needs Attention (${stats.needsAttention})` },
                   { id: 'approved', label: `Approved (${stats.approved})` },
                   { id: 'published', label: `Published (${stats.published})` },
                   { id: 'rejected', label: `Rejected (${stats.rejected})` },
@@ -845,27 +972,22 @@ export function GearAutoDiscoveryWorkspace({
                     candidate.originalPrice,
                     candidate.currency
                   );
-                  const duplicateCheck = detectDuplicateCandidate(
-                    {
-                      candidateId: candidate.candidateId,
-                      externalProductId: candidate.externalProductId,
-                      productUrl: candidate.productUrl,
-                      affiliateUrl: candidate.affiliateUrl,
-                      title: candidate.title,
-                    },
-                    existingProducts,
-                    candidates
-                  );
+                  const validation =
+                    validationByCandidateId.get(candidate.candidateId) ??
+                    evaluateCandidateCompleteness(
+                      candidate,
+                      existingProducts,
+                      candidates,
+                      config
+                    );
                   const liveDupWarning =
-                    duplicateCheck.duplicateReason || candidate.duplicateWarning;
+                    validation.duplicateStatus.duplicateReason ||
+                    candidate.duplicateWarning;
                   const discoveryCat = getDiscoveryCategoryDefinition(
                     candidate.discoveryCategoryId
                   );
-                  const canPublish =
-                    !candidate.isDemo &&
-                    candidate.reviewStatus !== 'published' &&
-                    (!config.requireApprovalBeforePublish ||
-                      candidate.reviewStatus === 'approved');
+                  const canApprove = validation.isValidForApproval;
+                  const canPublish = validation.isReadyToPublish;
 
                   return (
                     <div
@@ -888,17 +1010,15 @@ export function GearAutoDiscoveryWorkspace({
                                   className="h-5 w-5 text-violet-400"
                                   aria-hidden="true"
                                 />
-                                {candidate.isDemo && (
-                                  <span className="text-[9px] font-bold uppercase text-amber-300">
-                                    Demo
-                                  </span>
-                                )}
+                                <span className="text-[9px] font-semibold uppercase text-slate-400">
+                                  {candidate.isDemo ? 'Demo' : 'No Image'}
+                                </span>
                               </div>
                             )}
                           </div>
 
                           <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2 text-xs">
                               {candidate.isDemo && (
                                 <span className="inline-flex items-center rounded border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-200">
                                   DEMO DATA
@@ -964,14 +1084,62 @@ export function GearAutoDiscoveryWorkspace({
                               </span>
                             </div>
 
-                            {liveDupWarning && (
-                              <p className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-amber-300">
-                                <AlertTriangle
-                                  className="h-3.5 w-3.5 shrink-0"
+                            {/* Phase 2: Invalid Product Blocking Feedback */}
+                            {validation.blockingErrors.length > 0 && (
+                              <div className="mt-2.5 flex items-start gap-2 rounded-md border border-rose-500/30 bg-rose-500/10 p-2.5 text-[11px] text-rose-200">
+                                <AlertCircle
+                                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400"
                                   aria-hidden="true"
                                 />
-                                Duplicate check: {liveDupWarning}
-                              </p>
+                                <div className="min-w-0 flex-1">
+                                  <p className="font-semibold">
+                                    Invalid product data (approval &amp; publish blocked):
+                                  </p>
+                                  <p className="mt-0.5 text-rose-200/90">
+                                    {validation.blockingErrors.join(' · ')}
+                                  </p>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Phase 2: Duplicate Feedback */}
+                            {liveDupWarning && (
+                              <div className="mt-2 flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-200">
+                                <AlertTriangle
+                                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  <strong>Duplicate alert:</strong> {liveDupWarning}
+                                </span>
+                              </div>
+                            )}
+
+                            {/* Phase 2: Incomplete-Data Warnings */}
+                            {validation.incompleteWarnings.length > 0 && (
+                              <div className="mt-2 flex items-start justify-between gap-2 rounded-md border border-white/[0.08] bg-[#10141F] p-2.5 text-[11px] text-slate-300">
+                                <div className="flex min-w-0 items-start gap-2">
+                                  <Info
+                                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300"
+                                    aria-hidden="true"
+                                  />
+                                  <div className="min-w-0">
+                                    <span className="font-semibold text-amber-200">
+                                      Incomplete data:
+                                    </span>{' '}
+                                    <span className="text-slate-300">
+                                      {validation.incompleteWarnings.join(' · ')}
+                                    </span>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => openEditModal(candidate)}
+                                  className="shrink-0 font-semibold text-violet-300 hover:text-violet-200 hover:underline"
+                                >
+                                  Enrich
+                                </button>
+                              </div>
                             )}
 
                             {candidate.reviewStatus === 'rejected' &&
@@ -987,7 +1155,10 @@ export function GearAutoDiscoveryWorkspace({
                         <div className="flex flex-wrap items-center gap-2 lg:w-64 lg:justify-end">
                           <button
                             type="button"
-                            onClick={() => setPreviewCandidate(candidate)}
+                            onClick={() => {
+                              setPreviewAdapterMessage(null);
+                              setPreviewCandidate(candidate);
+                            }}
                             className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/[0.08]"
                           >
                             <Eye className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1001,18 +1172,23 @@ export function GearAutoDiscoveryWorkspace({
                             className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/[0.08] disabled:opacity-50"
                           >
                             <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
-                            Edit
+                            Enrich / Edit
                           </button>
 
                           {candidate.reviewStatus !== 'approved' &&
                             candidate.reviewStatus !== 'published' && (
                               <button
                                 type="button"
-                                disabled={busy}
+                                disabled={busy || !canApprove}
+                                title={
+                                  canApprove
+                                    ? 'Approve candidate'
+                                    : validation.blockingErrors.join(' ')
+                                }
                                 onClick={() =>
                                   void handleStatusChange(candidate, 'approved')
                                 }
-                                className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50"
+                                className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-45"
                               >
                                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
                                 Approve
@@ -1052,14 +1228,9 @@ export function GearAutoDiscoveryWorkspace({
                             type="button"
                             disabled={busy || !canPublish}
                             title={
-                              candidate.isDemo
-                                ? 'Demo candidates cannot be published to the public Gaming Gear page'
-                                : candidate.reviewStatus === 'published'
-                                  ? 'Already published to Gaming Gear'
-                                  : config.requireApprovalBeforePublish &&
-                                      candidate.reviewStatus !== 'approved'
-                                    ? 'Approve candidate first (Approval required before publishing)'
-                                    : 'Publish product to Gaming Gear'
+                              canPublish
+                                ? 'Publish product to Gaming Gear'
+                                : validation.publishBlockReasons.join(' ')
                             }
                             onClick={() => void handlePublishCandidate(candidate)}
                             className="inline-flex min-h-[36px] items-center gap-1 rounded-md bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-500 disabled:cursor-not-allowed disabled:bg-white/[0.06] disabled:text-slate-500"
@@ -1395,7 +1566,7 @@ export function GearAutoDiscoveryWorkspace({
               </p>
 
               <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-                {[demoProviderStatus, aliExpressStatus].map((provider) => (
+                {providerStatuses.map((provider) => (
                   <div
                     key={provider.providerId}
                     className="rounded-lg border border-white/[0.08] bg-[#10141F] p-3.5"
@@ -1421,6 +1592,13 @@ export function GearAutoDiscoveryWorkspace({
                     <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
                       {provider.statusMessage}
                     </p>
+                    {provider.missingRequirements.length > 0 && (
+                      <ul className="mt-2 list-disc space-y-0.5 pl-4 text-[11px] text-amber-200/90">
+                        {provider.missingRequirements.map((req) => (
+                          <li key={req}>{req}</li>
+                        ))}
+                      </ul>
+                    )}
                     <dl className="mt-2.5 grid grid-cols-2 gap-1.5 text-[11px]">
                       <div>
                         <dt className="text-slate-500">Product Discovery</dt>
@@ -1455,6 +1633,28 @@ export function GearAutoDiscoveryWorkspace({
                         </dd>
                       </div>
                     </dl>
+                    {!provider.isDemo && (
+                      <div className="mt-3 border-t border-white/[0.08] pt-2.5">
+                        <button
+                          type="button"
+                          disabled={syncCheckBusy}
+                          onClick={() => void handleTestAliExpressSyncReadiness()}
+                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md border border-white/15 bg-white/[0.04] px-3 py-1 text-[11px] font-semibold text-slate-200 hover:bg-white/[0.08] disabled:opacity-50"
+                        >
+                          {syncCheckBusy ? (
+                            <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <Plug className="h-3 w-3" aria-hidden="true" />
+                          )}
+                          Test Price &amp; Stock Sync Readiness
+                        </button>
+                        {syncCheckResult && (
+                          <p className="mt-2 text-[11px] text-amber-200">
+                            {syncCheckResult}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -1572,9 +1772,20 @@ export function GearAutoDiscoveryWorkspace({
                 previewCandidate.originalPrice,
                 previewCandidate.currency
               );
+              const safeProductUrl = isSafeExternalHttpsUrl(previewCandidate.productUrl)
+                ? previewCandidate.productUrl
+                : '';
               const safeUrl = isSafeExternalHttpsUrl(previewCandidate.affiliateUrl)
                 ? previewCandidate.affiliateUrl
                 : '';
+              const validation =
+                validationByCandidateId.get(previewCandidate.candidateId) ??
+                evaluateCandidateCompleteness(
+                  previewCandidate,
+                  existingProducts,
+                  candidates,
+                  config
+                );
 
               return (
                 <div className="mt-4 space-y-4 text-xs">
@@ -1585,6 +1796,34 @@ export function GearAutoDiscoveryWorkspace({
                         This is sample <strong>DEMO DATA</strong>. It is stored strictly
                         for admin workflow testing and cannot be published publicly.
                       </span>
+                    </div>
+                  )}
+
+                  {(validation.blockingErrors.length > 0 ||
+                    validation.incompleteWarnings.length > 0 ||
+                    validation.duplicateStatus.isDuplicate) && (
+                    <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3.5 space-y-2">
+                      <p className="font-semibold text-white">
+                        Validation &amp; Completeness Summary
+                      </p>
+                      {validation.blockingErrors.length > 0 && (
+                        <p className="text-rose-300">
+                          <strong>Blocking issues:</strong>{' '}
+                          {validation.blockingErrors.join(' · ')}
+                        </p>
+                      )}
+                      {validation.duplicateStatus.isDuplicate && (
+                        <p className="text-amber-300">
+                          <strong>Duplicate check:</strong>{' '}
+                          {validation.duplicateStatus.duplicateReason}
+                        </p>
+                      )}
+                      {validation.incompleteWarnings.length > 0 && (
+                        <p className="text-slate-300">
+                          <strong>Incomplete / missing fields:</strong>{' '}
+                          {validation.incompleteWarnings.join(' · ')}
+                        </p>
+                      )}
                     </div>
                   )}
 
@@ -1633,7 +1872,7 @@ export function GearAutoDiscoveryWorkspace({
                       <dd className="tabular-nums mt-0.5 text-slate-200">
                         {previewCandidate.commissionRate !== null
                           ? `${previewCandidate.commissionRate.toFixed(1)}%`
-                          : 'Unavailable'}
+                          : 'Unavailable (API-derived)'}
                       </dd>
                     </div>
                   </dl>
@@ -1697,22 +1936,82 @@ export function GearAutoDiscoveryWorkspace({
                     )}
                   </div>
 
-                  {safeUrl && (
-                    <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3">
-                      <span className="truncate font-mono text-[11px] text-slate-400">
-                        {safeUrl}
-                      </span>
-                      <a
-                        href={safeUrl}
-                        target="_blank"
-                        rel="sponsored noopener noreferrer"
-                        className="inline-flex shrink-0 items-center gap-1 font-semibold text-violet-300 hover:text-violet-200"
-                      >
-                        Inspect URL
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
+                  <div className="space-y-2 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-400">Product URL:</span>
+                      {safeProductUrl ? (
+                        <a
+                          href={safeProductUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex max-w-[70%] items-center gap-1 truncate font-mono text-[11px] text-slate-200 hover:text-white"
+                        >
+                          <span className="truncate">{safeProductUrl}</span>
+                          <ExternalLink className="h-3 w-3 shrink-0" />
+                        </a>
+                      ) : (
+                        <span className="text-amber-300">Missing or invalid</span>
+                      )}
                     </div>
-                  )}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-400">Affiliate URL:</span>
+                      {safeUrl ? (
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="sponsored noopener noreferrer"
+                          className="inline-flex max-w-[70%] items-center gap-1 truncate font-mono text-[11px] text-violet-300 hover:text-violet-200"
+                        >
+                          <span className="truncate">{safeUrl}</span>
+                          <ExternalLink className="h-3 w-3 shrink-0" />
+                        </a>
+                      ) : (
+                        <span className="text-rose-300">Missing or invalid</span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Provider Adapter Readiness Actions */}
+                  <div className="rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-white">
+                        Provider Adapter Actions
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={previewAdapterBusy}
+                          onClick={() =>
+                            void handleTestProviderDetailEnrichment(previewCandidate)
+                          }
+                          className="min-h-[32px] rounded border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-white/[0.08] disabled:opacity-50"
+                        >
+                          Check Detail Enrichment
+                        </button>
+                        <button
+                          type="button"
+                          disabled={previewAdapterBusy}
+                          onClick={() =>
+                            void handleTestProviderLinkGen(previewCandidate)
+                          }
+                          className="min-h-[32px] rounded border border-white/15 bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-white/[0.08] disabled:opacity-50"
+                        >
+                          Test Affiliate Link Gen
+                        </button>
+                      </div>
+                    </div>
+                    {previewAdapterMessage && (
+                      <p
+                        className={`mt-2 text-[11px] ${
+                          previewAdapterMessage.tone === 'info'
+                            ? 'text-emerald-300'
+                            : 'text-amber-200'
+                        }`}
+                      >
+                        {previewAdapterMessage.text}
+                      </p>
+                    )}
+                  </div>
                 </div>
               );
             })()}
@@ -1720,22 +2019,23 @@ export function GearAutoDiscoveryWorkspace({
         </div>
       )}
 
-      {/* EDIT CANDIDATE MODAL */}
+      {/* MANUAL ENRICHMENT & EDIT CANDIDATE MODAL */}
       {editingCandidate && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Edit Discovery Candidate"
+          aria-label="Enrich and Edit Discovery Candidate"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4"
         >
           <div className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-xl border border-white/15 bg-[#10141F] p-4 shadow-2xl sm:p-6">
             <div className="flex items-start justify-between gap-3 border-b border-white/[0.08] pb-3">
               <div>
                 <h3 className="font-display text-base font-bold text-white sm:text-lg">
-                  Edit Discovery Candidate
+                  Enrich &amp; Edit Discovery Candidate
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-400">
-                  Refine product details before approval. Scores recalculate automatically.
+                  Complete missing details and verify URLs before approval. Relevance and
+                  popularity scores recalculate automatically.
                 </p>
               </div>
               <button
@@ -1757,6 +2057,47 @@ export function GearAutoDiscoveryWorkspace({
                 <span>{editError}</span>
               </div>
             )}
+
+            {/* Read-only API-Derived Metrics Notice */}
+            <div className="mt-3 rounded-lg border border-white/[0.08] bg-[#090B10]/80 p-3 text-[11px]">
+              <p className="font-semibold text-slate-200">
+                API-Derived Metrics (Read-Only)
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-slate-400">
+                <span className="tabular-nums">
+                  Orders:{' '}
+                  <strong className="text-slate-200">
+                    {editingCandidate.ordersCount !== null
+                      ? editingCandidate.ordersCount.toLocaleString('en-US')
+                      : 'Unavailable (Pending API)'}
+                  </strong>
+                </span>
+                <span className="tabular-nums">
+                  Rating:{' '}
+                  <strong className="text-slate-200">
+                    {editingCandidate.rating !== null
+                      ? `${editingCandidate.rating.toFixed(1)} / 5.0`
+                      : 'Unavailable (Pending API)'}
+                  </strong>
+                </span>
+                <span className="tabular-nums">
+                  Reviews:{' '}
+                  <strong className="text-slate-200">
+                    {editingCandidate.reviewCount !== null
+                      ? editingCandidate.reviewCount.toLocaleString('en-US')
+                      : 'Unavailable (Pending API)'}
+                  </strong>
+                </span>
+                <span className="tabular-nums">
+                  Commission:{' '}
+                  <strong className="text-slate-200">
+                    {editingCandidate.commissionRate !== null
+                      ? `${editingCandidate.commissionRate.toFixed(1)}%`
+                      : 'Unavailable (Pending API)'}
+                  </strong>
+                </span>
+              </div>
+            </div>
 
             <form onSubmit={handleEditSubmit} className="mt-4 space-y-3.5">
               <div>
@@ -1781,10 +2122,29 @@ export function GearAutoDiscoveryWorkspace({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label
+                    htmlFor="cand-edit-product-url"
+                    className="block text-xs font-semibold text-slate-200"
+                  >
+                    Source Product URL (HTTPS) *
+                  </label>
+                  <input
+                    id="cand-edit-product-url"
+                    type="url"
+                    required
+                    maxLength={1000}
+                    value={editProductUrl}
+                    onChange={(e) => setEditProductUrl(e.target.value)}
+                    placeholder="https://www.aliexpress.com/item/..."
+                    className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 font-mono text-xs text-slate-100 focus:border-violet-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label
                     htmlFor="cand-edit-url"
                     className="block text-xs font-semibold text-slate-200"
                   >
-                    Affiliate / Product URL (HTTPS) *
+                    Affiliate URL (HTTPS) *
                   </label>
                   <input
                     id="cand-edit-url"
@@ -1793,26 +2153,46 @@ export function GearAutoDiscoveryWorkspace({
                     maxLength={1000}
                     value={editAffiliateUrl}
                     onChange={(e) => setEditAffiliateUrl(e.target.value)}
+                    placeholder="https://..."
                     className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 font-mono text-xs text-slate-100 focus:border-violet-500 focus:outline-none"
                   />
                 </div>
+              </div>
 
-                <div>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                <div className="min-w-0 flex-1">
                   <label
                     htmlFor="cand-edit-img"
                     className="block text-xs font-semibold text-slate-200"
                   >
-                    External Image URL (optional HTTPS)
+                    External Image URL (HTTPS — required before live publish)
                   </label>
                   <input
                     id="cand-edit-img"
                     type="url"
                     maxLength={1000}
                     value={editImageUrl}
-                    onChange={(e) => setEditImageUrl(e.target.value)}
+                    onChange={(e) => {
+                      setEditImageUrl(e.target.value);
+                      setEditImageBroken(false);
+                    }}
                     placeholder="https://..."
                     className="mt-1 h-10 w-full rounded-lg border border-white/10 bg-[#090B10] px-3 font-mono text-xs text-slate-100 focus:border-violet-500 focus:outline-none"
                   />
+                </div>
+
+                <div className="flex h-16 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-[#090B10]">
+                  {isSafeExternalHttpsUrl(editImageUrl) && !editImageBroken ? (
+                    <img
+                      src={editImageUrl.trim()}
+                      alt="Candidate image preview"
+                      referrerPolicy="no-referrer"
+                      onError={() => setEditImageBroken(true)}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <Package className="h-5 w-5 text-slate-600" aria-hidden="true" />
+                  )}
                 </div>
               </div>
 
@@ -1942,7 +2322,7 @@ export function GearAutoDiscoveryWorkspace({
                     htmlFor="cand-edit-curr"
                     className="block text-xs font-semibold text-slate-200"
                   >
-                    Currency
+                    Currency *
                   </label>
                   <select
                     id="cand-edit-curr"
@@ -2013,7 +2393,7 @@ export function GearAutoDiscoveryWorkspace({
                   ) : (
                     <CheckCircle2 className="h-3.5 w-3.5" />
                   )}
-                  Save Candidate Changes
+                  Save Enriched Details
                 </button>
               </div>
             </form>
