@@ -82,7 +82,7 @@ function UserAvatarChip({
         height={28}
         decoding="async"
         onError={() => setImgFailed(true)}
-        className="h-7 w-7 rounded-md border border-white/15 object-cover"
+        className="h-7 w-7 rounded-md border border-white/15 object-cover lg:h-6 lg:w-6 lg:rounded-full"
       />
     );
   }
@@ -90,7 +90,7 @@ function UserAvatarChip({
   return (
     <span
       aria-hidden="true"
-      className="flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-violet-600 to-blue-600 text-xs font-bold text-white"
+      className="flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-violet-600 to-blue-600 text-xs font-bold text-white lg:h-6 lg:w-6 lg:rounded-full lg:bg-none lg:bg-violet-600 lg:text-[11px]"
     >
       {initials}
     </span>
@@ -116,8 +116,10 @@ export function Navbar({
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [notifMenuOpen, setNotifMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement>(null);
   const notifContainerRef = useRef<HTMLDivElement>(null);
+  const moreContainerRef = useRef<HTMLDivElement>(null);
   const mobileSearchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -131,7 +133,7 @@ export function Navbar({
   }, [mobileSearchOpen]);
 
   useEffect(() => {
-    if (!accountMenuOpen && !notifMenuOpen) return;
+    if (!accountMenuOpen && !notifMenuOpen && !moreMenuOpen) return;
     const handleOutsideClick = (e: MouseEvent) => {
       if (
         menuContainerRef.current &&
@@ -145,11 +147,18 @@ export function Navbar({
       ) {
         setNotifMenuOpen(false);
       }
+      if (
+        moreContainerRef.current &&
+        !moreContainerRef.current.contains(e.target as Node)
+      ) {
+        setMoreMenuOpen(false);
+      }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setAccountMenuOpen(false);
         setNotifMenuOpen(false);
+        setMoreMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutsideClick);
@@ -158,7 +167,7 @@ export function Navbar({
       document.removeEventListener('mousedown', handleOutsideClick);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [accountMenuOpen, notifMenuOpen]);
+  }, [accountMenuOpen, notifMenuOpen, moreMenuOpen]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -173,11 +182,13 @@ export function Navbar({
     setMobileSearchOpen(false);
     setAccountMenuOpen(false);
     setNotifMenuOpen(false);
+    setMoreMenuOpen(false);
   };
 
   const handleSignOut = async () => {
     setAccountMenuOpen(false);
     setNotifMenuOpen(false);
+    setMoreMenuOpen(false);
     setMobileOpen(false);
     await signOut();
     onNavigate({ page: 'home' });
@@ -187,92 +198,213 @@ export function Navbar({
     profile?.displayName || profile?.username || user?.displayName || 'Account';
   const avatarUrl = profile?.photoURL || user?.photoURL || '';
 
-  return (
-    <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#090B10]/95 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3.5 sm:h-16 sm:gap-3 sm:px-6 lg:gap-3 lg:px-8 xl:gap-5">
-        {/* Zone 1: Single-line brand wordmark */}
-        <a
-          href="/"
-          onClick={(e) => {
-            e.preventDefault();
-            handleNavClick({ page: 'home' });
-          }}
-          className="flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap rounded-md py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 sm:min-h-[44px] sm:gap-2.5"
-        >
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-violet-600 to-blue-600 text-white sm:h-8 sm:w-8">
-            <Tv className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <span className="font-display text-base font-bold tracking-tight text-white sm:text-lg">
-            StreamWorld
-          </span>
-        </a>
+  const desktopMainItems = NAV_ITEMS.filter((item) => item.label !== 'Gaming Gear');
+  const primaryLgItems = desktopMainItems.filter(
+    (item) => item.label !== 'Community' && item.label !== 'Explore'
+  );
+  const secondaryLgItems = desktopMainItems.filter(
+    (item) => item.label === 'Community' || item.label === 'Explore'
+  );
+  const gamingGearItem = NAV_ITEMS.find((item) => item.label === 'Gaming Gear');
+  const isSecondaryLgActive = secondaryLgItems.some((item) =>
+    item.matchPages.includes(currentRoute.page)
+  );
+  const isGamingGearActive = gamingGearItem
+    ? gamingGearItem.matchPages.includes(currentRoute.page)
+    : false;
 
-        {/* Zone 2: Concise single-line navigation links */}
-        <nav
-          aria-label="Primary Navigation"
-          className="hidden items-center gap-3 lg:flex xl:gap-5"
-        >
-          {NAV_ITEMS.map((item) => {
-            const isActive = item.matchPages.includes(currentRoute.page);
-            if (item.featured) {
-              return (
-                <a
-                  key={item.label}
-                  href={routeToPath(item.route)}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleNavClick(item.route);
+  return (
+    <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#090B10]/95 backdrop-blur-md lg:bg-[#090B10]/90 lg:backdrop-blur-xl">
+      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3.5 sm:h-16 sm:gap-3 sm:px-6 lg:h-[68px] lg:gap-4 lg:px-6 xl:gap-8 xl:px-8">
+        {/* Group 1: Logo + Main Menu */}
+        <div className="flex min-w-0 items-center lg:gap-3 xl:gap-7">
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              handleNavClick({ page: 'home' });
+            }}
+            className="flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap rounded-md py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 sm:min-h-[44px] sm:gap-2.5"
+          >
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-violet-600 to-blue-600 text-white sm:h-8 sm:w-8 lg:ring-1 lg:ring-white/15">
+              <Tv className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="font-display text-base font-bold tracking-tight text-white sm:text-lg">
+              StreamWorld
+            </span>
+          </a>
+
+          <nav
+            aria-label="Primary Navigation"
+            className="hidden items-center lg:flex"
+          >
+            {/* Compact Desktop (1024px–1279px): primary menu links + More dropdown */}
+            <div className="flex items-center gap-0.5 xl:hidden">
+              {primaryLgItems.map((item) => {
+                const isActive = item.matchPages.includes(currentRoute.page);
+                return (
+                  <a
+                    key={item.label}
+                    href={routeToPath(item.route)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleNavClick(item.route);
+                    }}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`relative shrink-0 whitespace-nowrap rounded-lg px-1.5 py-2 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${
+                      isActive
+                        ? 'bg-white/[0.06] text-white'
+                        : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-100'
+                    }`}
+                  >
+                    {item.label}
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-1.5 bottom-0.5 h-[2px] rounded-full bg-violet-400"
+                      />
+                    )}
+                  </a>
+                );
+              })}
+
+              <div ref={moreContainerRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreMenuOpen((prev) => !prev);
+                    setAccountMenuOpen(false);
+                    setNotifMenuOpen(false);
                   }}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[13px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 xl:px-3 xl:text-sm ${
-                    isActive
-                      ? 'border-violet-400/70 bg-violet-600/25 text-white'
-                      : 'border-violet-500/35 bg-violet-500/10 text-violet-100 hover:border-violet-400/55 hover:bg-violet-500/20 hover:text-white'
+                  aria-expanded={moreMenuOpen}
+                  aria-haspopup="menu"
+                  className={`relative inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-1.5 py-2 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${
+                    isSecondaryLgActive || moreMenuOpen
+                      ? 'bg-white/[0.06] text-white'
+                      : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-100'
                   }`}
                 >
-                  <ShoppingBag
-                    className={`h-3.5 w-3.5 shrink-0 ${
-                      isActive ? 'text-violet-200' : 'text-violet-300'
+                  <span>More</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-150 ${
+                      moreMenuOpen ? 'rotate-180 text-white' : ''
                     }`}
                     aria-hidden="true"
                   />
-                  <span>{item.label}</span>
-                </a>
-              );
-            }
-            return (
+                  {isSecondaryLgActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-1.5 bottom-0.5 h-[2px] rounded-full bg-violet-400"
+                    />
+                  )}
+                </button>
+
+                {moreMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Additional navigation"
+                    className="absolute right-0 mt-2 w-44 rounded-xl border border-white/10 bg-[#10141F]/95 p-1.5 shadow-2xl backdrop-blur-xl"
+                  >
+                    {secondaryLgItems.map((item) => {
+                      const isActive = item.matchPages.includes(currentRoute.page);
+                      return (
+                        <a
+                          key={item.label}
+                          role="menuitem"
+                          href={routeToPath(item.route)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            handleNavClick(item.route);
+                          }}
+                          aria-current={isActive ? 'page' : undefined}
+                          className={`flex min-h-[36px] items-center justify-between rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
+                            isActive
+                              ? 'bg-violet-500/15 text-white'
+                              : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                          }`}
+                        >
+                          <span>{item.label}</span>
+                          {isActive && (
+                            <span className="h-1.5 w-1.5 rounded-full bg-violet-400" aria-hidden="true" />
+                          )}
+                        </a>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Full Desktop (1280px+): all 6 main navigation links */}
+            <div className="hidden items-center gap-0.5 xl:flex">
+              {desktopMainItems.map((item) => {
+                const isActive = item.matchPages.includes(currentRoute.page);
+                return (
+                  <a
+                    key={item.label}
+                    href={routeToPath(item.route)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleNavClick(item.route);
+                    }}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`relative shrink-0 whitespace-nowrap rounded-lg px-2 py-2 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${
+                      isActive
+                        ? 'bg-white/[0.06] text-white'
+                        : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-100'
+                    }`}
+                  >
+                    {item.label}
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-2 bottom-0.5 h-[2px] rounded-full bg-violet-400"
+                      />
+                    )}
+                  </a>
+                );
+              })}
+            </div>
+
+            {/* Highlighted Animated Gaming Gear in Main Menu (with breathing space) */}
+            {gamingGearItem && (
               <a
-                key={item.label}
-                href={routeToPath(item.route)}
+                href={routeToPath(gamingGearItem.route)}
                 onClick={(e) => {
                   e.preventDefault();
-                  handleNavClick(item.route);
+                  handleNavClick(gamingGearItem.route);
                 }}
-                aria-current={isActive ? 'page' : undefined}
-                className={`relative shrink-0 whitespace-nowrap py-1.5 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 xl:text-sm ${
-                  isActive ? 'text-white' : 'text-slate-400 hover:text-slate-100'
-                }`}
+                aria-current={isGamingGearActive ? 'page' : undefined}
+                className="sw-gaming-btn group ml-2 inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-lg text-[13px] font-semibold transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 xl:ml-3.5 xl:h-9"
               >
-                {item.label}
-                {isActive && (
-                  <span
+                <span
+                  className={`relative z-10 flex h-full w-full items-center gap-1.5 rounded-[6.5px] px-2.5 transition-colors duration-150 xl:px-3 ${
+                    isGamingGearActive
+                      ? 'bg-[#171936]/95 text-white'
+                      : 'bg-[#0E1322]/95 text-slate-100 group-hover:bg-[#141A31]/95 group-hover:text-white'
+                  }`}
+                >
+                  <ShoppingBag
+                    className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 group-hover:scale-110 group-hover:-rotate-6 ${
+                      isGamingGearActive ? 'text-cyan-300' : 'text-violet-300 group-hover:text-cyan-300'
+                    }`}
                     aria-hidden="true"
-                    className="absolute right-0 bottom-0 left-0 h-0.5 rounded-full bg-gradient-to-r from-violet-500 to-blue-500"
                   />
-                )}
+                  <span>{gamingGearItem.label}</span>
+                </span>
               </a>
-            );
-          })}
-        </nav>
+            )}
+          </nav>
+        </div>
 
-        {/* Zone 3: Search bar + Account Controls + Mobile drawer toggle */}
-        <div className="flex items-center justify-end gap-2 lg:flex-initial">
+        {/* Right: Search + Notifications + User Profile */}
+        <div className="flex shrink-0 items-center justify-end gap-2 lg:gap-2.5">
           <form
             onSubmit={handleSubmit}
-            className="relative hidden sm:block sm:w-48 md:w-52 lg:w-36 xl:w-56"
+            className="relative hidden sm:block sm:w-48 md:w-52 lg:w-36 xl:w-48"
           >
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400 lg:left-3.5 lg:h-3.5 lg:w-3.5"
               aria-hidden="true"
             />
             <input
@@ -286,7 +418,7 @@ export function Navbar({
               }}
               placeholder="Search games, streams..."
               aria-label="Search games, streams, or creators"
-              className="h-10 w-full rounded-lg border border-white/10 bg-[#111624] pr-3 pl-9 text-sm text-slate-100 placeholder:text-slate-500 transition-colors duration-150 focus:border-violet-500 focus:outline-none"
+              className="h-10 w-full rounded-lg border border-white/10 bg-[#111624] pr-3 pl-9 text-sm text-slate-100 placeholder:text-slate-500 transition-colors duration-150 focus:border-violet-500 focus:outline-none lg:h-9 lg:rounded-full lg:bg-[#111624]/90 lg:pr-3.5 lg:pl-9 lg:text-[13px] lg:hover:border-white/15 lg:focus:border-violet-400/60 lg:focus:bg-[#141A2B]"
             />
           </form>
 
@@ -317,6 +449,7 @@ export function Navbar({
                 onClick={() => {
                   setNotifMenuOpen((prev) => !prev);
                   setAccountMenuOpen(false);
+                  setMoreMenuOpen(false);
                   setMobileOpen(false);
                   setMobileSearchOpen(false);
                 }}
@@ -327,7 +460,7 @@ export function Navbar({
                 }
                 aria-expanded={notifMenuOpen}
                 aria-haspopup="menu"
-                className="relative flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-[#111624] text-slate-200 transition-colors hover:border-white/20 hover:bg-[#171E30] hover:text-white"
+                className="relative flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-[#111624] text-slate-200 transition-colors hover:border-white/20 hover:bg-[#171E30] hover:text-white lg:h-9 lg:w-9 lg:rounded-full lg:bg-[#111624]/90"
               >
                 <Bell className="h-4 w-4" aria-hidden="true" />
                 {unreadCount > 0 && (
@@ -435,7 +568,7 @@ export function Navbar({
             {authLoading ? (
               <div
                 aria-hidden="true"
-                className="h-10 w-28 animate-pulse rounded-lg border border-white/[0.06] bg-[#111624]"
+                className="h-10 w-28 animate-pulse rounded-lg border border-white/[0.06] bg-[#111624] lg:h-9 lg:rounded-full"
               />
             ) : user ? (
               <div ref={menuContainerRef} className="relative">
@@ -444,15 +577,16 @@ export function Navbar({
                   onClick={() => {
                     setAccountMenuOpen((prev) => !prev);
                     setNotifMenuOpen(false);
+                    setMoreMenuOpen(false);
                   }}
                   aria-expanded={accountMenuOpen}
                   aria-haspopup="menu"
-                  className="flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-[#111624] px-2.5 text-sm font-medium text-slate-100 transition-colors hover:border-white/20 hover:bg-[#171E30]"
+                  className="flex h-10 items-center gap-2 rounded-lg border border-white/10 bg-[#111624] px-2.5 text-sm font-medium text-slate-100 transition-colors hover:border-white/20 hover:bg-[#171E30] lg:h-9 lg:rounded-full lg:bg-[#111624]/90 lg:pr-3 lg:pl-1.5 lg:text-[13px]"
                 >
                   <UserAvatarChip photoURL={avatarUrl} name={displayName} />
-                  <span className="max-w-[84px] truncate xl:max-w-[115px]">{displayName}</span>
+                  <span className="max-w-[84px] truncate lg:max-w-[76px] xl:max-w-[96px]">{displayName}</span>
                   <ChevronDown
-                    className={`h-4 w-4 text-slate-400 transition-transform ${
+                    className={`h-4 w-4 shrink-0 text-slate-400 transition-transform lg:h-3.5 lg:w-3.5 ${
                       accountMenuOpen ? 'rotate-180' : ''
                     }`}
                     aria-hidden="true"
@@ -567,7 +701,7 @@ export function Navbar({
                     e.preventDefault();
                     handleNavClick({ page: 'login' });
                   }}
-                  className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-lg border border-white/10 bg-[#111624] px-3 text-xs font-semibold text-slate-200 transition-colors hover:bg-[#192033] hover:text-white xl:px-3.5"
+                  className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-lg border border-white/10 bg-[#111624] px-3 text-xs font-semibold text-slate-200 transition-colors hover:bg-[#192033] hover:text-white lg:h-9 lg:rounded-full lg:bg-[#111624]/90 lg:px-3.5 lg:hover:border-white/20"
                 >
                   Login
                 </a>
@@ -577,7 +711,7 @@ export function Navbar({
                     e.preventDefault();
                     handleNavClick({ page: 'signup' });
                   }}
-                  className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-3 text-xs font-semibold text-white transition-opacity hover:opacity-95 xl:px-3.5"
+                  className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-3 text-xs font-semibold text-white transition-opacity hover:opacity-95 lg:h-9 lg:rounded-full lg:bg-none lg:bg-violet-600 lg:px-4 lg:transition-colors lg:hover:bg-violet-500 lg:hover:opacity-100"
                 >
                   Sign Up
                 </a>
