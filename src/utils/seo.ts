@@ -1,3 +1,7 @@
+import {
+  GAMING_GEAR_FAQS,
+  type GamingGearFaqItem,
+} from '../data/gamingGearFaqs';
 import { APP_CONFIG } from '../services/config';
 import { discoveryService } from '../services/youtubeService';
 import type {
@@ -10,6 +14,8 @@ import type {
   VideoRecord,
 } from '../types';
 import { routeToPath } from './routes';
+
+export { GAMING_GEAR_FAQS, type GamingGearFaqItem };
 
 export interface SeoMetadata {
   title: string;
@@ -25,6 +31,7 @@ export interface SeoMetadata {
 
 export interface WatchSeoContext {
   streamId: string;
+  loading?: boolean;
   liveStream?: LiveStreamRecord | null;
   video?: VideoRecord | null;
   catalogTitle?: string;
@@ -58,54 +65,6 @@ export interface AffiliateSeoContext {
   products?: AffiliateProductItem[];
   loaded?: boolean;
 }
-
-export interface GamingGearFaqItem {
-  question: string;
-  answer: string;
-}
-
-export const GAMING_GEAR_FAQS: readonly GamingGearFaqItem[] = [
-  {
-    question: 'What is Gaming Gear?',
-    answer:
-      'Explore gaming accessories and equipment selected for gamers, including controllers, keyboards, mice, headsets and more.',
-  },
-  {
-    question: 'What types of gaming products can I find?',
-    answer:
-      'You can discover gaming accessories, PC gaming gear, console accessories, controllers, headsets, keyboards, mice and other gaming-related products.',
-  },
-  {
-    question: 'How can I view a product?',
-    answer:
-      'Select any product to view its available details, images and product information.',
-  },
-  {
-    question: 'How can I buy a product?',
-    answer:
-      "Open the product link to visit the seller's website, where you can check purchasing options and complete your order.",
-  },
-  {
-    question: 'Are product prices always accurate?',
-    answer:
-      "Prices and availability may change. Always check the latest information on the seller's website before purchasing.",
-  },
-  {
-    question: 'Can I find products for PC and console gaming?',
-    answer:
-      'Yes, Gaming Gear may include accessories for PC, PlayStation, Xbox and other gaming platforms, depending on product availability.',
-  },
-  {
-    question: 'What should I check before buying?',
-    answer:
-      'Check product specifications, compatibility, seller information, shipping details and return policies before placing an order.',
-  },
-  {
-    question: 'What if a product is unavailable?',
-    answer:
-      "If a product is unavailable, check the seller's website for updated stock information or alternative options.",
-  },
-] as const;
 
 export interface SeoContext {
   watch?: WatchSeoContext;
@@ -144,13 +103,57 @@ function truncateSeoText(text: string, maxLength = 160): string {
   return `${(lastSpace > cutoff ? sliced.slice(0, lastSpace) : sliced).trim()}…`;
 }
 
+function buildGameSeoTitle(gameName: string): string {
+  const full = `${gameName} Live Streams, Videos & Reviews | StreamWorld`;
+  if (full.length <= 60) {
+    return full;
+  }
+  const medium = `${gameName} Streams, Videos & Reviews | StreamWorld`;
+  if (medium.length <= 60) {
+    return medium;
+  }
+  const compact = `${gameName} Streams & Videos | StreamWorld`;
+  if (compact.length <= 60) {
+    return compact;
+  }
+  return `${truncateSeoText(gameName, 29)} Streams & Videos | StreamWorld`;
+}
+
+function buildCollectionPageSchema(params: {
+  origin: string;
+  canonicalUrl: string;
+  name: string;
+  description: string;
+  breadcrumbId: string;
+  mainEntityId?: string;
+}): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    '@id': `${params.canonicalUrl}#webpage`,
+    name: params.name,
+    description: params.description,
+    url: params.canonicalUrl,
+    inLanguage: 'en-US',
+    isPartOf: {
+      '@type': 'WebSite',
+      name: 'StreamWorld',
+      url: buildAbsoluteUrl(params.origin, '/'),
+    },
+    breadcrumb: { '@id': params.breadcrumbId },
+    ...(params.mainEntityId ? { mainEntity: { '@id': params.mainEntityId } } : {}),
+  };
+}
+
 function buildBreadcrumbSchema(
   origin: string,
-  items: Array<{ name: string; path: string }>
+  items: Array<{ name: string; path: string }>,
+  id?: string
 ): Record<string, unknown> {
   return {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
+    ...(id ? { '@id': id } : {}),
     itemListElement: items.map((item, idx) => ({
       '@type': 'ListItem',
       position: idx + 1,
@@ -216,9 +219,9 @@ export function buildSeoMetadata(
   switch (route.page) {
     case 'home':
       return {
-        title: 'StreamWorld — Live Gaming Streams, Videos & Games',
+        title: 'StreamWorld — Live Gaming Streams, Videos & Game Hubs',
         description:
-          'Watch live gaming streams, trending gaming videos, 40 popular game hubs, community discussions, and gaming gear worldwide on StreamWorld.',
+          'Watch live gaming streams, trending gaming videos, 40 popular game hubs, creator communities, and curated gaming gear worldwide on StreamWorld.',
         canonicalUrl,
         ogType: 'website',
         ogLocale: 'en_US',
@@ -227,60 +230,122 @@ export function buildSeoMetadata(
         structuredData: [websiteSchema, organizationSchema],
       };
 
-    case 'live':
+    case 'live': {
+      const pageTitle = 'Live Gaming Streams & Esports Broadcasts | StreamWorld';
+      const pageDescription =
+        'Watch active gaming livestreams and esports broadcasts across VALORANT, Minecraft, GTA V, PUBG Mobile, Fortnite, and more from global creators.';
+      const breadcrumbId = `${canonicalUrl}#breadcrumb`;
       return {
-        title: 'Live Gaming Streams & Esports Broadcasts | StreamWorld',
-        description:
-          'Watch active gaming livestreams and esports broadcasts across VALORANT, Minecraft, GTA V, PUBG Mobile, Fortnite, and more from global creators.',
+        title: pageTitle,
+        description: pageDescription,
         canonicalUrl,
         ogType: 'website',
         ogLocale: 'en_US',
         ogImage: defaultOgImage,
         ogImageAlt: defaultOgImageAlt,
         structuredData: [
-          buildBreadcrumbSchema(origin, [
-            { name: 'Home', path: '/' },
-            { name: 'Live Streams', path: '/live' },
-          ]),
+          buildCollectionPageSchema({
+            origin,
+            canonicalUrl,
+            name: pageTitle,
+            description: pageDescription,
+            breadcrumbId,
+          }),
+          buildBreadcrumbSchema(
+            origin,
+            [
+              { name: 'Home', path: '/' },
+              { name: 'Live Streams', path: '/live' },
+            ],
+            breadcrumbId
+          ),
         ],
       };
+    }
 
     case 'videos':
-    case 'trending':
+    case 'trending': {
+      const videosCanonical = buildAbsoluteUrl(origin, '/videos');
+      const pageTitle = 'Trending Gaming Videos & Stream Replays | StreamWorld';
+      const pageDescription =
+        'Watch recent gaming videos, archived livestream replays, esports highlights, and creator gameplay guides across top PC, console, and mobile games.';
+      const breadcrumbId = `${videosCanonical}#breadcrumb`;
       return {
-        title: 'Trending Gaming Videos & Stream Replays | StreamWorld',
-        description:
-          'Watch recent gaming videos, archived livestream replays, esports highlights, and gameplay guides across PC, console, and mobile titles.',
-        canonicalUrl: buildAbsoluteUrl(origin, '/videos'),
+        title: pageTitle,
+        description: pageDescription,
+        canonicalUrl: videosCanonical,
         ogType: 'website',
         ogLocale: 'en_US',
         ogImage: defaultOgImage,
         ogImageAlt: defaultOgImageAlt,
         structuredData: [
-          buildBreadcrumbSchema(origin, [
-            { name: 'Home', path: '/' },
-            { name: 'Videos', path: '/videos' },
-          ]),
+          buildCollectionPageSchema({
+            origin,
+            canonicalUrl: videosCanonical,
+            name: pageTitle,
+            description: pageDescription,
+            breadcrumbId,
+          }),
+          buildBreadcrumbSchema(
+            origin,
+            [
+              { name: 'Home', path: '/' },
+              { name: 'Videos', path: '/videos' },
+            ],
+            breadcrumbId
+          ),
         ],
       };
+    }
 
-    case 'games':
+    case 'games': {
+      const pageTitle = '40 Popular Global Games & Game Categories | StreamWorld';
+      const pageDescription =
+        'Browse 40 popular PC, console, and mobile game hubs across FPS, Battle Royale, MOBA, RPG, Survival, and Sports & Racing genres on StreamWorld.';
+      const breadcrumbId = `${canonicalUrl}#breadcrumb`;
+      const itemListId = `${canonicalUrl}#itemlist`;
+      const allGames = discoveryService.getAllGames();
       return {
-        title: '40 Popular Global Games & Categories | StreamWorld',
-        description:
-          'Browse 40 popular PC, console, and mobile game hubs across FPS, Battle Royale, MOBA, RPG, Survival, and Sports & Racing on StreamWorld.',
+        title: pageTitle,
+        description: pageDescription,
         canonicalUrl,
         ogType: 'website',
         ogLocale: 'en_US',
         ogImage: defaultOgImage,
         ogImageAlt: defaultOgImageAlt,
         structuredData: [
-          buildBreadcrumbSchema(origin, [
-            { name: 'Home', path: '/' },
-            { name: 'Games', path: '/games' },
-          ]),
+          buildCollectionPageSchema({
+            origin,
+            canonicalUrl,
+            name: pageTitle,
+            description: pageDescription,
+            breadcrumbId,
+            mainEntityId: itemListId,
+          }),
+          buildBreadcrumbSchema(
+            origin,
+            [
+              { name: 'Home', path: '/' },
+              { name: 'Games', path: '/games' },
+            ],
+            breadcrumbId
+          ),
+          {
+            '@context': 'https://schema.org',
+            '@type': 'ItemList',
+            '@id': itemListId,
+            name: '40 Popular Global Games on StreamWorld',
+            numberOfItems: allGames.length,
+            itemListElement: allGames.map((game, index) => ({
+              '@type': 'ListItem',
+              position: index + 1,
+              name: game.name,
+              url: buildAbsoluteUrl(origin, `/games/${game.slug}`),
+            })),
+          },
         ],
       };
+    }
 
     case 'game': {
       const game = discoveryService.getGameBySlug(route.slug);
@@ -333,7 +398,7 @@ export function buildSeoMetadata(
       }
 
       return {
-        title: `${game.name} Live Streams, Videos & Reviews | StreamWorld`,
+        title: buildGameSeoTitle(game.name),
         description,
         canonicalUrl,
         ogType: 'website',
@@ -351,23 +416,54 @@ export function buildSeoMetadata(
       };
     }
 
-    case 'countries':
+    case 'countries': {
+      const pageTitle = 'Global Gaming Countries & Regional Scenes | StreamWorld';
+      const pageDescription =
+        'Explore international gaming communities, local broadcast languages, and regional creator hubs across North America, Asia, Europe, and Latin America.';
+      const breadcrumbId = `${canonicalUrl}#breadcrumb`;
+      const itemListId = `${canonicalUrl}#itemlist`;
+      const allCountries = discoveryService.getAllCountries();
       return {
-        title: 'Gaming Countries & Regional Scenes | StreamWorld',
-        description:
-          'Explore international gaming communities, local broadcast languages, and regional creator hubs across North America, Asia, Europe, and Latin America.',
+        title: pageTitle,
+        description: pageDescription,
         canonicalUrl,
         ogType: 'website',
         ogLocale: 'en_US',
         ogImage: defaultOgImage,
         ogImageAlt: defaultOgImageAlt,
         structuredData: [
-          buildBreadcrumbSchema(origin, [
-            { name: 'Home', path: '/' },
-            { name: 'Countries', path: '/countries' },
-          ]),
+          buildCollectionPageSchema({
+            origin,
+            canonicalUrl,
+            name: pageTitle,
+            description: pageDescription,
+            breadcrumbId,
+            mainEntityId: itemListId,
+          }),
+          buildBreadcrumbSchema(
+            origin,
+            [
+              { name: 'Home', path: '/' },
+              { name: 'Countries', path: '/countries' },
+            ],
+            breadcrumbId
+          ),
+          {
+            '@context': 'https://schema.org',
+            '@type': 'ItemList',
+            '@id': itemListId,
+            name: 'Gaming Countries & Regions on StreamWorld',
+            numberOfItems: allCountries.length,
+            itemListElement: allCountries.map((country, index) => ({
+              '@type': 'ListItem',
+              position: index + 1,
+              name: `${country.name} (${country.primaryLanguage})`,
+              url: buildAbsoluteUrl(origin, `/country/${country.code}`),
+            })),
+          },
         ],
       };
+    }
 
     case 'country': {
       const country = discoveryService.getCountryByCode(route.code);
@@ -385,7 +481,7 @@ export function buildSeoMetadata(
       return {
         title: `Gaming in ${country.name} — Streams & Creators | StreamWorld`,
         description: truncateSeoText(
-          `Discover ${country.primaryLanguage} gaming streams, regional esports highlights, and featured creators from ${country.name} on StreamWorld.`,
+          `Discover ${country.primaryLanguage} gaming streams, regional esports highlights, and featured creators from ${country.name} (${country.region}) on StreamWorld. ${country.description}`,
           160
         ),
         canonicalUrl,
@@ -403,41 +499,91 @@ export function buildSeoMetadata(
       };
     }
 
-    case 'creators':
+    case 'creators': {
+      const pageTitle = 'Global Gaming Creators & Streamers Hub | StreamWorld';
+      const pageDescription =
+        'Discover gaming creators worldwide streaming competitive shooters, battle royales, survival sandboxes, and MOBAs across languages on StreamWorld.';
+      const breadcrumbId = `${canonicalUrl}#breadcrumb`;
+      const itemListId = `${canonicalUrl}#itemlist`;
+      const allCreators = discoveryService.getAllCreators();
       return {
-        title: 'Global Gaming Creators Directory | StreamWorld',
-        description:
-          'Discover gaming creators worldwide streaming competitive FPS, battle royales, survival sandboxes, and MOBAs across languages on StreamWorld.',
+        title: pageTitle,
+        description: pageDescription,
         canonicalUrl,
         ogType: 'website',
         ogLocale: 'en_US',
         ogImage: defaultOgImage,
         ogImageAlt: defaultOgImageAlt,
         structuredData: [
-          buildBreadcrumbSchema(origin, [
-            { name: 'Home', path: '/' },
-            { name: 'Creators', path: '/creators' },
-          ]),
+          buildCollectionPageSchema({
+            origin,
+            canonicalUrl,
+            name: pageTitle,
+            description: pageDescription,
+            breadcrumbId,
+            mainEntityId: itemListId,
+          }),
+          buildBreadcrumbSchema(
+            origin,
+            [
+              { name: 'Home', path: '/' },
+              { name: 'Creators', path: '/creators' },
+            ],
+            breadcrumbId
+          ),
+          {
+            '@context': 'https://schema.org',
+            '@type': 'ItemList',
+            '@id': itemListId,
+            name: 'Featured Gaming Creators on StreamWorld',
+            numberOfItems: allCreators.length,
+            itemListElement: allCreators.map((creator, index) => ({
+              '@type': 'ListItem',
+              position: index + 1,
+              item: {
+                '@type': 'Person',
+                name: creator.name,
+                alternateName: creator.handle,
+                description: creator.bio,
+              },
+            })),
+          },
         ],
       };
+    }
 
-    case 'explore':
+    case 'explore': {
+      const pageTitle = 'Explore Global Gaming, Countries & Creators | StreamWorld';
+      const pageDescription =
+        'Filter global gaming broadcasts, browse regional gaming scenes by language, and discover featured creators worldwide on StreamWorld Explore.';
+      const breadcrumbId = `${canonicalUrl}#breadcrumb`;
       return {
-        title: 'Explore Global Gaming, Countries & Creators | StreamWorld',
-        description:
-          'Filter global gaming broadcasts, browse regional gaming scenes by language, and discover featured creators worldwide on StreamWorld.',
+        title: pageTitle,
+        description: pageDescription,
         canonicalUrl,
         ogType: 'website',
         ogLocale: 'en_US',
         ogImage: defaultOgImage,
         ogImageAlt: defaultOgImageAlt,
         structuredData: [
-          buildBreadcrumbSchema(origin, [
-            { name: 'Home', path: '/' },
-            { name: 'Explore', path: '/explore' },
-          ]),
+          buildCollectionPageSchema({
+            origin,
+            canonicalUrl,
+            name: pageTitle,
+            description: pageDescription,
+            breadcrumbId,
+          }),
+          buildBreadcrumbSchema(
+            origin,
+            [
+              { name: 'Home', path: '/' },
+              { name: 'Explore', path: '/explore' },
+            ],
+            breadcrumbId
+          ),
         ],
       };
+    }
 
     case 'watch': {
       const watchContext = ctx.watch;
@@ -451,6 +597,31 @@ export function buildSeoMetadata(
           ogLocale: 'en_US',
           noindex: true,
           structuredData: [],
+        };
+      }
+
+      const hasResolvedEntity = Boolean(
+        watchContext?.video ||
+          watchContext?.liveStream ||
+          watchContext?.catalogTitle
+      );
+      if (watchContext?.loading && !hasResolvedEntity) {
+        return {
+          title: 'Watch Gaming Stream & Video | StreamWorld',
+          description:
+            'Watch live gaming broadcasts, completed stream replays, and creator highlights across 40 popular titles from global communities on StreamWorld.',
+          canonicalUrl,
+          ogType: 'video.other',
+          ogLocale: 'en_US',
+          ogImage: defaultOgImage,
+          ogImageAlt: defaultOgImageAlt,
+          structuredData: [
+            buildBreadcrumbSchema(origin, [
+              { name: 'Home', path: '/' },
+              { name: 'Videos', path: '/videos' },
+              { name: 'Watch Stream', path },
+            ]),
+          ],
         };
       }
 
@@ -527,7 +698,7 @@ export function buildSeoMetadata(
       }
 
       return {
-        title: `${truncateSeoText(title, 52)} | StreamWorld`,
+        title: `${truncateSeoText(title, 46)} | StreamWorld`,
         description: truncateSeoText(fullDescription, 160),
         canonicalUrl,
         ogType: 'video.other',
@@ -569,9 +740,9 @@ export function buildSeoMetadata(
 
     case 'contact':
       return {
-        title: 'Contact StreamWorld — Community & Creator Inquiries',
+        title: 'Contact StreamWorld — Community & Creator Support',
         description:
-          'Contact StreamWorld for creator directory inquiries, game hub suggestions, community feedback, and platform support.',
+          'Contact StreamWorld for creator directory inquiries, game hub suggestions, community feedback, partnership requests, and platform support online.',
         canonicalUrl,
         ogType: 'website',
         ogLocale: 'en_US',
@@ -587,9 +758,9 @@ export function buildSeoMetadata(
 
     case 'privacy':
       return {
-        title: 'Privacy Policy | StreamWorld',
+        title: 'Privacy Policy — Account & Data Notice | StreamWorld',
         description:
-          'Read the StreamWorld Privacy Policy covering account preferences, public profiles, community discussions, and embedded video playback.',
+          'Read the StreamWorld Privacy Policy covering account preferences, public gamer profiles, community discussions, cookies, and embedded video playback.',
         canonicalUrl,
         ogType: 'website',
         ogLocale: 'en_US',
@@ -605,9 +776,9 @@ export function buildSeoMetadata(
 
     case 'terms':
       return {
-        title: 'Terms of Service | StreamWorld',
+        title: 'Terms of Service — Platform Guidelines | StreamWorld',
         description:
-          'Review the StreamWorld Terms of Service governing public gaming stream discovery, user-generated discussions, and creator attribution.',
+          'Review the StreamWorld Terms of Service governing public gaming stream discovery, user-generated discussions, creator attribution, and site usage.',
         canonicalUrl,
         ogType: 'website',
         ogLocale: 'en_US',
@@ -806,23 +977,38 @@ export function buildSeoMetadata(
       };
     }
 
-    case 'community':
+    case 'community': {
+      const pageTitle = 'Gaming Community Hub — Discussions & Reviews | StreamWorld';
+      const pageDescription =
+        'Join PC, console, and mobile gaming discussions, esports threads, gameplay guides, setups, and player reviews on the StreamWorld Community Hub.';
+      const breadcrumbId = `${canonicalUrl}#breadcrumb`;
       return {
-        title: 'Gaming Community Hub — Discussions & Reviews | StreamWorld',
-        description:
-          'Join PC, console, and mobile gaming discussions, esports threads, game guides, and player reviews on the StreamWorld Community Hub.',
+        title: pageTitle,
+        description: pageDescription,
         canonicalUrl,
         ogType: 'website',
         ogLocale: 'en_US',
         ogImage: defaultOgImage,
         ogImageAlt: defaultOgImageAlt,
         structuredData: [
-          buildBreadcrumbSchema(origin, [
-            { name: 'Home', path: '/' },
-            { name: 'Community', path: '/community' },
-          ]),
+          buildCollectionPageSchema({
+            origin,
+            canonicalUrl,
+            name: pageTitle,
+            description: pageDescription,
+            breadcrumbId,
+          }),
+          buildBreadcrumbSchema(
+            origin,
+            [
+              { name: 'Home', path: '/' },
+              { name: 'Community', path: '/community' },
+            ],
+            breadcrumbId
+          ),
         ],
       };
+    }
 
     case 'communityPost': {
       const postCtx = ctx.communityPost;
@@ -844,7 +1030,7 @@ export function buildSeoMetadata(
         return {
           title: 'Community Discussion Thread | StreamWorld',
           description:
-            'Read player replies, share feedback, and join the gaming discussion on StreamWorld Community.',
+            'Read player replies, share feedback, and join the gaming discussion on StreamWorld Community across esports, game updates, and setups.',
           canonicalUrl,
           ogType: 'article',
           ogLocale: 'en_US',
@@ -921,7 +1107,7 @@ export function buildSeoMetadata(
       ];
 
       return {
-        title: `${truncateSeoText(post.title, 48)} | StreamWorld Community`,
+        title: `${truncateSeoText(post.title, 46)} | StreamWorld`,
         description: truncateSeoText(
           post.body ||
             `${post.category} discussion${post.gameName ? ` on ${post.gameName}` : ''} in the StreamWorld gaming community.`,
@@ -946,11 +1132,11 @@ export function buildSeoMetadata(
       );
       const topCategoriesText = distinctCategories.slice(0, 3).join(', ');
       const defaultDescription =
-        'Shop curated gaming gear, headsets, mechanical keyboards, mice, controllers, monitors, and streaming equipment on StreamWorld.';
+        'Explore curated gaming gear including headsets, mechanical keyboards, gaming mice, controllers, monitors, and streaming setups on StreamWorld.';
       const pageDescription =
         products.length > 0 && topCategoriesText
           ? truncateSeoText(
-              `Explore ${products.length} curated gaming gear picks across ${topCategoriesText} on StreamWorld. Compare specs, prices, and setups.`,
+              `Explore ${products.length} curated gaming gear picks across ${topCategoriesText} on StreamWorld. Compare specs, setups, and seller links.`,
               160
             )
           : defaultDescription;
@@ -965,7 +1151,7 @@ export function buildSeoMetadata(
 
       const breadcrumbId = `${canonicalUrl}#breadcrumb`;
       const itemListId = `${canonicalUrl}#itemlist`;
-      const pageTitle = 'Gaming Gear, Headsets & Peripherals | StreamWorld';
+      const pageTitle = 'Gaming Gear, Headsets, Mice & Setups | StreamWorld';
 
       const collectionSchema: Record<string, unknown> = {
         '@context': 'https://schema.org',

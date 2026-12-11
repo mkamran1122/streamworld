@@ -237,7 +237,10 @@ export function WatchPage({
   ) {
     return (
       <>
-        <SeoHead route={{ page: 'watch', id: streamId }} watchContext={{ streamId }} />
+        <SeoHead
+          route={{ page: 'watch', id: streamId }}
+          watchContext={{ streamId, loading: true }}
+        />
         <div className="mx-auto max-w-7xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-10 lg:px-8">
           <div className="h-5 w-40 animate-pulse rounded bg-white/10" />
           <div className="aspect-video w-full animate-pulse rounded-xl bg-[#10141F]" />

@@ -9,6 +9,7 @@ import {
   DEMO_GAMES,
   GAME_DISCOVERY_CATEGORIES,
 } from './src/data/demoCatalog.ts';
+import { GAMING_GEAR_FAQS } from './src/data/gamingGearFaqs.ts';
 
 interface StaticSeoRoute {
   routePath: string;
@@ -43,7 +44,24 @@ function truncateText(text: string, maxLength = 160): string {
   }
   const sliced = clean.slice(0, maxLength - 1);
   const lastSpace = sliced.lastIndexOf(' ');
-  return `${(lastSpace > 80 ? sliced.slice(0, lastSpace) : sliced).trim()}…`;
+  const cutoff = Math.floor(maxLength * 0.55);
+  return `${(lastSpace > cutoff ? sliced.slice(0, lastSpace) : sliced).trim()}…`;
+}
+
+function buildGameSeoTitle(gameName: string): string {
+  const full = `${gameName} Live Streams, Videos & Reviews | StreamWorld`;
+  if (full.length <= 60) {
+    return full;
+  }
+  const medium = `${gameName} Streams, Videos & Reviews | StreamWorld`;
+  if (medium.length <= 60) {
+    return medium;
+  }
+  const compact = `${gameName} Streams & Videos | StreamWorld`;
+  if (compact.length <= 60) {
+    return compact;
+  }
+  return `${truncateText(gameName, 29)} Streams & Videos | StreamWorld`;
 }
 
 function toAbsoluteUrl(origin: string, urlPath: string): string {
@@ -54,13 +72,42 @@ function toAbsoluteUrl(origin: string, urlPath: string): string {
   return origin ? `${origin}${normalized}` : normalized;
 }
 
+function buildCollectionPageJsonLd(params: {
+  origin: string;
+  routePath: string;
+  name: string;
+  description: string;
+  breadcrumbId: string;
+  mainEntityId?: string;
+}): Record<string, unknown> {
+  const canonicalUrl = toAbsoluteUrl(params.origin, params.routePath);
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    '@id': `${canonicalUrl}#webpage`,
+    name: params.name,
+    description: params.description,
+    url: canonicalUrl,
+    inLanguage: 'en-US',
+    isPartOf: {
+      '@type': 'WebSite',
+      name: 'StreamWorld',
+      url: toAbsoluteUrl(params.origin, '/'),
+    },
+    breadcrumb: {'@id': params.breadcrumbId},
+    ...(params.mainEntityId ? {mainEntity: {'@id': params.mainEntityId}} : {}),
+  };
+}
+
 function buildBreadcrumbJsonLd(
   origin: string,
-  items: Array<{name: string; path: string}>
+  items: Array<{name: string; path: string}>,
+  id?: string
 ): Record<string, unknown> {
   return {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
+    ...(id ? {'@id': id} : {}),
     itemListElement: items.map((item, idx) => ({
       '@type': 'ListItem',
       position: idx + 1,
@@ -126,7 +173,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
     name: 'StreamWorld',
     url: toAbsoluteUrl(siteOrigin, '/'),
     description:
-      'One Platform. Every Game. Live Around the World. Global gaming livestream, video, and creator discovery platform.',
+      'One Platform. Every Game. Live Around the World. Global gaming livestream, video, community, and creator discovery platform.',
     logo: toAbsoluteUrl(siteOrigin, '/android-chrome-512x512.png'),
   };
 
@@ -152,12 +199,63 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
     label: `${c.name} (${c.primaryLanguage})`,
   }));
 
+  const gamingGearTitle = 'Gaming Gear, Headsets, Mice & Setups | StreamWorld';
+  const gamingGearDescription =
+    'Explore curated gaming gear including headsets, mechanical keyboards, gaming mice, controllers, monitors, and streaming setups on StreamWorld.';
+  const gamingGearCanonical = toAbsoluteUrl(siteOrigin, '/gaming-gear');
+  const gamingGearBreadcrumbId = `${gamingGearCanonical}#breadcrumb`;
+  const gamingGearFaqHtml = `<section class="pt-6 space-y-3"><h2 class="text-lg font-semibold text-white">Frequently Asked Questions</h2><dl class="space-y-3 text-sm">${GAMING_GEAR_FAQS.map(
+    (faq) =>
+      `<div><dt class="font-medium text-white">${escapeHtml(faq.question)}</dt><dd class="text-slate-300 mt-1">${escapeHtml(faq.answer)}</dd></div>`
+  ).join('')}</dl></section>`;
+
+  const liveTitle = 'Live Gaming Streams & Esports Broadcasts | StreamWorld';
+  const liveDescription =
+    'Watch active gaming livestreams and esports broadcasts across VALORANT, Minecraft, GTA V, PUBG Mobile, Fortnite, and more from global creators.';
+  const liveBreadcrumbId = `${toAbsoluteUrl(siteOrigin, '/live')}#breadcrumb`;
+
+  const videosTitle = 'Trending Gaming Videos & Stream Replays | StreamWorld';
+  const videosDescription =
+    'Watch recent gaming videos, archived livestream replays, esports highlights, and creator gameplay guides across top PC, console, and mobile games.';
+  const videosBreadcrumbId = `${toAbsoluteUrl(siteOrigin, '/videos')}#breadcrumb`;
+
+  const gamesTitle = '40 Popular Global Games & Game Categories | StreamWorld';
+  const gamesDescription =
+    'Browse 40 popular PC, console, and mobile game hubs across FPS, Battle Royale, MOBA, RPG, Survival, and Sports & Racing genres on StreamWorld.';
+  const gamesCanonical = toAbsoluteUrl(siteOrigin, '/games');
+  const gamesBreadcrumbId = `${gamesCanonical}#breadcrumb`;
+  const gamesItemListId = `${gamesCanonical}#itemlist`;
+
+  const communityTitle = 'Gaming Community Hub — Discussions & Reviews | StreamWorld';
+  const communityDescription =
+    'Join PC, console, and mobile gaming discussions, esports threads, gameplay guides, setups, and player reviews on the StreamWorld Community Hub.';
+  const communityBreadcrumbId = `${toAbsoluteUrl(siteOrigin, '/community')}#breadcrumb`;
+
+  const exploreTitle = 'Explore Global Gaming, Countries & Creators | StreamWorld';
+  const exploreDescription =
+    'Filter global gaming broadcasts, browse regional gaming scenes by language, and discover featured creators worldwide on StreamWorld Explore.';
+  const exploreBreadcrumbId = `${toAbsoluteUrl(siteOrigin, '/explore')}#breadcrumb`;
+
+  const countriesTitle = 'Global Gaming Countries & Regional Scenes | StreamWorld';
+  const countriesDescription =
+    'Explore international gaming communities, local broadcast languages, and regional creator hubs across North America, Asia, Europe, and Latin America.';
+  const countriesCanonical = toAbsoluteUrl(siteOrigin, '/countries');
+  const countriesBreadcrumbId = `${countriesCanonical}#breadcrumb`;
+  const countriesItemListId = `${countriesCanonical}#itemlist`;
+
+  const creatorsTitle = 'Global Gaming Creators & Streamers Hub | StreamWorld';
+  const creatorsDescription =
+    'Discover gaming creators worldwide streaming competitive shooters, battle royales, survival sandboxes, and MOBAs across languages on StreamWorld.';
+  const creatorsCanonical = toAbsoluteUrl(siteOrigin, '/creators');
+  const creatorsBreadcrumbId = `${creatorsCanonical}#breadcrumb`;
+  const creatorsItemListId = `${creatorsCanonical}#itemlist`;
+
   const staticPages: StaticSeoRoute[] = [
     {
       routePath: '/',
-      title: 'StreamWorld — Live Gaming Streams, Videos & Games',
+      title: 'StreamWorld — Live Gaming Streams, Videos & Game Hubs',
       description:
-        'Watch live gaming streams, trending gaming videos, 40 popular game hubs, community discussions, and gaming gear worldwide on StreamWorld.',
+        'Watch live gaming streams, trending gaming videos, 40 popular game hubs, creator communities, and curated gaming gear worldwide on StreamWorld.',
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [websiteSchema, organizationSchema],
@@ -178,16 +276,26 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
     },
     {
       routePath: '/live',
-      title: 'Live Gaming Streams & Esports Broadcasts | StreamWorld',
-      description:
-        'Watch active gaming livestreams and esports broadcasts across VALORANT, Minecraft, GTA V, PUBG Mobile, Fortnite, and more from global creators.',
+      title: liveTitle,
+      description: liveDescription,
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [
-        buildBreadcrumbJsonLd(siteOrigin, [
-          {name: 'Home', path: '/'},
-          {name: 'Live Streams', path: '/live'},
-        ]),
+        buildCollectionPageJsonLd({
+          origin: siteOrigin,
+          routePath: '/live',
+          name: liveTitle,
+          description: liveDescription,
+          breadcrumbId: liveBreadcrumbId,
+        }),
+        buildBreadcrumbJsonLd(
+          siteOrigin,
+          [
+            {name: 'Home', path: '/'},
+            {name: 'Live Streams', path: '/live'},
+          ],
+          liveBreadcrumbId
+        ),
       ],
       prerenderHtml: renderShellContent(
         'Live Gaming Streams',
@@ -197,16 +305,26 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
     },
     {
       routePath: '/videos',
-      title: 'Trending Gaming Videos & Stream Replays | StreamWorld',
-      description:
-        'Watch recent gaming videos, archived livestream replays, esports highlights, and gameplay guides across PC, console, and mobile titles.',
+      title: videosTitle,
+      description: videosDescription,
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [
-        buildBreadcrumbJsonLd(siteOrigin, [
-          {name: 'Home', path: '/'},
-          {name: 'Videos', path: '/videos'},
-        ]),
+        buildCollectionPageJsonLd({
+          origin: siteOrigin,
+          routePath: '/videos',
+          name: videosTitle,
+          description: videosDescription,
+          breadcrumbId: videosBreadcrumbId,
+        }),
+        buildBreadcrumbJsonLd(
+          siteOrigin,
+          [
+            {name: 'Home', path: '/'},
+            {name: 'Videos', path: '/videos'},
+          ],
+          videosBreadcrumbId
+        ),
       ],
       prerenderHtml: renderShellContent(
         'Trending Gaming Videos',
@@ -216,16 +334,40 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
     },
     {
       routePath: '/games',
-      title: '40 Popular Global Games & Categories | StreamWorld',
-      description:
-        'Browse 40 popular PC, console, and mobile game hubs across FPS, Battle Royale, MOBA, RPG, Survival, and Sports & Racing on StreamWorld.',
+      title: gamesTitle,
+      description: gamesDescription,
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [
-        buildBreadcrumbJsonLd(siteOrigin, [
-          {name: 'Home', path: '/'},
-          {name: 'Games', path: '/games'},
-        ]),
+        buildCollectionPageJsonLd({
+          origin: siteOrigin,
+          routePath: '/games',
+          name: gamesTitle,
+          description: gamesDescription,
+          breadcrumbId: gamesBreadcrumbId,
+          mainEntityId: gamesItemListId,
+        }),
+        buildBreadcrumbJsonLd(
+          siteOrigin,
+          [
+            {name: 'Home', path: '/'},
+            {name: 'Games', path: '/games'},
+          ],
+          gamesBreadcrumbId
+        ),
+        {
+          '@context': 'https://schema.org',
+          '@type': 'ItemList',
+          '@id': gamesItemListId,
+          name: '40 Popular Global Games on StreamWorld',
+          numberOfItems: DEMO_GAMES.length,
+          itemListElement: DEMO_GAMES.map((game, index) => ({
+            '@type': 'ListItem',
+            position: index + 1,
+            name: game.name,
+            url: toAbsoluteUrl(siteOrigin, `/games/${game.slug}`),
+          })),
+        },
       ],
       prerenderHtml: renderShellContent(
         'Games Directory',
@@ -235,16 +377,26 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
     },
     {
       routePath: '/community',
-      title: 'Gaming Community Hub — Discussions & Reviews | StreamWorld',
-      description:
-        'Join PC, console, and mobile gaming discussions, esports threads, game guides, and player reviews on the StreamWorld Community Hub.',
+      title: communityTitle,
+      description: communityDescription,
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [
-        buildBreadcrumbJsonLd(siteOrigin, [
-          {name: 'Home', path: '/'},
-          {name: 'Community', path: '/community'},
-        ]),
+        buildCollectionPageJsonLd({
+          origin: siteOrigin,
+          routePath: '/community',
+          name: communityTitle,
+          description: communityDescription,
+          breadcrumbId: communityBreadcrumbId,
+        }),
+        buildBreadcrumbJsonLd(
+          siteOrigin,
+          [
+            {name: 'Home', path: '/'},
+            {name: 'Community', path: '/community'},
+          ],
+          communityBreadcrumbId
+        ),
       ],
       prerenderHtml: renderShellContent(
         'Gaming Community Hub',
@@ -259,24 +411,38 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
     },
     {
       routePath: '/gaming-gear',
-      title: 'Gaming Gear, Headsets & Peripherals | StreamWorld',
-      description:
-        'Shop curated gaming gear, headsets, mechanical keyboards, mice, controllers, monitors, and streaming equipment on StreamWorld.',
+      title: gamingGearTitle,
+      description: gamingGearDescription,
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [
+        buildCollectionPageJsonLd({
+          origin: siteOrigin,
+          routePath: '/gaming-gear',
+          name: gamingGearTitle,
+          description: gamingGearDescription,
+          breadcrumbId: gamingGearBreadcrumbId,
+        }),
+        buildBreadcrumbJsonLd(
+          siteOrigin,
+          [
+            {name: 'Home', path: '/'},
+            {name: 'Gaming Gear', path: '/gaming-gear'},
+          ],
+          gamingGearBreadcrumbId
+        ),
         {
           '@context': 'https://schema.org',
-          '@type': 'CollectionPage',
-          name: 'Gaming Gear, Headsets & Peripherals | StreamWorld',
-          description:
-            'Shop curated gaming gear, headsets, mechanical keyboards, mice, controllers, monitors, and streaming equipment on StreamWorld.',
-          url: toAbsoluteUrl(siteOrigin, '/gaming-gear'),
+          '@type': 'FAQPage',
+          mainEntity: GAMING_GEAR_FAQS.map((faq) => ({
+            '@type': 'Question',
+            name: faq.question,
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: faq.answer,
+            },
+          })),
         },
-        buildBreadcrumbJsonLd(siteOrigin, [
-          {name: 'Home', path: '/'},
-          {name: 'Gaming Gear', path: '/gaming-gear'},
-        ]),
       ],
       prerenderHtml: renderShellContent(
         'Gaming Gear & Peripherals',
@@ -286,21 +452,32 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
           {href: '/games', label: 'Games Directory'},
           {href: '/community', label: 'Community Hub'},
           {href: '/creators', label: 'Gaming Creators'},
-        ]
+        ],
+        gamingGearFaqHtml
       ),
     },
     {
       routePath: '/explore',
-      title: 'Explore Global Gaming, Countries & Creators | StreamWorld',
-      description:
-        'Filter global gaming videos, browse regional country scenes, and discover international gaming creators in one place on StreamWorld.',
+      title: exploreTitle,
+      description: exploreDescription,
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [
-        buildBreadcrumbJsonLd(siteOrigin, [
-          {name: 'Home', path: '/'},
-          {name: 'Explore', path: '/explore'},
-        ]),
+        buildCollectionPageJsonLd({
+          origin: siteOrigin,
+          routePath: '/explore',
+          name: exploreTitle,
+          description: exploreDescription,
+          breadcrumbId: exploreBreadcrumbId,
+        }),
+        buildBreadcrumbJsonLd(
+          siteOrigin,
+          [
+            {name: 'Home', path: '/'},
+            {name: 'Explore', path: '/explore'},
+          ],
+          exploreBreadcrumbId
+        ),
       ],
       prerenderHtml: renderShellContent(
         'Explore Global Gaming',
@@ -310,16 +487,40 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
     },
     {
       routePath: '/countries',
-      title: 'Gaming Countries & Regional Scenes | StreamWorld',
-      description:
-        'Discover gaming broadcasts, local languages, and creator hubs by country across North America, Asia, Europe, and South America.',
+      title: countriesTitle,
+      description: countriesDescription,
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [
-        buildBreadcrumbJsonLd(siteOrigin, [
-          {name: 'Home', path: '/'},
-          {name: 'Countries', path: '/countries'},
-        ]),
+        buildCollectionPageJsonLd({
+          origin: siteOrigin,
+          routePath: '/countries',
+          name: countriesTitle,
+          description: countriesDescription,
+          breadcrumbId: countriesBreadcrumbId,
+          mainEntityId: countriesItemListId,
+        }),
+        buildBreadcrumbJsonLd(
+          siteOrigin,
+          [
+            {name: 'Home', path: '/'},
+            {name: 'Countries', path: '/countries'},
+          ],
+          countriesBreadcrumbId
+        ),
+        {
+          '@context': 'https://schema.org',
+          '@type': 'ItemList',
+          '@id': countriesItemListId,
+          name: 'Gaming Countries & Regions on StreamWorld',
+          numberOfItems: DEMO_COUNTRIES.length,
+          itemListElement: DEMO_COUNTRIES.map((country, index) => ({
+            '@type': 'ListItem',
+            position: index + 1,
+            name: `${country.name} (${country.primaryLanguage})`,
+            url: toAbsoluteUrl(siteOrigin, `/country/${country.code}`),
+          })),
+        },
       ],
       prerenderHtml: renderShellContent(
         'Gaming by Country & Region',
@@ -329,16 +530,44 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
     },
     {
       routePath: '/creators',
-      title: 'Global Gaming Creators Directory | StreamWorld',
-      description:
-        'Meet featured gaming creators from around the world streaming competitive shooters, battle royales, sandboxes, and MOBAs on StreamWorld.',
+      title: creatorsTitle,
+      description: creatorsDescription,
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [
-        buildBreadcrumbJsonLd(siteOrigin, [
-          {name: 'Home', path: '/'},
-          {name: 'Creators', path: '/creators'},
-        ]),
+        buildCollectionPageJsonLd({
+          origin: siteOrigin,
+          routePath: '/creators',
+          name: creatorsTitle,
+          description: creatorsDescription,
+          breadcrumbId: creatorsBreadcrumbId,
+          mainEntityId: creatorsItemListId,
+        }),
+        buildBreadcrumbJsonLd(
+          siteOrigin,
+          [
+            {name: 'Home', path: '/'},
+            {name: 'Creators', path: '/creators'},
+          ],
+          creatorsBreadcrumbId
+        ),
+        {
+          '@context': 'https://schema.org',
+          '@type': 'ItemList',
+          '@id': creatorsItemListId,
+          name: 'Featured Gaming Creators on StreamWorld',
+          numberOfItems: DEMO_CREATORS.length,
+          itemListElement: DEMO_CREATORS.map((creator, index) => ({
+            '@type': 'ListItem',
+            position: index + 1,
+            item: {
+              '@type': 'Person',
+              name: creator.name,
+              alternateName: creator.handle,
+              description: creator.bio,
+            },
+          })),
+        },
       ],
       prerenderHtml: renderShellContent(
         'Global Gaming Creators',
@@ -353,10 +582,11 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       routePath: '/about',
       title: 'About StreamWorld — Global Gaming Discovery Platform',
       description:
-        'Learn how StreamWorld organizes live gaming streams, recent creator videos, 40 popular game hubs, and regional gaming communities worldwide.',
+        'Learn how StreamWorld organizes live gaming streams, recent creator videos, 40 popular game hubs, community discussions, and gaming gear worldwide.',
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [
+        organizationSchema,
         buildBreadcrumbJsonLd(siteOrigin, [
           {name: 'Home', path: '/'},
           {name: 'About', path: '/about'},
@@ -374,9 +604,9 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
     },
     {
       routePath: '/contact',
-      title: 'Contact StreamWorld — Community & Creator Inquiries',
+      title: 'Contact StreamWorld — Community & Creator Support',
       description:
-        'Get in touch with StreamWorld for creator directory inquiries, game category requests, and platform support.',
+        'Contact StreamWorld for creator directory inquiries, game hub suggestions, community feedback, partnership requests, and platform support online.',
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [
@@ -393,9 +623,9 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
     },
     {
       routePath: '/privacy',
-      title: 'Privacy Policy | StreamWorld',
+      title: 'Privacy Policy — Account & Data Notice | StreamWorld',
       description:
-        'Read the StreamWorld Privacy Policy covering session behavior, public discovery browsing, and embedded YouTube playback.',
+        'Read the StreamWorld Privacy Policy covering account preferences, public gamer profiles, community discussions, cookies, and embedded video playback.',
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [
@@ -412,9 +642,9 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
     },
     {
       routePath: '/terms',
-      title: 'Terms of Service | StreamWorld',
+      title: 'Terms of Service — Platform Guidelines | StreamWorld',
       description:
-        'Review the StreamWorld Terms of Service governing platform browsing, embedded gaming streams, and creator attribution.',
+        'Review the StreamWorld Terms of Service governing public gaming stream discovery, user-generated discussions, creator attribution, and site usage.',
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [
@@ -443,7 +673,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
 
     return {
       routePath: `/games/${game.slug}`,
-      title: `${game.name} Live Streams, Videos & Reviews | StreamWorld`,
+      title: buildGameSeoTitle(game.name),
       description: truncateText(
         `Watch ${game.name} live streams, gameplay videos, and player reviews on StreamWorld. ${game.summary}`,
         160
@@ -483,7 +713,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
     routePath: `/country/${country.code}`,
     title: `Gaming in ${country.name} — Streams & Creators | StreamWorld`,
     description: truncateText(
-      `Explore ${country.primaryLanguage} gaming streams, regional highlights, and featured creators from ${country.name} on StreamWorld.`,
+      `Discover ${country.primaryLanguage} gaming streams, regional esports highlights, and featured creators from ${country.name} (${country.region}) on StreamWorld. ${country.description}`,
       160
     ),
     ogImage: DEFAULT_HERO_IMAGE,
@@ -753,7 +983,7 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       // Copies actively used image assets, emits prerendered HTML shells with
-      // JSON-LD/OpenGraph/canonical metadata for all 61 indexable routes + 404.html,
+      // JSON-LD/OpenGraph/canonical metadata for all 63 indexable routes + 404.html,
       // and injects VITE_SITE_URL into sitemap.xml/robots.txt when configured.
       {
         name: 'streamworld-build-seo-and-assets',
@@ -796,7 +1026,7 @@ export default defineConfig(() => {
               omitCanonical: true,
               title: 'Watch Gaming Stream & Video | StreamWorld',
               description:
-                'Watch live gaming broadcasts, completed stream replays, and creator highlights on StreamWorld.',
+                'Watch live gaming broadcasts, completed stream replays, and creator highlights across 40 popular titles from global communities on StreamWorld.',
               ogImage: DEFAULT_HERO_IMAGE,
               ogImageAlt: DEFAULT_HERO_ALT,
               structuredData: [],
@@ -844,7 +1074,7 @@ export default defineConfig(() => {
               omitCanonical: true,
               title: 'Community Discussion Thread | StreamWorld',
               description:
-                'Read player replies, share feedback, and join the gaming discussion on StreamWorld Community.',
+                'Read player replies, share feedback, and join the gaming discussion on StreamWorld Community across esports, game updates, and setups.',
               ogImage: DEFAULT_HERO_IMAGE,
               ogImageAlt: DEFAULT_HERO_ALT,
               structuredData: [],

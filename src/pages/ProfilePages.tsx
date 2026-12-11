@@ -954,8 +954,10 @@ export function MyProfilePage({ onNavigate }: ProfilePageProps) {
 export function PublicProfilePage({ username, onNavigate }: PublicProfilePageProps) {
   const { loadFollowerCount } = useEngagement();
   const [publicProfile, setPublicProfile] = useState<PublicUserProfile | null>(null);
-  const followerCount =
-    useFollowerCount(publicProfile ? `user_${publicProfile.uid}` : '') ?? 0;
+  const rawFollowerCount = useFollowerCount(
+    publicProfile ? `user_${publicProfile.uid}` : ''
+  );
+  const followerCount = rawFollowerCount ?? 0;
   const [publicFollowing, setPublicFollowing] = useState<FollowedCreatorItem[]>([]);
   const [creatorPosts, setCreatorPosts] = useState<CommunityPostItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1074,7 +1076,7 @@ export function PublicProfilePage({ username, onNavigate }: PublicProfilePagePro
             loading: false,
             notFound: false,
             profile: publicProfile,
-            followerCount,
+            followerCount: rawFollowerCount,
           },
         }}
       />
