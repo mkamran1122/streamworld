@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ChevronLeft,
@@ -13,13 +13,14 @@ import {
   Star,
   Users,
 } from 'lucide-react';
-import { GAME_DISCOVERY_CATEGORIES } from '../data/demoCatalog';
+import { GAME_DISCOVERY_CATEGORIES } from '../data/routeMetadata';
 import type { UseLiveStreamsResult } from '../hooks/useLiveStreams';
 import type { UseVideosResult } from '../hooks/useVideos';
 import { firestoreStreamsService } from '../services/firestoreStreamsService';
 import { firestoreVideosService } from '../services/firestoreVideosService';
 import { discoveryService } from '../services/youtubeService';
 import type {
+  GameCategory,
   GameDiscoveryCategory,
   GameReviewSummary,
   GameSlug,
@@ -29,6 +30,7 @@ import type {
   VideoFilterState,
 } from '../types';
 import {
+  buildGameStreamCountMap,
   doesRecordMatchGame,
   getRelatedGames,
   matchGameSlug,
@@ -45,7 +47,6 @@ import {
   FollowCreatorButton,
 } from '../components/EngagementButtons';
 import { FilterBar } from '../components/FilterBar';
-import { GameReviewsSection } from '../components/GameReviewsSection';
 import { LiveFilterBar } from '../components/LiveFilterBar';
 import {
   FirestoreErrorState,
@@ -56,6 +57,15 @@ import { SeoHead } from '../components/SeoHead';
 import { StreamCard } from '../components/StreamCard';
 import { VideoCard } from '../components/VideoCard';
 import { VideoFilterBar } from '../components/VideoFilterBar';
+import { NotFoundPage } from './NotFoundPage';
+
+export { NotFoundPage };
+
+const GameReviewsSection = lazy(() =>
+  import('../components/GameReviewsSection').then((mod) => ({
+    default: mod.GameReviewsSection,
+  }))
+);
 
 const PAGE_SIZE = 12;
 
@@ -495,6 +505,19 @@ export function StreamDirectoryPage({
     [effectiveFilters]
   );
 
+  const countryEntryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of allItems) {
+      counts.set(item.countryCode, (counts.get(item.countryCode) ?? 0) + 1);
+    }
+    return counts;
+  }, [allItems]);
+
+  const handleSelectCountry = useCallback(
+    (code: string) => onNavigate({ page: 'country', code }),
+    [onNavigate]
+  );
+
   return (
     <div className="sw-page space-y-4 sm:space-y-8">
       <div>
@@ -558,10 +581,8 @@ export function StreamDirectoryPage({
               <CountryCard
                 key={country.code}
                 country={country}
-                entryCount={
-                  allItems.filter((i) => i.countryCode === country.code).length
-                }
-                onSelect={(code) => onNavigate({ page: 'country', code })}
+                entryCount={countryEntryCounts.get(country.code) ?? 0}
+                onSelect={handleSelectCountry}
               />
             ))}
           </div>
@@ -595,6 +616,19 @@ export function CountriesDirectoryPage({ onNavigate }: CountriesDirectoryPagePro
   const countries = discoveryService.getAllCountries();
   const allItems = discoveryService.getAllItems();
 
+  const countryEntryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of allItems) {
+      counts.set(item.countryCode, (counts.get(item.countryCode) ?? 0) + 1);
+    }
+    return counts;
+  }, [allItems]);
+
+  const handleSelectCountry = useCallback(
+    (code: string) => onNavigate({ page: 'country', code }),
+    [onNavigate]
+  );
+
   return (
     <div className="sw-page space-y-4 sm:space-y-8">
       <div>
@@ -616,8 +650,8 @@ export function CountriesDirectoryPage({ onNavigate }: CountriesDirectoryPagePro
           <CountryCard
             key={country.code}
             country={country}
-            entryCount={allItems.filter((i) => i.countryCode === country.code).length}
-            onSelect={(code) => onNavigate({ page: 'country', code })}
+            entryCount={countryEntryCounts.get(country.code) ?? 0}
+            onSelect={handleSelectCountry}
           />
         ))}
       </div>
@@ -826,6 +860,16 @@ export function GamesDirectoryPage({
     });
   }, [games, query, selectedCategory]);
 
+  const gameStreamCounts = useMemo(
+    () => buildGameStreamCountMap(liveState.streams, videosState.videos),
+    [liveState.streams, videosState.videos]
+  );
+
+  const handleSelectGame = useCallback(
+    (selected: GameCategory) => onNavigate({ page: 'game', slug: selected.slug }),
+    [onNavigate]
+  );
+
   return (
     <div className="sw-page space-y-4 sm:space-y-8">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end sm:gap-4">
@@ -896,25 +940,14 @@ export function GamesDirectoryPage({
         <>
           <h2 className="sr-only">All Games Catalog</h2>
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-            {filteredGames.map((game) => {
-              const liveCount = liveState.streams.filter((s) =>
-                doesRecordMatchGame(s.gameCategory, s.matchedGameSlug, game.slug)
-              ).length;
-              const videoCount = videosState.videos.filter((v) =>
-                doesRecordMatchGame(v.gameCategory, v.matchedGameSlug, game.slug)
-              ).length;
-
-              return (
-                <GameCard
-                  key={game.id}
-                  game={game}
-                  streamCount={liveCount + videoCount}
-                  onSelect={(selected) =>
-                    onNavigate({ page: 'game', slug: selected.slug })
-                  }
-                />
-              );
-            })}
+            {filteredGames.map((game) => (
+              <GameCard
+                key={game.id}
+                game={game}
+                streamCount={gameStreamCounts.get(game.slug) ?? 0}
+                onSelect={handleSelectGame}
+              />
+            ))}
           </div>
         </>
       ) : (
@@ -957,6 +990,42 @@ export function IndividualGamePage({
     totalCount: 0,
   });
 
+  const liveStreamsForGame = useMemo(() => {
+    if (!game) return [];
+    return liveState.streams.filter((s) =>
+      doesRecordMatchGame(s.gameCategory, s.matchedGameSlug, game.slug)
+    );
+  }, [game, liveState.streams]);
+
+  const videosForGame = useMemo(() => {
+    if (!game) return [];
+    return videosState.videos.filter((v) => {
+      const matchesGame = doesRecordMatchGame(
+        v.gameCategory,
+        v.matchedGameSlug,
+        game.slug
+      );
+      if (!matchesGame) return false;
+      if (countryCode === 'all') return true;
+      return v.countryCode === countryCode;
+    });
+  }, [countryCode, game, videosState.videos]);
+
+  const relatedGames = useMemo(
+    () => (game ? getRelatedGames(game, allGames, 4) : []),
+    [allGames, game]
+  );
+
+  const gameStreamCounts = useMemo(
+    () => buildGameStreamCountMap(liveState.streams, videosState.videos),
+    [liveState.streams, videosState.videos]
+  );
+
+  const handleSelectGame = useCallback(
+    (selected: GameCategory) => onNavigate({ page: 'game', slug: selected.slug }),
+    [onNavigate]
+  );
+
   if (!game) {
     return (
       <>
@@ -969,33 +1038,6 @@ export function IndividualGamePage({
       </>
     );
   }
-
-  const liveStreamsForGame = liveState.streams.filter((s) =>
-    doesRecordMatchGame(s.gameCategory, s.matchedGameSlug, game.slug)
-  );
-
-  const videosForGame = videosState.videos.filter((v) => {
-    const matchesGame = doesRecordMatchGame(
-      v.gameCategory,
-      v.matchedGameSlug,
-      game.slug
-    );
-    if (!matchesGame) return false;
-    if (countryCode === 'all') return true;
-    return v.countryCode === countryCode;
-  });
-
-  const relatedGames = getRelatedGames(game, allGames, 4);
-
-  const countStreamsForGame = (targetSlug: GameSlug) => {
-    const liveMatches = liveState.streams.filter((s) =>
-      doesRecordMatchGame(s.gameCategory, s.matchedGameSlug, targetSlug)
-    ).length;
-    const videoMatches = videosState.videos.filter((v) =>
-      doesRecordMatchGame(v.gameCategory, v.matchedGameSlug, targetSlug)
-    ).length;
-    return liveMatches + videoMatches;
-  };
 
   return (
     <div className="sw-page space-y-5 sm:space-y-10">
@@ -1185,11 +1227,13 @@ export function IndividualGamePage({
       </section>
 
       {/* Player Reviews & Ratings */}
-      <GameReviewsSection
-        game={game}
-        onNavigate={onNavigate}
-        onSummaryChange={setReviewSummary}
-      />
+      <Suspense fallback={null}>
+        <GameReviewsSection
+          game={game}
+          onNavigate={onNavigate}
+          onSummaryChange={setReviewSummary}
+        />
+      </Suspense>
 
       {/* Related Games */}
       {relatedGames.length > 0 && (
@@ -1214,10 +1258,8 @@ export function IndividualGamePage({
               <GameCard
                 key={related.id}
                 game={related}
-                streamCount={countStreamsForGame(related.slug)}
-                onSelect={(selected) =>
-                  onNavigate({ page: 'game', slug: selected.slug })
-                }
+                streamCount={gameStreamCounts.get(related.slug) ?? 0}
+                onSelect={handleSelectGame}
               />
             ))}
           </div>
@@ -1355,59 +1397,6 @@ export function CountryPage({
   );
 }
 
-export function NotFoundPage({
-  title = 'Page not found',
-  description = 'The page you requested could not be found or has moved.',
-  onNavigate,
-}: {
-  title?: string;
-  description?: string;
-  onNavigate: (route: PageRoute) => void;
-}) {
-  return (
-    <div className="mx-auto max-w-3xl px-3.5 py-10 text-center sm:px-6 sm:py-20 lg:px-8">
-      <p className="font-mono text-xs font-semibold tracking-wider text-violet-400">
-        404
-      </p>
-      <h1 className="mt-1.5 font-display text-2xl font-bold text-white sm:mt-2 sm:text-4xl">
-        {title}
-      </h1>
-      <p className="mt-2 text-xs text-slate-400 sm:mt-3 sm:text-sm">{description}</p>
-      <div className="mt-5 flex flex-col items-stretch justify-center gap-2.5 sm:mt-7 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-        <a
-          href="/"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigate({ page: 'home' });
-          }}
-          className="inline-flex min-h-[42px] items-center justify-center rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-violet-500 sm:min-h-[38px]"
-        >
-          Back to Home
-        </a>
-        <a
-          href="/live"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigate({ page: 'live' });
-          }}
-          className="inline-flex min-h-[42px] items-center justify-center rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.08] sm:min-h-[38px]"
-        >
-          Live Streams
-        </a>
-        <a
-          href="/videos"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigate({ page: 'videos' });
-          }}
-          className="inline-flex min-h-[42px] items-center justify-center rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.08] sm:min-h-[38px]"
-        >
-          Gaming Videos
-        </a>
-      </div>
-    </div>
-  );
-}
 
 function EmptyResultsState({
   title = 'No matching streams or videos found',

@@ -18,6 +18,7 @@ interface ArtworkMediaProps {
   fit?: 'cover' | 'contain';
   emblemCode?: string;
   eager?: boolean;
+  preferredSize?: 'sm' | 'md' | 'lg';
 }
 
 /**
@@ -39,13 +40,20 @@ export function ArtworkMedia({
   fit = 'cover',
   emblemCode,
   eager = false,
+  preferredSize = 'lg',
 }: ArtworkMediaProps) {
   const patternId = useId();
   const imgRef = useRef<HTMLImageElement | null>(null);
 
   const candidates = useMemo(
-    () => getYouTubeThumbnailCandidates(youtubeVideoId, src, fallbackSrcs),
-    [youtubeVideoId, src, fallbackSrcs]
+    () =>
+      getYouTubeThumbnailCandidates(
+        youtubeVideoId,
+        src,
+        fallbackSrcs,
+        preferredSize
+      ),
+    [youtubeVideoId, src, fallbackSrcs, preferredSize]
   );
   const candidateKey = candidates.join('|');
 
@@ -106,8 +114,10 @@ export function ArtworkMedia({
             setIsLoaded(true);
           }}
           onError={advanceCandidate}
-          className={`h-full w-full ${fitClass} object-center transition-opacity duration-200 ${
-            eager || isLoaded ? 'opacity-100' : 'opacity-0'
+          className={`h-full w-full ${fitClass} object-center ${
+            eager
+              ? 'opacity-100'
+              : `transition-opacity duration-200 ${isLoaded ? 'opacity-100' : 'opacity-0'}`
           } ${imageClassName}`}
         />
       </div>

@@ -84,11 +84,11 @@ export function AffiliateProductsPage({ onNavigate }: AffiliateProductsPageProps
     });
   };
 
-  const loadProducts = useCallback(async () => {
+  const loadProducts = useCallback(async (forceRefresh = false) => {
     setLoading(true);
     setError(null);
     try {
-      const items = await fetchPublishedAffiliateProducts(60);
+      const items = await fetchPublishedAffiliateProducts(60, forceRefresh);
       setProducts(items);
     } catch (err) {
       setError(parseFirestoreErrorMessage(err));
@@ -98,7 +98,7 @@ export function AffiliateProductsPage({ onNavigate }: AffiliateProductsPageProps
   }, []);
 
   useEffect(() => {
-    void loadProducts();
+    void loadProducts(false);
   }, [loadProducts]);
 
   const categories = useMemo(() => {
@@ -323,7 +323,7 @@ export function AffiliateProductsPage({ onNavigate }: AffiliateProductsPageProps
             <p className="mt-1 text-xs text-rose-200">{error}</p>
             <button
               type="button"
-              onClick={() => void loadProducts()}
+              onClick={() => void loadProducts(true)}
               className="mt-4 inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-white/15 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-white hover:bg-white/10 sm:min-h-[38px]"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -371,7 +371,7 @@ export function AffiliateProductsPage({ onNavigate }: AffiliateProductsPageProps
               <AffiliateProductCard
                 key={product.id}
                 product={product}
-                priority={index < 3}
+                priority={index < 2}
               />
             ))}
           </div>

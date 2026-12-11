@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import { parseFirestoreErrorMessage } from '../lib/firebase';
 import {
@@ -18,22 +18,26 @@ export interface UseLiveStreamsResult {
   loadMore: () => Promise<void>;
 }
 
-export function useLiveStreams(): UseLiveStreamsResult {
+export function useLiveStreams(enabled = true): UseLiveStreamsResult {
   const [streams, setStreams] = useState<LiveStreamRecord[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(enabled);
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [lastCursor, setLastCursor] =
     useState<QueryDocumentSnapshot<DocumentData> | null>(null);
   const [hasMore, setHasMore] = useState<boolean>(false);
   const configured = firestoreStreamsService.isConfigured();
+  const hasFetchedRef = useRef<boolean>(false);
 
-  const fetchInitial = useCallback(async () => {
+  const fetchInitial = useCallback(async (forceRefresh = false) => {
+    hasFetchedRef.current = true;
     setLoading(true);
     setError(null);
     try {
       const result = await firestoreStreamsService.fetchLiveStreams(
-        DEFAULT_FIRESTORE_LIMIT
+        DEFAULT_FIRESTORE_LIMIT,
+        null,
+        forceRefresh
       );
       setStreams(result.streams);
       setLastCursor(result.lastCursor);
@@ -46,6 +50,8 @@ export function useLiveStreams(): UseLiveStreamsResult {
       setLoading(false);
     }
   }, []);
+
+  const refresh = useCallback(() => fetchInitial(true), [fetchInitial]);
 
   const loadMore = useCallback(async () => {
     if (!lastCursor || loadingMore || !hasMore) return;
@@ -70,8 +76,9 @@ export function useLiveStreams(): UseLiveStreamsResult {
   }, [hasMore, lastCursor, loadingMore]);
 
   useEffect(() => {
-    void fetchInitial();
-  }, [fetchInitial]);
+    if (!enabled || hasFetchedRef.current) return;
+    void fetchInitial(false);
+  }, [enabled, fetchInitial]);
 
   return {
     streams,
@@ -80,7 +87,7 @@ export function useLiveStreams(): UseLiveStreamsResult {
     error,
     hasMore,
     isConfigured: configured,
-    refresh: fetchInitial,
+    refresh,
     loadMore,
   };
 }

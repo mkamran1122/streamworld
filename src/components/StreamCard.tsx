@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Calendar, Clock, Play, Radio } from 'lucide-react';
 import type { GameSlug, PageRoute, StreamItem } from '../types';
 import { buildCreatorKey } from '../utils/creatorIdentity';
@@ -11,7 +12,11 @@ interface StreamCardProps {
   onNavigate: (route: PageRoute) => void;
 }
 
-export function StreamCard({ item, onWatch, onNavigate }: StreamCardProps) {
+export const StreamCard = memo(function StreamCard({
+  item,
+  onWatch,
+  onNavigate,
+}: StreamCardProps) {
   const watchHref = routeToPath({ page: 'watch', id: item.id });
   const creatorKey = buildCreatorKey({
     creatorId: item.creatorId,
@@ -139,4 +144,4 @@ export function StreamCard({ item, onWatch, onNavigate }: StreamCardProps) {
       </div>
     </article>
   );
-}
+});

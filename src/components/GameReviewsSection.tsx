@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import {
   AlertCircle,
@@ -33,7 +33,13 @@ import type {
 } from '../types';
 import { formatPublicDate, formatRelativeTimestamp } from '../utils/format';
 import { routeToPath } from '../utils/routes';
-import { ReportContentModal, type ReportTargetPayload } from './ReportContentModal';
+import type { ReportTargetPayload } from './ReportContentModal';
+
+const ReportContentModal = lazy(() =>
+  import('./ReportContentModal').then((mod) => ({
+    default: mod.ReportContentModal,
+  }))
+);
 
 interface GameReviewsSectionProps {
   game: GameCategory;
@@ -737,11 +743,15 @@ export function GameReviewsSection({
         </div>
       )}
 
-      <ReportContentModal
-        target={reportTarget}
-        onClose={() => setReportTarget(null)}
-        onSubmitted={() => setNotice('Report submitted to StreamWorld moderation.')}
-      />
+      {reportTarget && (
+        <Suspense fallback={null}>
+          <ReportContentModal
+            target={reportTarget}
+            onClose={() => setReportTarget(null)}
+            onSubmitted={() => setNotice('Report submitted to StreamWorld moderation.')}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }

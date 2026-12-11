@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Activity,
   AlertCircle,
@@ -34,7 +34,11 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { AffiliateProductForm } from '../components/AffiliateProductForm';
+const AffiliateProductForm = lazy(() =>
+  import('../components/AffiliateProductForm').then((mod) => ({
+    default: mod.AffiliateProductForm,
+  }))
+);
 import { useAuth } from '../contexts/AuthContext';
 import {
   AFFILIATE_NETWORKS,
@@ -3486,18 +3490,20 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
       </div>
 
       {affiliateFormOpen && (
-        <AffiliateProductForm
-          initialProduct={editingAffiliateProduct}
-          saving={affiliateFormSaving}
-          errorMessage={affiliateFormError}
-          onCancel={() => {
-            if (affiliateFormSaving) return;
-            setAffiliateFormOpen(false);
-            setEditingAffiliateProduct(null);
-            setAffiliateFormError(null);
-          }}
-          onSubmit={handleAffiliateFormSubmit}
-        />
+        <Suspense fallback={null}>
+          <AffiliateProductForm
+            initialProduct={editingAffiliateProduct}
+            saving={affiliateFormSaving}
+            errorMessage={affiliateFormError}
+            onCancel={() => {
+              if (affiliateFormSaving) return;
+              setAffiliateFormOpen(false);
+              setEditingAffiliateProduct(null);
+              setAffiliateFormError(null);
+            }}
+            onSubmit={handleAffiliateFormSubmit}
+          />
+        </Suspense>
       )}
 
       {/* User Details Modal */}

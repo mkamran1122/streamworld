@@ -214,7 +214,7 @@ export function Navbar({
     : false;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#090B10]/95 backdrop-blur-md lg:bg-[#090B10]/90 lg:backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#090B10]/95 backdrop-blur-md lg:bg-[#090B10]/90">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3.5 sm:h-16 sm:gap-3 sm:px-6 lg:h-[68px] lg:gap-4 lg:px-6 xl:gap-8 xl:px-8">
         {/* Group 1: Logo + Main Menu */}
         <div className="flex min-w-0 items-center lg:gap-3 xl:gap-7">

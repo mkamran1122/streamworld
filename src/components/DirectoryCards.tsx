@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ArrowUpRight, Globe2, User } from 'lucide-react';
 import type { CountryInfo, CreatorProfile, GameCategory, PageRoute } from '../types';
 import { buildCreatorTargetFromDirectory } from '../utils/creatorIdentity';
@@ -11,7 +12,11 @@ interface GameCardProps {
   onSelect: (game: GameCategory) => void;
 }
 
-export function GameCard({ game, streamCount, onSelect }: GameCardProps) {
+export const GameCard = memo(function GameCard({
+  game,
+  streamCount,
+  onSelect,
+}: GameCardProps) {
   const href = routeToPath({ page: 'game', slug: game.slug });
 
   return (
@@ -66,7 +71,7 @@ export function GameCard({ game, streamCount, onSelect }: GameCardProps) {
       </div>
     </a>
   );
-}
+});
 
 interface CountryCardProps {
   country: CountryInfo;
@@ -74,7 +79,11 @@ interface CountryCardProps {
   onSelect: (code: string) => void;
 }
 
-export function CountryCard({ country, entryCount, onSelect }: CountryCardProps) {
+export const CountryCard = memo(function CountryCard({
+  country,
+  entryCount,
+  onSelect,
+}: CountryCardProps) {
   const href = routeToPath({ page: 'country', code: country.code });
 
   return (
@@ -121,7 +130,7 @@ export function CountryCard({ country, entryCount, onSelect }: CountryCardProps)
       </p>
     </a>
   );
-}
+});
 
 interface CreatorCardProps {
   creator: CreatorProfile;
@@ -129,7 +138,7 @@ interface CreatorCardProps {
   onExploreCreator: (creatorName: string) => void;
 }
 
-export function CreatorCard({
+export const CreatorCard = memo(function CreatorCard({
   creator,
   onNavigate,
   onExploreCreator,
@@ -191,4 +200,4 @@ export function CreatorCard({
       </div>
     </article>
   );
-}
+});

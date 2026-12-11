@@ -81,7 +81,8 @@ export function resolvePrimaryThumbnailUrl(
 export function getYouTubeThumbnailCandidates(
   videoId?: string,
   primaryUrl?: string,
-  extraFallbackSrcs: Array<string | undefined> = []
+  extraFallbackSrcs: Array<string | undefined> = [],
+  preferredSize: 'sm' | 'md' | 'lg' = 'lg'
 ): string[] {
   const candidates: string[] = [];
   const seen = new Set<string>();
@@ -102,6 +103,18 @@ export function getYouTubeThumbnailCandidates(
     /i\d*\.ytimg\.com\/vi(?:_webp)?\/[^/]+\/default\.(?:jpg|webp)/i.test(
       cleanPrimary!
     );
+
+  if (preferredSize === 'sm' && resolvedVideoId) {
+    pushUnique(buildYouTubeThumbnailUrl(resolvedVideoId, 'mqdefault'));
+    pushUnique(buildYouTubeThumbnailUrl(resolvedVideoId, 'hqdefault'));
+    if (cleanPrimary && !isLowResYouTubeDefault) {
+      pushUnique(cleanPrimary);
+    }
+    for (const extra of extraFallbackSrcs) {
+      pushUnique(extra);
+    }
+    return candidates;
+  }
 
   if (cleanPrimary && !isLowResYouTubeDefault) {
     pushUnique(cleanPrimary);

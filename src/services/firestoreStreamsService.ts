@@ -79,7 +79,16 @@ export interface LiveStreamsQueryPage {
   hasMore: boolean;
 }
 
+const LIVE_STREAMS_CACHE_TTL_MS = 60_000;
+
 export class FirestoreStreamsService {
+  private initialCache: {
+    limit: number;
+    fetchedAt: number;
+    result: LiveStreamsQueryPage;
+  } | null = null;
+  private inFlightInitial: Promise<LiveStreamsQueryPage> | null = null;
+
   isConfigured(): boolean {
     return isFirebaseConfigured();
   }
@@ -90,18 +99,31 @@ export class FirestoreStreamsService {
    */
   async fetchLiveStreams(
     pageLimit = DEFAULT_FIRESTORE_LIMIT,
-    cursor: QueryDocumentSnapshot<DocumentData> | null = null
+    cursor: QueryDocumentSnapshot<DocumentData> | null = null,
+    forceRefresh = false
   ): Promise<LiveStreamsQueryPage> {
+    const safeLimit = Math.min(Math.max(pageLimit, 1), 50);
+
+    if (!cursor && !forceRefresh) {
+      if (
+        this.initialCache &&
+        this.initialCache.limit === safeLimit &&
+        Date.now() - this.initialCache.fetchedAt < LIVE_STREAMS_CACHE_TTL_MS
+      ) {
+        return this.initialCache.result;
+      }
+      if (this.inFlightInitial) {
+        return this.inFlightInitial;
+      }
+    }
+
     const db = getFirestoreDb();
     if (!db) {
       throw new Error('Content service environment variables are missing.');
     }
 
-    await validateFirestoreConnection();
-
-    const safeLimit = Math.min(Math.max(pageLimit, 1), 50);
-
-    try {
+    const runQuery = async (): Promise<LiveStreamsQueryPage> => {
+      await validateFirestoreConnection();
       const colRef = collection(db, COLLECTION_PATH);
       const q = cursor
         ? query(
@@ -148,11 +170,34 @@ export class FirestoreStreamsService {
           ? snapshot.docs[snapshot.docs.length - 1]
           : null;
 
-      return {
+      const pageResult: LiveStreamsQueryPage = {
         streams,
         lastCursor,
         hasMore: snapshot.docs.length === safeLimit,
       };
+
+      if (!cursor) {
+        this.initialCache = {
+          limit: safeLimit,
+          fetchedAt: Date.now(),
+          result: pageResult,
+        };
+      }
+
+      return pageResult;
+    };
+
+    try {
+      if (!cursor) {
+        const pending = runQuery().finally(() => {
+          if (this.inFlightInitial === pending) {
+            this.inFlightInitial = null;
+          }
+        });
+        this.inFlightInitial = pending;
+        return await pending;
+      }
+      return await runQuery();
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, COLLECTION_PATH);
     }

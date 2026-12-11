@@ -31,7 +31,7 @@ import { GameCard } from '../components/DirectoryCards';
 import { FollowCreatorButton } from '../components/EngagementButtons';
 import { SeoHead } from '../components/SeoHead';
 import { useAuth } from '../contexts/AuthContext';
-import { useEngagement } from '../contexts/EngagementContext';
+import { useEngagement, useFollowerCount } from '../contexts/EngagementContext';
 import {
   mapAuthErrorMessage,
   requestPasswordReset,
@@ -952,8 +952,10 @@ export function MyProfilePage({ onNavigate }: ProfilePageProps) {
 }
 
 export function PublicProfilePage({ username, onNavigate }: PublicProfilePageProps) {
-  const { followerCounts, loadFollowerCount } = useEngagement();
+  const { loadFollowerCount } = useEngagement();
   const [publicProfile, setPublicProfile] = useState<PublicUserProfile | null>(null);
+  const followerCount =
+    useFollowerCount(publicProfile ? `user_${publicProfile.uid}` : '') ?? 0;
   const [publicFollowing, setPublicFollowing] = useState<FollowedCreatorItem[]>([]);
   const [creatorPosts, setCreatorPosts] = useState<CommunityPostItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1057,7 +1059,6 @@ export function PublicProfilePage({ username, onNavigate }: PublicProfilePagePro
   }
 
   const creatorTarget = buildCreatorTargetFromPublicProfile(publicProfile);
-  const followerCount = followerCounts[creatorTarget.creatorKey] ?? 0;
   const publicFavoriteGames = publicProfile.showFavoriteGamesPublic
     ? publicProfile.favoriteGames
         .map((slug) => discoveryService.getGameBySlug(slug))

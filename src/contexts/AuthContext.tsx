@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { getFirebaseAuth } from '../lib/firebase';
-import { fetchMyAdminRole } from '../services/adminService';
+import { fetchMyAdminRole } from '../services/adminRoleService';
 import {
   logoutUser,
   mapAuthErrorMessage,

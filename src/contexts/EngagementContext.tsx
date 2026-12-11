@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import { Lock, X } from 'lucide-react';
@@ -64,7 +65,6 @@ export interface EngagementContextValue {
   loading: boolean;
   actionError: string | null;
   actionNotice: string | null;
-  followerCounts: Record<string, number>;
   myFollowerCount: number;
   clearFeedback: () => void;
   isFavoriteGame: (slug: string) => boolean;
@@ -98,6 +98,48 @@ export interface EngagementContextValue {
 
 const EngagementContext = createContext<EngagementContextValue | null>(null);
 
+const FOLLOWER_COUNT_CACHE_TTL_MS = 120_000;
+const followerCountFetchedAt = new Map<string, number>();
+const inFlightFollowerCountRequests = new Map<string, Promise<number>>();
+const followerCountValues = new Map<string, number>();
+const followerCountListeners = new Set<() => void>();
+
+function notifyFollowerCountListeners(): void {
+  for (const listener of followerCountListeners) {
+    listener();
+  }
+}
+
+function getFollowerCountSnapshot(creatorKey: string): number | undefined {
+  if (!creatorKey) return undefined;
+  return followerCountValues.get(creatorKey);
+}
+
+function setFollowerCountValue(creatorKey: string, count: number): void {
+  if (!creatorKey) return;
+  const normalized = Math.max(0, count);
+  const existing = followerCountValues.get(creatorKey);
+  followerCountValues.set(creatorKey, normalized);
+  if (existing !== normalized) {
+    notifyFollowerCountListeners();
+  }
+}
+
+function subscribeFollowerCounts(listener: () => void): () => void {
+  followerCountListeners.add(listener);
+  return () => {
+    followerCountListeners.delete(listener);
+  };
+}
+
+export function useFollowerCount(creatorKey: string): number | undefined {
+  return useSyncExternalStore(
+    subscribeFollowerCounts,
+    () => getFollowerCountSnapshot(creatorKey),
+    () => undefined
+  );
+}
+
 interface EngagementProviderProps {
   children: ReactNode;
   liveStreams: LiveStreamRecord[];
@@ -122,7 +164,6 @@ export function EngagementProvider({
   const [preferences, setPreferences] = useState<UserPreferences>(() =>
     buildDefaultPreferences('')
   );
-  const [followerCounts, setFollowerCounts] = useState<Record<string, number>>({});
   const [myFollowerCount, setMyFollowerCount] = useState<number>(0);
 
   const [loading, setLoading] = useState<boolean>(false);
@@ -130,7 +171,6 @@ export function EngagementProvider({
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [authPromptLabel, setAuthPromptLabel] = useState<string | null>(null);
 
-  const requestedFollowerKeysRef = useRef<Set<string>>(new Set());
   const syncingNotificationsRef = useRef<boolean>(false);
   const hasLoadedUserEngagementRef = useRef<boolean>(false);
 
@@ -330,7 +370,13 @@ export function EngagementProvider({
       }
     };
 
-    void runSync();
+    const timerId = window.setTimeout(() => {
+      void runSync();
+    }, 800);
+
+    return () => {
+      window.clearTimeout(timerId);
+    };
   }, [
     favorites,
     following,
@@ -380,15 +426,36 @@ export function EngagementProvider({
   const loadFollowerCount = useCallback(
     async (creatorKey: string): Promise<number> => {
       if (!creatorKey) return 0;
-      if (requestedFollowerKeysRef.current.has(creatorKey)) {
-        return followerCounts[creatorKey] ?? 0;
+
+      const cachedValue = followerCountValues.get(creatorKey);
+      const cachedAt = followerCountFetchedAt.get(creatorKey) ?? 0;
+      if (
+        typeof cachedValue === 'number' &&
+        Date.now() - cachedAt < FOLLOWER_COUNT_CACHE_TTL_MS
+      ) {
+        return cachedValue;
       }
-      requestedFollowerKeysRef.current.add(creatorKey);
-      const count = await fetchCreatorFollowerCount(creatorKey);
-      setFollowerCounts((prev) => ({ ...prev, [creatorKey]: count }));
-      return count;
+
+      const pending = inFlightFollowerCountRequests.get(creatorKey);
+      if (pending) {
+        return pending;
+      }
+
+      const requestPromise = fetchCreatorFollowerCount(creatorKey)
+        .then((count) => {
+          followerCountFetchedAt.set(creatorKey, Date.now());
+          setFollowerCountValue(creatorKey, count);
+          return count;
+        })
+        .catch(() => followerCountValues.get(creatorKey) ?? 0)
+        .finally(() => {
+          inFlightFollowerCountRequests.delete(creatorKey);
+        });
+
+      inFlightFollowerCountRequests.set(creatorKey, requestPromise);
+      return requestPromise;
     },
-    [followerCounts]
+    []
   );
 
   const toggleFavoriteGame = useCallback(
@@ -529,26 +596,21 @@ export function EngagementProvider({
 
       clearFeedback();
       const prevFollowing = following;
-      const prevCount = followerCounts[target.creatorKey] ?? 0;
+      const prevCount = followerCountValues.get(target.creatorKey) ?? 0;
       const alreadyFollowing = followingKeySet.has(target.creatorKey);
 
       if (alreadyFollowing) {
         setFollowing(
           prevFollowing.filter((f) => f.creatorKey !== target.creatorKey)
         );
-        setFollowerCounts((prev) => ({
-          ...prev,
-          [target.creatorKey]: Math.max(0, prevCount - 1),
-        }));
+        setFollowerCountValue(target.creatorKey, Math.max(0, prevCount - 1));
+        followerCountFetchedAt.set(target.creatorKey, Date.now());
         try {
           await unfollowCreator(uid, target.creatorKey);
           setActionNotice(`Unfollowed ${target.creatorName}.`);
         } catch (err) {
           setFollowing(prevFollowing);
-          setFollowerCounts((prev) => ({
-            ...prev,
-            [target.creatorKey]: prevCount,
-          }));
+          setFollowerCountValue(target.creatorKey, prevCount);
           setActionError(mapEngagementError(err));
         }
       } else {
@@ -558,10 +620,8 @@ export function EngagementProvider({
           createdAtIso: new Date().toISOString(),
         };
         setFollowing([optimistic, ...prevFollowing]);
-        setFollowerCounts((prev) => ({
-          ...prev,
-          [target.creatorKey]: prevCount + 1,
-        }));
+        setFollowerCountValue(target.creatorKey, prevCount + 1);
+        followerCountFetchedAt.set(target.creatorKey, Date.now());
         try {
           const saved = await followCreator(uid, target);
           setFollowing((curr) =>
@@ -572,17 +632,13 @@ export function EngagementProvider({
           setActionNotice(`Now following ${target.creatorName}.`);
         } catch (err) {
           setFollowing(prevFollowing);
-          setFollowerCounts((prev) => ({
-            ...prev,
-            [target.creatorKey]: prevCount,
-          }));
+          setFollowerCountValue(target.creatorKey, prevCount);
           setActionError(mapEngagementError(err));
         }
       }
     },
     [
       clearFeedback,
-      followerCounts,
       following,
       followingKeySet,
       requireAuthPrompt,
@@ -746,7 +802,6 @@ export function EngagementProvider({
       loading,
       actionError,
       actionNotice,
-      followerCounts,
       myFollowerCount,
       clearFeedback,
       isFavoriteGame,
@@ -772,7 +827,6 @@ export function EngagementProvider({
       clearAllWatchHistory,
       clearFeedback,
       favorites,
-      followerCounts,
       following,
       isFavoriteGame,
       isFollowingCreator,

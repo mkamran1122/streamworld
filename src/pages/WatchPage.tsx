@@ -675,6 +675,7 @@ function LiveStreamWatchView({
                         youtubeVideoId={rel.videoId}
                         alt={`${rel.title} — ${rel.gameCategory} livestream by ${rel.channelTitle}`}
                         title={rel.gameCategory}
+                        preferredSize="sm"
                         className="h-full w-full"
                       />
                       <span className="absolute top-1.5 left-1.5 rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
@@ -1015,6 +1016,7 @@ function ArchivedVideoWatchView({
                       youtubeVideoId={rel.videoId}
                       alt={`${rel.title} — ${rel.gameCategory} livestream by ${rel.channelTitle}`}
                       title={rel.gameCategory}
+                      preferredSize="sm"
                       className="h-full w-full"
                     />
                     <span className="absolute top-1.5 left-1.5 rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
@@ -1048,6 +1050,7 @@ function ArchivedVideoWatchView({
                       youtubeVideoId={rel.videoId}
                       alt={`${rel.title} — ${rel.gameCategory} video by ${rel.channelTitle}`}
                       title={rel.gameCategory}
+                      preferredSize="sm"
                       className="h-full w-full"
                     />
                   </div>
@@ -1316,6 +1319,7 @@ function CatalogWatchView({
                       alt={`${rel.title} — ${rel.gameName} by ${rel.channelName}`}
                       title={rel.gameName}
                       accentHex={rel.accentHex}
+                      preferredSize="sm"
                       className="h-full w-full"
                     />
                   </div>

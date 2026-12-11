@@ -73,9 +73,11 @@ export function SeoHead({ route, watchContext, context }: SeoHeadProps) {
     if (meta.noindex) {
       removeCanonical();
       removeMetaTag('property', 'og:url');
+      removeMetaTag('name', 'twitter:url');
     } else {
       upsertCanonical(meta.canonicalUrl);
       upsertMetaTag('property', 'og:url', meta.canonicalUrl);
+      upsertMetaTag('name', 'twitter:url', meta.canonicalUrl);
     }
 
     upsertMetaTag('name', 'description', meta.description);

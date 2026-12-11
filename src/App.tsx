@@ -5,20 +5,9 @@ import { SeoHead } from './components/SeoHead';
 import { VerificationBanner } from './components/VerificationBanner';
 import { AuthProvider } from './contexts/AuthContext';
 import { EngagementProvider } from './contexts/EngagementContext';
-import { GAME_DISCOVERY_CATEGORIES } from './data/demoCatalog';
+import { GAME_DISCOVERY_CATEGORIES } from './data/routeMetadata';
 import { useLiveStreams } from './hooks/useLiveStreams';
 import { useVideos } from './hooks/useVideos';
-import {
-  CountriesDirectoryPage,
-  CountryPage,
-  CreatorsDirectoryPage,
-  GamesDirectoryPage,
-  IndividualGamePage,
-  LiveStreamsPage,
-  NotFoundPage,
-  StreamDirectoryPage,
-  VideosPage,
-} from './pages/CatalogPages';
 import { HomePage } from './pages/HomePage';
 import type {
   GameDiscoveryCategory,
@@ -28,6 +17,40 @@ import type {
   VideoFilterState,
 } from './types';
 import { parsePathnameToRoute, routeToPath } from './utils/routes';
+
+const LiveStreamsPage = lazy(() =>
+  import('./pages/CatalogPages').then((mod) => ({ default: mod.LiveStreamsPage }))
+);
+const VideosPage = lazy(() =>
+  import('./pages/CatalogPages').then((mod) => ({ default: mod.VideosPage }))
+);
+const StreamDirectoryPage = lazy(() =>
+  import('./pages/CatalogPages').then((mod) => ({
+    default: mod.StreamDirectoryPage,
+  }))
+);
+const GamesDirectoryPage = lazy(() =>
+  import('./pages/CatalogPages').then((mod) => ({ default: mod.GamesDirectoryPage }))
+);
+const IndividualGamePage = lazy(() =>
+  import('./pages/CatalogPages').then((mod) => ({ default: mod.IndividualGamePage }))
+);
+const CountriesDirectoryPage = lazy(() =>
+  import('./pages/CatalogPages').then((mod) => ({
+    default: mod.CountriesDirectoryPage,
+  }))
+);
+const CountryPage = lazy(() =>
+  import('./pages/CatalogPages').then((mod) => ({ default: mod.CountryPage }))
+);
+const CreatorsDirectoryPage = lazy(() =>
+  import('./pages/CatalogPages').then((mod) => ({
+    default: mod.CreatorsDirectoryPage,
+  }))
+);
+const NotFoundPage = lazy(() =>
+  import('./pages/NotFoundPage').then((mod) => ({ default: mod.NotFoundPage }))
+);
 
 const WatchPage = lazy(() =>
   import('./pages/WatchPage').then((mod) => ({ default: mod.WatchPage }))
@@ -171,8 +194,20 @@ export default function App() {
     'All' | GameDiscoveryCategory
   >(() => resolveCategoryFromSearch(window.location.search));
 
-  const liveState = useLiveStreams();
-  const videosState = useVideos();
+  const needsStreamData =
+    route.page === 'home' ||
+    route.page === 'live' ||
+    route.page === 'videos' ||
+    route.page === 'trending' ||
+    route.page === 'games' ||
+    route.page === 'game' ||
+    route.page === 'creators' ||
+    route.page === 'watch' ||
+    route.page === 'feed' ||
+    route.page === 'notifications';
+
+  const liveState = useLiveStreams(needsStreamData);
+  const videosState = useVideos(needsStreamData);
 
   useEffect(() => {
     const onPopState = () => {
@@ -321,6 +356,7 @@ export default function App() {
           />
         )}
 
+        <Suspense fallback={<RouteFallback />}>
         {route.page === 'live' && (
           <LiveStreamsPage
             liveState={liveState}
@@ -398,125 +434,68 @@ export default function App() {
         )}
 
         {route.page === 'watch' && (
-          <Suspense fallback={<RouteFallback />}>
-            <WatchPage
-              streamId={route.id}
-              liveState={liveState}
-              videosState={videosState}
-              onNavigate={navigate}
-              onWatch={handleWatch}
-            />
-          </Suspense>
+          <WatchPage
+            streamId={route.id}
+            liveState={liveState}
+            videosState={videosState}
+            onNavigate={navigate}
+            onWatch={handleWatch}
+          />
         )}
 
-        {route.page === 'about' && (
-          <Suspense fallback={<RouteFallback />}>
-            <AboutPage onNavigate={navigate} />
-          </Suspense>
-        )}
+        {route.page === 'about' && <AboutPage onNavigate={navigate} />}
 
-        {route.page === 'contact' && (
-          <Suspense fallback={<RouteFallback />}>
-            <ContactPage onNavigate={navigate} />
-          </Suspense>
-        )}
+        {route.page === 'contact' && <ContactPage onNavigate={navigate} />}
 
-        {route.page === 'privacy' && (
-          <Suspense fallback={<RouteFallback />}>
-            <PrivacyPolicyPage />
-          </Suspense>
-        )}
+        {route.page === 'privacy' && <PrivacyPolicyPage />}
 
-        {route.page === 'terms' && (
-          <Suspense fallback={<RouteFallback />}>
-            <TermsOfServicePage />
-          </Suspense>
-        )}
+        {route.page === 'terms' && <TermsOfServicePage />}
 
-        {route.page === 'login' && (
-          <Suspense fallback={<RouteFallback />}>
-            <LoginPage onNavigate={navigate} />
-          </Suspense>
-        )}
+        {route.page === 'login' && <LoginPage onNavigate={navigate} />}
 
-        {route.page === 'signup' && (
-          <Suspense fallback={<RouteFallback />}>
-            <SignupPage onNavigate={navigate} />
-          </Suspense>
-        )}
+        {route.page === 'signup' && <SignupPage onNavigate={navigate} />}
 
         {route.page === 'forgotPassword' && (
-          <Suspense fallback={<RouteFallback />}>
-            <ForgotPasswordPage onNavigate={navigate} />
-          </Suspense>
+          <ForgotPasswordPage onNavigate={navigate} />
         )}
 
-        {route.page === 'profile' && (
-          <Suspense fallback={<RouteFallback />}>
-            <MyProfilePage onNavigate={navigate} />
-          </Suspense>
-        )}
+        {route.page === 'profile' && <MyProfilePage onNavigate={navigate} />}
 
-        {route.page === 'editProfile' && (
-          <Suspense fallback={<RouteFallback />}>
-            <EditProfilePage onNavigate={navigate} />
-          </Suspense>
-        )}
+        {route.page === 'editProfile' && <EditProfilePage onNavigate={navigate} />}
 
-        {route.page === 'account' && (
-          <Suspense fallback={<RouteFallback />}>
-            <AccountPage onNavigate={navigate} />
-          </Suspense>
-        )}
+        {route.page === 'account' && <AccountPage onNavigate={navigate} />}
 
         {route.page === 'publicProfile' && (
-          <Suspense fallback={<RouteFallback />}>
-            <PublicProfilePage username={route.username} onNavigate={navigate} />
-          </Suspense>
+          <PublicProfilePage username={route.username} onNavigate={navigate} />
         )}
 
-        {route.page === 'admin' && (
-          <Suspense fallback={<RouteFallback />}>
-            <AdminDashboardPage onNavigate={navigate} />
-          </Suspense>
-        )}
+        {route.page === 'admin' && <AdminDashboardPage onNavigate={navigate} />}
 
         {route.page === 'feed' && (
-          <Suspense fallback={<RouteFallback />}>
-            <PersonalizedFeedPage
-              liveState={liveState}
-              videosState={videosState}
-              onNavigate={navigate}
-              onWatch={handleWatch}
-            />
-          </Suspense>
+          <PersonalizedFeedPage
+            liveState={liveState}
+            videosState={videosState}
+            onNavigate={navigate}
+            onWatch={handleWatch}
+          />
         )}
 
         {route.page === 'notifications' && (
-          <Suspense fallback={<RouteFallback />}>
-            <NotificationsPage onNavigate={navigate} onWatch={handleWatch} />
-          </Suspense>
+          <NotificationsPage onNavigate={navigate} onWatch={handleWatch} />
         )}
 
-        {route.page === 'community' && (
-          <Suspense fallback={<RouteFallback />}>
-            <CommunityHubPage onNavigate={navigate} />
-          </Suspense>
-        )}
+        {route.page === 'community' && <CommunityHubPage onNavigate={navigate} />}
 
         {route.page === 'communityPost' && (
-          <Suspense fallback={<RouteFallback />}>
-            <CommunityPostDetailPage postId={route.postId} onNavigate={navigate} />
-          </Suspense>
+          <CommunityPostDetailPage postId={route.postId} onNavigate={navigate} />
         )}
 
         {route.page === 'affiliateProducts' && (
-          <Suspense fallback={<RouteFallback />}>
-            <AffiliateProductsPage onNavigate={navigate} />
-          </Suspense>
+          <AffiliateProductsPage onNavigate={navigate} />
         )}
 
         {route.page === 'notFound' && <NotFoundPage onNavigate={navigate} />}
+        </Suspense>
         </main>
 
         <Footer onNavigate={navigate} />

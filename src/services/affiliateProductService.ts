@@ -604,21 +604,48 @@ export async function writeAffiliateAuditLog(
   });
 }
 
+const AFFILIATE_PRODUCTS_CACHE_TTL_MS = 120_000;
+let cachedPublishedProducts: {
+  limit: number;
+  fetchedAt: number;
+  items: AffiliateProductItem[];
+} | null = null;
+let inFlightPublishedProducts: Promise<AffiliateProductItem[]> | null = null;
+
+export function invalidatePublishedAffiliateProductsCache(): void {
+  cachedPublishedProducts = null;
+}
+
 /**
  * Fetches published affiliate products for public visitors on /gaming-gear.
  */
 export async function fetchPublishedAffiliateProducts(
-  maxResults = 60
+  maxResults = 60,
+  forceRefresh = false
 ): Promise<AffiliateProductItem[]> {
+  const safeLimit = Math.min(Math.max(maxResults, 1), 100);
+
+  if (!forceRefresh) {
+    if (
+      cachedPublishedProducts &&
+      cachedPublishedProducts.limit === safeLimit &&
+      Date.now() - cachedPublishedProducts.fetchedAt < AFFILIATE_PRODUCTS_CACHE_TTL_MS
+    ) {
+      return cachedPublishedProducts.items;
+    }
+    if (inFlightPublishedProducts) {
+      return inFlightPublishedProducts;
+    }
+  }
+
   const db = getFirestoreDb();
   if (!db) {
     throw new Error('Content service environment variables are missing.');
   }
 
   const col = APP_CONFIG.firestoreCollections.affiliateProducts;
-  const safeLimit = Math.min(Math.max(maxResults, 1), 100);
 
-  try {
+  const requestPromise = (async () => {
     const q = query(
       collection(db, col),
       where('status', '==', 'published'),
@@ -626,9 +653,24 @@ export async function fetchPublishedAffiliateProducts(
       limit(safeLimit)
     );
     const snap = await getDocs(q);
-    return snap.docs.map(mapAffiliateProductDoc);
+    const items = snap.docs.map(mapAffiliateProductDoc);
+    cachedPublishedProducts = {
+      limit: safeLimit,
+      fetchedAt: Date.now(),
+      items,
+    };
+    return items;
+  })();
+
+  inFlightPublishedProducts = requestPromise;
+  try {
+    return await requestPromise;
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, col);
+    return handleFirestoreError(error, OperationType.LIST, col);
+  } finally {
+    if (inFlightPublishedProducts === requestPromise) {
+      inFlightPublishedProducts = null;
+    }
   }
 }
 
@@ -738,6 +780,7 @@ export async function createAffiliateProduct(
 
   try {
     await setDoc(docRef, record);
+    invalidatePublishedAffiliateProductsCache();
 
     await writeAffiliateAuditLog(
       actor,
@@ -772,6 +815,7 @@ export async function updateAffiliateProduct(
       updatedBy: actor.actorUid,
       updatedAt: serverTimestamp(),
     });
+    invalidatePublishedAffiliateProductsCache();
 
     await writeAffiliateAuditLog(
       actor,
@@ -804,6 +848,7 @@ export async function setAffiliateProductStatus(
       updatedBy: actor.actorUid,
       updatedAt: serverTimestamp(),
     });
+    invalidatePublishedAffiliateProductsCache();
 
     await writeAffiliateAuditLog(
       actor,
@@ -833,6 +878,7 @@ export async function deleteAffiliateProduct(
 
   try {
     await deleteDoc(docRef);
+    invalidatePublishedAffiliateProductsCache();
 
     await writeAffiliateAuditLog(
       actor,

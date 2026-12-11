@@ -198,7 +198,7 @@ export function buildSeoMetadata(
     url: buildAbsoluteUrl(origin, '/'),
     description:
       'One Platform. Every Game. Live Around the World. Global gaming livestream, video, community, and creator discovery platform.',
-    logo: buildAbsoluteUrl(origin, '/favicon.svg'),
+    logo: buildAbsoluteUrl(origin, '/android-chrome-512x512.png'),
   };
 
   const websiteSchema: Record<string, unknown> = {
@@ -507,7 +507,7 @@ export function buildSeoMetadata(
           url: buildAbsoluteUrl(origin, '/'),
           logo: {
             '@type': 'ImageObject',
-            url: buildAbsoluteUrl(origin, '/favicon.svg'),
+            url: buildAbsoluteUrl(origin, '/android-chrome-512x512.png'),
           },
         },
         genre: gameName,

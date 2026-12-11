@@ -18,4 +18,4 @@ Disallow: /__watch_shell.html
 Disallow: /__profile_shell.html
 Disallow: /__community_shell.html
 
-Sitemap: https://streamworld-700b6.web.app/sitemap.xml
+Sitemap: https://streamworld.online/sitemap.xml

@@ -128,6 +128,29 @@ export function doesRecordMatchGame(
 }
 
 /**
+ * Computes a single-pass O(S + V) count map of streams & videos per GameSlug.
+ */
+export function buildGameStreamCountMap(
+  streams: ReadonlyArray<{ gameCategory: string; matchedGameSlug?: GameSlug }>,
+  videos: ReadonlyArray<{ gameCategory: string; matchedGameSlug?: GameSlug }>
+): Map<GameSlug, number> {
+  const counts = new Map<GameSlug, number>();
+  for (const s of streams) {
+    const slug = s.matchedGameSlug ?? matchGameSlug(s.gameCategory);
+    if (slug) {
+      counts.set(slug, (counts.get(slug) ?? 0) + 1);
+    }
+  }
+  for (const v of videos) {
+    const slug = v.matchedGameSlug ?? matchGameSlug(v.gameCategory);
+    if (slug) {
+      counts.set(slug, (counts.get(slug) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
+/**
  * Returns related games sharing overlapping discovery categories.
  */
 export function getRelatedGames(

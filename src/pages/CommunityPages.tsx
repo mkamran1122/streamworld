@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import {
   AlertCircle,
@@ -24,10 +24,13 @@ import {
   User as UserIcon,
   X,
 } from 'lucide-react';
-import {
-  ReportContentModal,
-  type ReportTargetPayload,
-} from '../components/ReportContentModal';
+import type { ReportTargetPayload } from '../components/ReportContentModal';
+
+const ReportContentModal = lazy(() =>
+  import('../components/ReportContentModal').then((mod) => ({
+    default: mod.ReportContentModal,
+  }))
+);
 import { SeoHead } from '../components/SeoHead';
 import { useAuth } from '../contexts/AuthContext';
 import { useEngagement } from '../contexts/EngagementContext';
@@ -1483,11 +1486,15 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
         </div>
       )}
 
-      <ReportContentModal
-        target={reportTarget}
-        onClose={() => setReportTarget(null)}
-        onSubmitted={() => setNotice('Report submitted to StreamWorld moderation.')}
-      />
+      {reportTarget && (
+        <Suspense fallback={null}>
+          <ReportContentModal
+            target={reportTarget}
+            onClose={() => setReportTarget(null)}
+            onSubmitted={() => setNotice('Report submitted to StreamWorld moderation.')}
+          />
+        </Suspense>
+      )}
 
       <PersonaProfileModal
         target={personaProfileTarget}
@@ -2732,11 +2739,15 @@ export function CommunityPostDetailPage({
         </div>
       )}
 
-      <ReportContentModal
-        target={reportTarget}
-        onClose={() => setReportTarget(null)}
-        onSubmitted={() => setNotice('Report submitted to StreamWorld moderation.')}
-      />
+      {reportTarget && (
+        <Suspense fallback={null}>
+          <ReportContentModal
+            target={reportTarget}
+            onClose={() => setReportTarget(null)}
+            onSubmitted={() => setNotice('Report submitted to StreamWorld moderation.')}
+          />
+        </Suspense>
+      )}
 
       <PersonaProfileModal
         target={personaProfileTarget}

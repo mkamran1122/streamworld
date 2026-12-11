@@ -1,7 +1,7 @@
-import { useEffect, type MouseEvent } from 'react';
+import { useEffect, useRef, type MouseEvent } from 'react';
 import { Bookmark, Heart, UserCheck, UserPlus } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { useEngagement } from '../contexts/EngagementContext';
+import { useEngagement, useFollowerCount } from '../contexts/EngagementContext';
 import type {
   CreatorFollowTarget,
   GameCategory,
@@ -155,15 +155,45 @@ export function FollowCreatorButton({
   const {
     isFollowingCreator,
     toggleFollowCreator,
-    followerCounts,
     loadFollowerCount,
   } = useEngagement();
+  const count = useFollowerCount(target.creatorKey);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    if (showFollowerCount && target.creatorKey) {
-      void loadFollowerCount(target.creatorKey);
+    if (!showFollowerCount || !target.creatorKey) {
+      return;
     }
-  }, [loadFollowerCount, showFollowerCount, target.creatorKey]);
+
+    if (typeof count === 'number') {
+      return;
+    }
+
+    const el = buttonRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      void loadFollowerCount(target.creatorKey);
+      return;
+    }
+
+    let triggered = false;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (triggered) return;
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            triggered = true;
+            void loadFollowerCount(target.creatorKey);
+            observer.disconnect();
+            break;
+          }
+        }
+      },
+      { rootMargin: '240px 0px' }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [count, loadFollowerCount, showFollowerCount, target.creatorKey]);
 
   const isOwnProfile =
     Boolean(user?.uid) &&
@@ -171,7 +201,6 @@ export function FollowCreatorButton({
       target.creatorKey === `user_${user?.uid}`);
 
   const following = isFollowingCreator(target.creatorKey);
-  const count = followerCounts[target.creatorKey];
 
   if (isOwnProfile) {
     return null;
@@ -179,6 +208,7 @@ export function FollowCreatorButton({
 
   return (
     <button
+      ref={buttonRef}
       type="button"
       onClick={(e) => {
         e.preventDefault();

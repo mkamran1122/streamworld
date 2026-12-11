@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import {
   ArrowRight,
   Compass,
@@ -16,8 +16,8 @@ import type { UseLiveStreamsResult } from '../hooks/useLiveStreams';
 import type { UseVideosResult } from '../hooks/useVideos';
 import { buildPersonalizedFeed } from '../services/engagementService';
 import { discoveryService } from '../services/youtubeService';
-import type { GameCategory, GameDiscoveryCategory, GameSlug, PageRoute } from '../types';
-import { doesRecordMatchGame } from '../utils/gameMatch';
+import type { GameCategory, GameDiscoveryCategory, PageRoute } from '../types';
+import { buildGameStreamCountMap } from '../utils/gameMatch';
 import { routeToPath } from '../utils/routes';
 import { ArtworkMedia } from '../components/ArtworkMedia';
 import { CountryCard, CreatorCard, GameCard } from '../components/DirectoryCards';
@@ -89,18 +89,46 @@ export function HomePage({
 
   const spotlightStream = featuredLiveStreams[0];
 
-  const countByGame = (slug: GameSlug) => {
-    const liveMatches = liveState.streams.filter((s) =>
-      doesRecordMatchGame(s.gameCategory, s.matchedGameSlug, slug)
-    ).length;
-    const videoMatches = videosState.videos.filter((v) =>
-      doesRecordMatchGame(v.gameCategory, v.matchedGameSlug, slug)
-    ).length;
-    return liveMatches + videoMatches;
-  };
+  const gameStreamCounts = useMemo(
+    () => buildGameStreamCountMap(liveState.streams, videosState.videos),
+    [liveState.streams, videosState.videos]
+  );
 
-  const countByCountry = (code: string) =>
-    allCatalogItems.filter((item) => item.countryCode === code).length;
+  const countryEntryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of allCatalogItems) {
+      counts.set(item.countryCode, (counts.get(item.countryCode) ?? 0) + 1);
+    }
+    return counts;
+  }, [allCatalogItems]);
+
+  const categorySummaries = useMemo(
+    () =>
+      GAME_DISCOVERY_CATEGORIES.map((category) => {
+        const matchingGames = allGames.filter((g) =>
+          g.categories.includes(category)
+        );
+        return {
+          category,
+          count: matchingGames.length,
+          previewTitles: matchingGames
+            .slice(0, 2)
+            .map((g) => g.name)
+            .join(', '),
+        };
+      }),
+    [allGames]
+  );
+
+  const handleSelectGame = useCallback(
+    (selected: GameCategory) => onNavigate({ page: 'game', slug: selected.slug }),
+    [onNavigate]
+  );
+
+  const handleSelectCountry = useCallback(
+    (code: string) => onNavigate({ page: 'country', code }),
+    [onNavigate]
+  );
 
   return (
     <div className="space-y-7 pb-6 sm:space-y-16 sm:pb-8">
@@ -162,24 +190,31 @@ export function HomePage({
             {/* Hero 16:9 Showcase Visual */}
             <div className="lg:col-span-6">
               <div className="relative aspect-[16/9] min-h-[168px] overflow-hidden rounded-xl border border-white/10 bg-[#10141F] sm:aspect-auto sm:h-full sm:min-h-[260px]">
-                <ArtworkMedia
-                  src={
-                    spotlightStream
-                      ? spotlightStream.thumbnailUrl || undefined
-                      : GENERATED_MEDIA.heroArena
-                  }
-                  youtubeVideoId={spotlightStream?.videoId}
-                  alt={
-                    spotlightStream
-                      ? `${spotlightStream.title} — ${spotlightStream.gameCategory}`
-                      : 'StreamWorld esports arena and global gaming broadcast showcase'
-                  }
-                  title={spotlightStream?.gameCategory || 'Global Broadcast Discovery'}
-                  subtitle={spotlightStream?.channelTitle || 'Live Streams'}
-                  className="h-full w-full"
-                  imageClassName="lg:h-full object-cover"
-                  eager
-                />
+                {liveState.loading && !spotlightStream ? (
+                  <div
+                    aria-hidden="true"
+                    className="h-full w-full bg-[radial-gradient(circle_at_30%_25%,rgba(124,58,237,0.18),transparent_60%),linear-gradient(135deg,#0D121F_0%,#131B2E_100%)]"
+                  />
+                ) : (
+                  <ArtworkMedia
+                    src={
+                      spotlightStream
+                        ? spotlightStream.thumbnailUrl || undefined
+                        : GENERATED_MEDIA.heroArena
+                    }
+                    youtubeVideoId={spotlightStream?.videoId}
+                    alt={
+                      spotlightStream
+                        ? `${spotlightStream.title} — ${spotlightStream.gameCategory}`
+                        : 'StreamWorld esports arena and global gaming broadcast showcase'
+                    }
+                    title={spotlightStream?.gameCategory || 'Global Broadcast Discovery'}
+                    subtitle={spotlightStream?.channelTitle || 'Live Streams'}
+                    className="h-full w-full"
+                    imageClassName="lg:h-full object-cover"
+                    eager
+                  />
+                )}
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090B10]/95 via-[#090B10]/45 to-transparent"
@@ -374,10 +409,8 @@ export function HomePage({
               <GameCard
                 key={game.id}
                 game={game}
-                streamCount={countByGame(game.slug)}
-                onSelect={(selected) =>
-                  onNavigate({ page: 'game', slug: selected.slug })
-                }
+                streamCount={gameStreamCounts.get(game.slug) ?? 0}
+                onSelect={handleSelectGame}
               />
             ))}
           </div>
@@ -443,16 +476,7 @@ export function HomePage({
             onAction={() => onSelectGameCategory('All')}
           />
           <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:mt-6 sm:gap-3 md:grid-cols-4">
-            {GAME_DISCOVERY_CATEGORIES.map((category) => {
-              const matchingGames = allGames.filter((g) =>
-                g.categories.includes(category)
-              );
-              const previewTitles = matchingGames
-                .slice(0, 2)
-                .map((g) => g.name)
-                .join(', ');
-
-              return (
+            {categorySummaries.map(({ category, count, previewTitles }) => (
                 <a
                   key={category}
                   href={`/games?category=${encodeURIComponent(category)}`}
@@ -467,15 +491,14 @@ export function HomePage({
                       {category}
                     </p>
                     <span className="tabular-nums shrink-0 font-mono text-xs text-slate-400">
-                      {matchingGames.length}
+                      {count}
                     </span>
                   </div>
                   <p className="truncate text-xs text-slate-400">
                     {previewTitles}
                   </p>
                 </a>
-              );
-            })}
+            ))}
           </div>
         </section>
 
@@ -495,8 +518,8 @@ export function HomePage({
               <CountryCard
                 key={country.code}
                 country={country}
-                entryCount={countByCountry(country.code)}
-                onSelect={(code) => onNavigate({ page: 'country', code })}
+                entryCount={countryEntryCounts.get(country.code) ?? 0}
+                onSelect={handleSelectCountry}
               />
             ))}
           </div>

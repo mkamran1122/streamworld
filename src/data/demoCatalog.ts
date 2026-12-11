@@ -1,8 +1,8 @@
+import { GAME_DISCOVERY_CATEGORIES } from './routeMetadata';
 import type {
   CountryInfo,
   CreatorProfile,
   GameCategory,
-  GameDiscoveryCategory,
   StreamItem,
 } from '../types';
 
@@ -10,19 +10,10 @@ import type {
  * Generated local hero banner used only when no active spotlight stream is available.
  */
 export const GENERATED_MEDIA = {
-  heroArena: '/src/assets/images/hero_gaming_arena_1796534603294.jpg',
+  heroArena: '/src/assets/images/hero_gaming_arena_1796534603294.webp',
 };
 
-export const GAME_DISCOVERY_CATEGORIES: GameDiscoveryCategory[] = [
-  'Action & Adventure',
-  'Battle Royale',
-  'FPS & Tactical Shooter',
-  'MOBA',
-  'Sports & Racing',
-  'RPG & MMORPG',
-  'Survival & Sandbox',
-  'Mobile Gaming',
-];
+export { GAME_DISCOVERY_CATEGORIES };
 
 /**
  * Complete 40-game StreamWorld catalog with verified official game artwork,

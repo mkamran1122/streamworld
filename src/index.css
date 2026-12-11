@@ -92,20 +92,11 @@
   }
 }
 
-@keyframes sw-gaming-glow {
-  0%, 100% {
-    box-shadow: 0 0 12px rgba(139, 92, 246, 0.32), 0 0 24px rgba(56, 189, 248, 0.14);
-  }
-  50% {
-    box-shadow: 0 0 16px rgba(56, 189, 248, 0.45), 0 0 28px rgba(168, 85, 247, 0.28);
-  }
-}
-
 .sw-gaming-btn {
   position: relative;
   overflow: hidden;
   padding: 1.5px;
-  animation: sw-gaming-glow 2.8s ease-in-out infinite;
+  box-shadow: 0 0 14px rgba(139, 92, 246, 0.36), 0 0 26px rgba(56, 189, 248, 0.16);
 }
 
 .sw-gaming-btn::before {
@@ -125,6 +116,7 @@
   );
   z-index: 0;
   pointer-events: none;
+  will-change: transform;
   animation: sw-gamer-border-spin 3.8s linear infinite;
 }
 
@@ -141,6 +133,7 @@
   );
   z-index: 20;
   pointer-events: none;
+  will-change: transform;
   animation: sw-gaming-sheen 3.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 

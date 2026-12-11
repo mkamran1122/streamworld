@@ -22,14 +22,19 @@ export interface AppRuntimeConfig {
  * Environment-safe frontend configuration.
  * Private secrets such as YOUTUBE_API_KEY are never included in frontend code.
  */
-const DEFAULT_CANONICAL_SITE_URL = 'https://streamworld-700b6.web.app';
+const DEFAULT_CANONICAL_SITE_URL = 'https://streamworld.online';
+const LEGACY_FIREBASE_HOSTING_ORIGIN = 'https://streamworld-700b6.web.app';
+const rawConfiguredSiteUrl = (import.meta.env.VITE_SITE_URL || '')
+  .trim()
+  .replace(/\/+$/, '');
 
 export const APP_CONFIG: AppRuntimeConfig = {
   appName: 'StreamWorld',
   tagline: 'One Platform. Every Game. Live Around the World.',
-  siteUrl: (
-    import.meta.env.VITE_SITE_URL || DEFAULT_CANONICAL_SITE_URL
-  ).replace(/\/+$/, ''),
+  siteUrl:
+    !rawConfiguredSiteUrl || rawConfiguredSiteUrl === LEGACY_FIREBASE_HOSTING_ORIGIN
+      ? DEFAULT_CANONICAL_SITE_URL
+      : rawConfiguredSiteUrl,
   activeDataSource: 'firestore',
   youtubeBackendProxyBase: '/api/youtube',
   firebase: {

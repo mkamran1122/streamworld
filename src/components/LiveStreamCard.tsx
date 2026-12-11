@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { AlertCircle, Clock, Play, Radio, RefreshCw } from 'lucide-react';
 import type { LiveStreamRecord, PageRoute } from '../types';
 import { buildCreatorKey } from '../utils/creatorIdentity';
@@ -12,7 +13,7 @@ interface LiveStreamCardProps {
   onNavigate: (route: PageRoute) => void;
 }
 
-export function LiveStreamCard({
+export const LiveStreamCard = memo(function LiveStreamCard({
   stream,
   onWatch,
   onNavigate,
@@ -147,7 +148,7 @@ export function LiveStreamCard({
       </div>
     </article>
   );
-}
+});
 
 export function LiveStreamCardSkeleton() {
   return (

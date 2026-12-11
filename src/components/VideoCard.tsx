@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Calendar, Clock, Play } from 'lucide-react';
 import type { PageRoute, VideoRecord } from '../types';
 import { buildCreatorKey } from '../utils/creatorIdentity';
@@ -12,7 +13,11 @@ interface VideoCardProps {
   onNavigate: (route: PageRoute) => void;
 }
 
-export function VideoCard({ video, onWatch, onNavigate }: VideoCardProps) {
+export const VideoCard = memo(function VideoCard({
+  video,
+  onWatch,
+  onNavigate,
+}: VideoCardProps) {
   const watchHref = routeToPath({ page: 'watch', id: video.videoId });
   const isCompletedStream = video.source === 'completed_livestream';
   const displayDate = video.publishedAt ?? video.actualEndTime ?? video.archivedAt;
@@ -147,4 +152,4 @@ export function VideoCard({ video, onWatch, onNavigate }: VideoCardProps) {
       </div>
     </article>
   );
-}
+});

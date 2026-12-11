@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { ExternalLink, Package } from 'lucide-react';
 import {
   formatAffiliatePrice,
@@ -11,7 +11,7 @@ interface AffiliateProductCardProps {
   priority?: boolean;
 }
 
-export function AffiliateProductCard({
+export const AffiliateProductCard = memo(function AffiliateProductCard({
   product,
   priority = false,
 }: AffiliateProductCardProps) {
@@ -139,4 +139,4 @@ export function AffiliateProductCard({
       </div>
     </article>
   );
-}
+});

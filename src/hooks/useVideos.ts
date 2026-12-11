@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import { parseFirestoreErrorMessage } from '../lib/firebase';
 import {
@@ -51,39 +51,50 @@ export interface UseVideosResult {
   loadMore: () => Promise<void>;
 }
 
-export function useVideos(): UseVideosResult {
+export function useVideos(enabled = true): UseVideosResult {
   const [firestoreVideos, setFirestoreVideos] = useState<VideoRecord[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(enabled);
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [lastCursor, setLastCursor] =
     useState<QueryDocumentSnapshot<DocumentData> | null>(null);
   const [hasMore, setHasMore] = useState<boolean>(false);
   const configured = firestoreVideosService.isConfigured();
+  const hasFetchedRef = useRef<boolean>(false);
 
-  const fetchInitial = useCallback(async () => {
-    if (!configured) {
-      setFirestoreVideos([]);
-      setHasMore(false);
-      setLoading(false);
-      return;
-    }
+  const fetchInitial = useCallback(
+    async (forceRefresh = false) => {
+      hasFetchedRef.current = true;
+      if (!configured) {
+        setFirestoreVideos([]);
+        setHasMore(false);
+        setLoading(false);
+        return;
+      }
 
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await firestoreVideosService.fetchVideos(DEFAULT_VIDEOS_LIMIT);
-      setFirestoreVideos(result.videos);
-      setLastCursor(result.lastCursor);
-      setHasMore(result.hasMore);
-    } catch (err) {
-      setError(parseFirestoreErrorMessage(err));
-      setFirestoreVideos([]);
-      setHasMore(false);
-    } finally {
-      setLoading(false);
-    }
-  }, [configured]);
+      setLoading(true);
+      setError(null);
+      try {
+        const result = await firestoreVideosService.fetchVideos(
+          DEFAULT_VIDEOS_LIMIT,
+          null,
+          forceRefresh
+        );
+        setFirestoreVideos(result.videos);
+        setLastCursor(result.lastCursor);
+        setHasMore(result.hasMore);
+      } catch (err) {
+        setError(parseFirestoreErrorMessage(err));
+        setFirestoreVideos([]);
+        setHasMore(false);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [configured]
+  );
+
+  const refresh = useCallback(() => fetchInitial(true), [fetchInitial]);
 
   const loadMore = useCallback(async () => {
     if (!lastCursor || loadingMore || !hasMore) return;
@@ -108,8 +119,9 @@ export function useVideos(): UseVideosResult {
   }, [hasMore, lastCursor, loadingMore]);
 
   useEffect(() => {
-    void fetchInitial();
-  }, [fetchInitial]);
+    if (!enabled || hasFetchedRef.current) return;
+    void fetchInitial(false);
+  }, [enabled, fetchInitial]);
 
   // Combine archived Firestore videos with preserved catalog highlights without duplicates.
   // Real Firestore records always take precedence when sharing a YouTube videoId.
@@ -131,7 +143,7 @@ export function useVideos(): UseVideosResult {
     error,
     hasMore,
     isConfigured: configured,
-    refresh: fetchInitial,
+    refresh,
     loadMore,
   };
 }

@@ -23,7 +23,7 @@ interface StaticSeoRoute {
   prerenderHtml: string;
 }
 
-const DEFAULT_CANONICAL_SITE_URL = 'https://streamworld-700b6.web.app';
+const DEFAULT_CANONICAL_SITE_URL = 'https://streamworld.online';
 const DEFAULT_HERO_IMAGE = '/src/assets/images/hero_gaming_arena_1796534603294.jpg';
 const DEFAULT_HERO_ALT =
   'StreamWorld global gaming streams and esports arena showcase';
@@ -127,7 +127,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
     url: toAbsoluteUrl(siteOrigin, '/'),
     description:
       'One Platform. Every Game. Live Around the World. Global gaming livestream, video, and creator discovery platform.',
-    logo: toAbsoluteUrl(siteOrigin, '/favicon.svg'),
+    logo: toAbsoluteUrl(siteOrigin, '/android-chrome-512x512.png'),
   };
 
   const websiteSchema: Record<string, unknown> = {
@@ -677,6 +677,7 @@ function injectRouteMeta(
   let html = templateHtml
     .replace(/\s*<link\s+rel=["']canonical["'][^>]*>\s*/gi, '\n')
     .replace(/\s*<meta\s+property=["']og:url["'][^>]*>\s*/gi, '\n')
+    .replace(/\s*<meta\s+name=["']twitter:url["'][^>]*>\s*/gi, '\n')
     .replace(
       /\s*<script[^>]*data-streamworld-seo=["']jsonld["'][^>]*>[\s\S]*?<\/script>\s*/gi,
       '\n'
@@ -727,6 +728,7 @@ function injectRouteMeta(
   if (canonicalHref && !route.noindex && !route.omitCanonical) {
     headExtras.push(`<link rel="canonical" href="${escapeHtml(canonicalHref)}" />`);
     headExtras.push(`<meta property="og:url" content="${escapeHtml(canonicalHref)}" />`);
+    headExtras.push(`<meta name="twitter:url" content="${escapeHtml(canonicalHref)}" />`);
   }
   for (const schema of route.structuredData) {
     headExtras.push(
@@ -761,22 +763,31 @@ export default defineConfig(() => {
             return;
           }
           const distDir = path.resolve(import.meta.dirname, 'dist');
-          const srcHeroImg = path.resolve(
-            import.meta.dirname,
-            'src/assets/images/hero_gaming_arena_1796534603294.jpg'
-          );
           const distImgDir = path.resolve(distDir, 'src/assets/images');
-          if (fs.existsSync(distDir) && fs.existsSync(srcHeroImg)) {
-            fs.mkdirSync(distImgDir, {recursive: true});
-            fs.copyFileSync(
-              srcHeroImg,
-              path.join(distImgDir, 'hero_gaming_arena_1796534603294.jpg')
-            );
+          if (fs.existsSync(distDir)) {
+            for (const heroFilename of [
+              'hero_gaming_arena_1796534603294.jpg',
+              'hero_gaming_arena_1796534603294.webp',
+            ]) {
+              const srcImg = path.resolve(
+                import.meta.dirname,
+                'src/assets/images',
+                heroFilename
+              );
+              if (fs.existsSync(srcImg)) {
+                fs.mkdirSync(distImgDir, {recursive: true});
+                fs.copyFileSync(srcImg, path.join(distImgDir, heroFilename));
+              }
+            }
           }
 
-          const rawSiteUrl = (
-            process.env.VITE_SITE_URL || DEFAULT_CANONICAL_SITE_URL
-          ).replace(/\/+$/, '');
+          const rawEnvSiteUrl = (process.env.VITE_SITE_URL || '')
+            .trim()
+            .replace(/\/+$/, '');
+          const rawSiteUrl =
+            !rawEnvSiteUrl || rawEnvSiteUrl === 'https://streamworld-700b6.web.app'
+              ? DEFAULT_CANONICAL_SITE_URL
+              : rawEnvSiteUrl;
           const baseHtmlPath = path.join(distDir, 'index.html');
           if (fs.existsSync(baseHtmlPath)) {
             const baseHtml = fs.readFileSync(baseHtmlPath, 'utf-8');
@@ -886,7 +897,10 @@ export default defineConfig(() => {
             if (fs.existsSync(sitemapPath)) {
               const sitemap = fs
                 .readFileSync(sitemapPath, 'utf-8')
-                .replace(/<loc>https:\/\/streamworld-700b6\.web\.app/g, `<loc>${rawSiteUrl}`)
+                .replace(
+                  /<loc>https:\/\/(?:streamworld\.online|streamworld-700b6\.web\.app)/g,
+                  `<loc>${rawSiteUrl}`
+                )
                 .replace(/<loc>\//g, `<loc>${rawSiteUrl}/`);
               fs.writeFileSync(sitemapPath, sitemap, 'utf-8');
             }
@@ -895,7 +909,7 @@ export default defineConfig(() => {
               const robots = fs
                 .readFileSync(robotsPath, 'utf-8')
                 .replace(
-                  /Sitemap:\s*(?:https:\/\/streamworld-700b6\.web\.app)?\/sitemap\.xml/g,
+                  /Sitemap:\s*(?:https:\/\/(?:streamworld\.online|streamworld-700b6\.web\.app))?\/sitemap\.xml/g,
                   `Sitemap: ${rawSiteUrl}/sitemap.xml`
                 );
               fs.writeFileSync(robotsPath, robots, 'utf-8');
@@ -909,10 +923,22 @@ export default defineConfig(() => {
         output: {
           manualChunks(id) {
             if (
+              id.includes('node_modules/@firebase/firestore') ||
+              id.includes('node_modules/firebase/firestore')
+            ) {
+              return 'vendor-firebase-firestore';
+            }
+            if (
+              id.includes('node_modules/@firebase/auth') ||
+              id.includes('node_modules/firebase/auth')
+            ) {
+              return 'vendor-firebase-auth';
+            }
+            if (
               id.includes('node_modules/firebase') ||
               id.includes('node_modules/@firebase')
             ) {
-              return 'vendor-firebase';
+              return 'vendor-firebase-core';
             }
             if (
               id.includes('node_modules/react-dom') ||

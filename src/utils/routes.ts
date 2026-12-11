@@ -1,10 +1,8 @@
-import { DEMO_COUNTRIES, DEMO_GAMES } from '../data/demoCatalog';
+import { COUNTRY_CODES, GAME_SLUGS } from '../data/routeMetadata';
 import type { GameSlug, PageRoute } from '../types';
 
-const VALID_GAME_SLUGS = new Set<string>(DEMO_GAMES.map((g) => g.slug));
-const VALID_COUNTRY_CODES = new Set<string>(
-  DEMO_COUNTRIES.map((c) => c.code.toUpperCase())
-);
+const VALID_GAME_SLUGS = new Set<string>(GAME_SLUGS);
+const VALID_COUNTRY_CODES = new Set<string>(COUNTRY_CODES);
 
 /**
  * Preserves legacy slug links from the original 15-game catalog cleanly.
