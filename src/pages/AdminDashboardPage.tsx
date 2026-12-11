@@ -29,14 +29,12 @@ import {
   ShieldAlert,
   ShieldCheck,
   ShoppingBag,
-  SlidersHorizontal,
   Star,
   Trash2,
   Users,
   X,
 } from 'lucide-react';
 import { AffiliateProductForm } from '../components/AffiliateProductForm';
-import { GearAutoDiscoveryWorkspace } from '../components/GearAutoDiscoveryWorkspace';
 import { useAuth } from '../contexts/AuthContext';
 import {
   AFFILIATE_NETWORKS,
@@ -353,7 +351,6 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
   const [affiliateFormSaving, setAffiliateFormSaving] = useState(false);
   const [affiliateFormError, setAffiliateFormError] = useState<string | null>(null);
   const [affiliateTogglingId, setAffiliateTogglingId] = useState<string | null>(null);
-  const [affiliateTab, setAffiliateTab] = useState<'catalog' | 'discovery'>('catalog');
 
   const affiliateCategories = useMemo(() => {
     const unique = new Set<string>();
@@ -3160,42 +3157,6 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
 
           {section === 'affiliates' && isSuperAdmin && (
             <div className="space-y-4 sm:space-y-6">
-              <div
-                role="tablist"
-                aria-label="Gaming Gear administration tabs"
-                className="flex gap-2 overflow-x-auto no-scrollbar rounded-xl border border-white/[0.08] bg-[#10141F] p-2"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={affiliateTab === 'catalog'}
-                  onClick={() => setAffiliateTab('catalog')}
-                  className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-[36px] ${
-                    affiliateTab === 'catalog'
-                      ? 'bg-gradient-to-r from-violet-600 to-blue-600 text-white'
-                      : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
-                  }`}
-                >
-                  <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-                  Gear Products
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={affiliateTab === 'discovery'}
-                  onClick={() => setAffiliateTab('discovery')}
-                  className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors sm:min-h-[36px] ${
-                    affiliateTab === 'discovery'
-                      ? 'bg-gradient-to-r from-violet-600 to-blue-600 text-white'
-                      : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
-                  }`}
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                  Auto Discovery
-                </button>
-              </div>
-
-              {affiliateTab === 'catalog' ? (
               <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-3.5 sm:p-5">
                 <div className="flex flex-col justify-between gap-2.5 border-b border-white/[0.08] pb-3 sm:flex-row sm:items-center sm:gap-4 sm:pb-4">
                   <div>
@@ -3519,27 +3480,6 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                   </div>
                 )}
               </div>
-              ) : (
-                user && (
-                  <GearAutoDiscoveryWorkspace
-                    existingProducts={affiliateProducts}
-                    actor={{
-                      actorUid: user.uid,
-                      actorEmail: user.email ?? '',
-                      actorRole: role ?? 'super_admin',
-                    }}
-                    onProductPublished={loadAffiliateProducts}
-                    onNotice={(msg) => {
-                      setActionError(null);
-                      setActionSuccess(msg || null);
-                    }}
-                    onError={(msg) => {
-                      setActionSuccess(null);
-                      setActionError(msg || null);
-                    }}
-                  />
-                )
-              )}
             </div>
           )}
         </section>

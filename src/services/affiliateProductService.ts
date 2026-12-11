@@ -138,6 +138,226 @@ export function isSafeExternalHttpsUrl(raw: string): boolean {
   return validateExactHttpsUrl(raw) !== null;
 }
 
+export interface AffiliateUrlInspectionField {
+  label: string;
+  value: string;
+}
+
+export interface AffiliateUrlInspectionResult {
+  isValidHttps: boolean;
+  normalizedUrl: string;
+  hostname: string;
+  detectedNetwork: AffiliateNetwork;
+  isAliExpress: boolean;
+  isShortTrackingLink: boolean;
+  productId: string;
+  detectedCurrency: string;
+  titleHint: string;
+  autoDetectedFields: AffiliateUrlInspectionField[];
+  manualFieldsRequired: string[];
+  notice: string;
+}
+
+const SHORT_TRACKING_HOSTS = new Set([
+  's.click.aliexpress.com',
+  'a.aliexpress.com',
+  'star.aliexpress.com',
+  'amzn.to',
+  'amzn.eu',
+  'a.co',
+  'ebay.us',
+  'bit.ly',
+  'tinyurl.com',
+  'geni.us',
+  't.co',
+  'rb.gy',
+]);
+
+function extractReadableSlugHint(
+  hostname: string,
+  pathname: string,
+  isShortLink: boolean
+): string {
+  if (isShortLink) return '';
+
+  let rawSegment = '';
+  if (/(^|\.)amazon\.[a-z.]{2,}$/i.test(hostname)) {
+    const match = pathname.match(/\/([^/]+)\/(?:dp|gp\/product)\/[A-Z0-9]{10}/i);
+    if (match?.[1]) {
+      rawSegment = match[1];
+    }
+  } else if (/(^|\.)ebay\.[a-z.]{2,}$/i.test(hostname)) {
+    const match = pathname.match(/\/itm\/([^/]+)\/\d{8,16}/i);
+    if (match?.[1]) {
+      rawSegment = match[1];
+    }
+  }
+
+  if (!rawSegment) return '';
+
+  try {
+    rawSegment = decodeURIComponent(rawSegment);
+  } catch {
+    // Keep raw segment if percent-encoding is malformed.
+  }
+
+  const cleaned = rawSegment
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const words = cleaned.split(' ').filter((word) => /[a-z]{2,}/i.test(word));
+  if (words.length < 2) {
+    return '';
+  }
+
+  return cleaned.slice(0, 140);
+}
+
+/**
+ * Inspects a pasted affiliate/product URL locally in the browser.
+ * Extracts only URL-verifiable signals (HTTPS validity, store/network, product ID, explicit URL currency,
+ * and readable non-short merchant slugs) without making cross-origin fetches or inventing metadata.
+ */
+export function inspectAffiliateUrlMetadata(
+  rawUrl: string
+): AffiliateUrlInspectionResult {
+  const manualFieldsRequired = [
+    'Product Title',
+    'External Image URL (HTTPS)',
+    'Current Price',
+    'Short Description',
+  ];
+
+  const normalizedUrl = validateExactHttpsUrl(rawUrl);
+  if (!normalizedUrl) {
+    return {
+      isValidHttps: false,
+      normalizedUrl: '',
+      hostname: '',
+      detectedNetwork: 'Other',
+      isAliExpress: false,
+      isShortTrackingLink: false,
+      productId: '',
+      detectedCurrency: '',
+      titleHint: '',
+      autoDetectedFields: [],
+      manualFieldsRequired: ['Affiliate URL (valid https://)', ...manualFieldsRequired],
+      notice: 'Enter a valid external https:// affiliate URL without spaces to inspect it.',
+    };
+  }
+
+  const parsed = new URL(normalizedUrl);
+  const hostname = parsed.hostname.toLowerCase().replace(/^www\./, '');
+  const isAliExpress =
+    hostname === 'aliexpress.com' ||
+    hostname.endsWith('.aliexpress.com') ||
+    hostname === 'aliexpress.us' ||
+    hostname.endsWith('.aliexpress.us') ||
+    hostname === 'aliexpress.ru' ||
+    hostname.endsWith('.aliexpress.ru');
+  const isAmazon =
+    hostname === 'amzn.to' ||
+    hostname === 'amzn.eu' ||
+    hostname === 'a.co' ||
+    /(^|\.)amazon\.[a-z.]{2,}$/i.test(hostname);
+  const isEbay =
+    hostname === 'ebay.us' || /(^|\.)ebay\.[a-z.]{2,}$/i.test(hostname);
+
+  const detectedNetwork: AffiliateNetwork = isAliExpress
+    ? 'AliExpress'
+    : isAmazon
+      ? 'Amazon'
+      : isEbay
+        ? 'eBay'
+        : 'Other';
+
+  const isShortTrackingLink = SHORT_TRACKING_HOSTS.has(hostname);
+
+  let productId = '';
+  if (isAliExpress) {
+    const pathMatch = parsed.pathname.match(/\/(?:item|i)\/(\d{6,24})\.html/i);
+    if (pathMatch?.[1]) {
+      productId = pathMatch[1];
+    } else {
+      for (const key of ['productIds', 'itemId', 'productId', 'objectId']) {
+        const paramVal = (parsed.searchParams.get(key) ?? '').trim();
+        if (/^\d{6,24}$/.test(paramVal)) {
+          productId = paramVal;
+          break;
+        }
+      }
+    }
+  } else if (isAmazon) {
+    const asinMatch = parsed.pathname.match(
+      /\/(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})(?:[/?#]|$)/i
+    );
+    if (asinMatch?.[1]) {
+      productId = asinMatch[1].toUpperCase();
+    }
+  } else if (isEbay) {
+    const ebayMatch = parsed.pathname.match(
+      /\/itm\/(?:[^/]+\/)?(\d{8,16})(?:[/?#]|$)/i
+    );
+    if (ebayMatch?.[1]) {
+      productId = ebayMatch[1];
+    }
+  }
+
+  let detectedCurrency = '';
+  for (const key of ['currencyType', 'currency', 'cur']) {
+    const rawCur = (parsed.searchParams.get(key) ?? '').trim().toUpperCase();
+    if (rawCur && AFFILIATE_CURRENCIES.includes(rawCur)) {
+      detectedCurrency = rawCur;
+      break;
+    }
+  }
+
+  const titleHint = extractReadableSlugHint(
+    hostname,
+    parsed.pathname,
+    isShortTrackingLink
+  );
+
+  const autoDetectedFields: AffiliateUrlInspectionField[] = [
+    { label: 'HTTPS Validation', value: 'Valid https:// link (saved verbatim)' },
+    { label: 'Store / Network', value: detectedNetwork },
+    { label: 'Host', value: hostname },
+  ];
+
+  if (productId) {
+    autoDetectedFields.push({ label: 'Product ID', value: productId });
+  }
+  if (detectedCurrency) {
+    autoDetectedFields.push({ label: 'URL Currency', value: detectedCurrency });
+  }
+  if (titleHint) {
+    autoDetectedFields.push({ label: 'URL Slug Hint', value: titleHint });
+  }
+
+  const notice = isAliExpress
+    ? isShortTrackingLink
+      ? 'Valid AliExpress tracking link detected. Short affiliate URLs (such as s.click.aliexpress.com) do not contain product titles, images, prices, or descriptions without an API—enter those details manually below.'
+      : `Valid AliExpress URL detected${productId ? ` (Item ID ${productId})` : ''}. Browsers cannot fetch AliExpress page titles, images, prices, or descriptions without an API—enter those details manually below.`
+    : `Valid ${detectedNetwork} HTTPS URL detected${productId ? ` (ID ${productId})` : ''}. Product titles, images, prices, and descriptions are not fetched from external pages—enter or verify them manually below.`;
+
+  return {
+    isValidHttps: true,
+    normalizedUrl,
+    hostname,
+    detectedNetwork,
+    isAliExpress,
+    isShortTrackingLink,
+    productId,
+    detectedCurrency,
+    titleHint,
+    autoDetectedFields,
+    manualFieldsRequired,
+    notice,
+  };
+}
+
+
 function normalizePriceString(raw: string | undefined, fieldLabel: string): string {
   const cleaned = (raw ?? '').trim().replace(/,/g, '');
   if (!cleaned) {
