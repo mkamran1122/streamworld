@@ -129,7 +129,17 @@ function resolveInitialRoute(): PageRoute {
     return parsed;
   }
 
-  return parsePathnameToRoute(window.location.pathname);
+  const parsed = parsePathnameToRoute(window.location.pathname);
+  const canonicalPath = routeToPath(parsed);
+  const cleanedCurrent = window.location.pathname.replace(/\/+$/, '') || '/';
+  if (parsed.page === 'affiliateProducts' && cleanedCurrent !== canonicalPath) {
+    window.history.replaceState(
+      null,
+      '',
+      `${canonicalPath}${window.location.search}${window.location.hash}`
+    );
+  }
+  return parsed;
 }
 
 function resolveCategoryFromSearch(search: string): 'All' | GameDiscoveryCategory {
@@ -166,7 +176,17 @@ export default function App() {
 
   useEffect(() => {
     const onPopState = () => {
-      setRoute(parsePathnameToRoute(window.location.pathname));
+      const parsed = parsePathnameToRoute(window.location.pathname);
+      const canonicalPath = routeToPath(parsed);
+      const cleanedCurrent = window.location.pathname.replace(/\/+$/, '') || '/';
+      if (parsed.page === 'affiliateProducts' && cleanedCurrent !== canonicalPath) {
+        window.history.replaceState(
+          null,
+          '',
+          `${canonicalPath}${window.location.search}${window.location.hash}`
+        );
+      }
+      setRoute(parsed);
       setSelectedGameCategory(resolveCategoryFromSearch(window.location.search));
       window.scrollTo({ top: 0, behavior: 'auto' });
     };
@@ -492,7 +512,7 @@ export default function App() {
 
         {route.page === 'affiliateProducts' && (
           <Suspense fallback={<RouteFallback />}>
-            <AffiliateProductsPage />
+            <AffiliateProductsPage onNavigate={navigate} />
           </Suspense>
         )}
 

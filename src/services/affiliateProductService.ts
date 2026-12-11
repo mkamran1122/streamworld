@@ -605,7 +605,7 @@ export async function writeAffiliateAuditLog(
 }
 
 /**
- * Fetches published affiliate products for public visitors on /affiliate-products.
+ * Fetches published affiliate products for public visitors on /gaming-gear.
  */
 export async function fetchPublishedAffiliateProducts(
   maxResults = 60

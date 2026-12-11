@@ -59,6 +59,54 @@ export interface AffiliateSeoContext {
   loaded?: boolean;
 }
 
+export interface GamingGearFaqItem {
+  question: string;
+  answer: string;
+}
+
+export const GAMING_GEAR_FAQS: readonly GamingGearFaqItem[] = [
+  {
+    question: 'What is Gaming Gear?',
+    answer:
+      'Explore gaming accessories and equipment selected for gamers, including controllers, keyboards, mice, headsets and more.',
+  },
+  {
+    question: 'What types of gaming products can I find?',
+    answer:
+      'You can discover gaming accessories, PC gaming gear, console accessories, controllers, headsets, keyboards, mice and other gaming-related products.',
+  },
+  {
+    question: 'How can I view a product?',
+    answer:
+      'Select any product to view its available details, images and product information.',
+  },
+  {
+    question: 'How can I buy a product?',
+    answer:
+      "Open the product link to visit the seller's website, where you can check purchasing options and complete your order.",
+  },
+  {
+    question: 'Are product prices always accurate?',
+    answer:
+      "Prices and availability may change. Always check the latest information on the seller's website before purchasing.",
+  },
+  {
+    question: 'Can I find products for PC and console gaming?',
+    answer:
+      'Yes, Gaming Gear may include accessories for PC, PlayStation, Xbox and other gaming platforms, depending on product availability.',
+  },
+  {
+    question: 'What should I check before buying?',
+    answer:
+      'Check product specifications, compatibility, seller information, shipping details and return policies before placing an order.',
+  },
+  {
+    question: 'What if a product is unavailable?',
+    answer:
+      "If a product is unavailable, check the seller's website for updated stock information or alternative options.",
+  },
+] as const;
+
 export interface SeoContext {
   watch?: WatchSeoContext;
   game?: GameSeoContext;
@@ -893,79 +941,160 @@ export function buildSeoMetadata(
 
     case 'affiliateProducts': {
       const products = ctx.affiliate?.products ?? [];
+      const distinctCategories = Array.from(
+        new Set(products.map((item) => item.category.trim()).filter(Boolean))
+      );
+      const topCategoriesText = distinctCategories.slice(0, 3).join(', ');
+      const defaultDescription =
+        'Shop curated gaming gear, headsets, mechanical keyboards, mice, controllers, monitors, and streaming equipment on StreamWorld.';
       const pageDescription =
-        'Explore curated gaming gear, headsets, mechanical keyboards, mice, monitors, and creator accessories featured on StreamWorld.';
+        products.length > 0 && topCategoriesText
+          ? truncateSeoText(
+              `Explore ${products.length} curated gaming gear picks across ${topCategoriesText} on StreamWorld. Compare specs, prices, and setups.`,
+              160
+            )
+          : defaultDescription;
+
+      const featuredProduct = products.find(
+        (item) => item.imageUrl && /^https:\/\//i.test(item.imageUrl)
+      );
+      const featuredOgImage = featuredProduct?.imageUrl || defaultOgImage;
+      const featuredOgImageAlt = featuredProduct
+        ? `${featuredProduct.title} — Featured gaming gear on StreamWorld`
+        : defaultOgImageAlt;
+
+      const breadcrumbId = `${canonicalUrl}#breadcrumb`;
+      const itemListId = `${canonicalUrl}#itemlist`;
+      const pageTitle = 'Gaming Gear, Headsets & Peripherals | StreamWorld';
 
       const collectionSchema: Record<string, unknown> = {
         '@context': 'https://schema.org',
         '@type': 'CollectionPage',
-        name: 'Gaming Gear — StreamWorld',
+        '@id': `${canonicalUrl}#webpage`,
+        name: pageTitle,
         description: pageDescription,
         url: canonicalUrl,
+        inLanguage: 'en-US',
+        isPartOf: {
+          '@type': 'WebSite',
+          name: 'StreamWorld',
+          url: buildAbsoluteUrl(origin, '/'),
+        },
+        breadcrumb: { '@id': breadcrumbId },
+        ...(featuredProduct
+          ? {
+              primaryImageOfPage: {
+                '@type': 'ImageObject',
+                url: featuredProduct.imageUrl,
+              },
+            }
+          : {}),
+        ...(products.length > 0 ? { mainEntity: { '@id': itemListId } } : {}),
+      };
+
+      const breadcrumbSchema = {
+        ...buildBreadcrumbSchema(origin, [
+          { name: 'Home', path: '/' },
+          { name: 'Gaming Gear', path: '/gaming-gear' },
+        ]),
+        '@id': breadcrumbId,
+      };
+
+      const faqSchema: Record<string, unknown> = {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: GAMING_GEAR_FAQS.map((faq) => ({
+          '@type': 'Question',
+          name: faq.question,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: faq.answer,
+          },
+        })),
       };
 
       const structuredData: Array<Record<string, unknown>> = [
         collectionSchema,
-        buildBreadcrumbSchema(origin, [
-          { name: 'Home', path: '/' },
-          { name: 'Gaming Gear', path: '/affiliate-products' },
-        ]),
+        breadcrumbSchema,
+        faqSchema,
       ];
 
       if (products.length > 0) {
         const itemListElements = products.slice(0, 24).map((product, index) => {
-          const productSchema: Record<string, unknown> = {
-            '@type': 'Product',
-            name: product.title,
-          };
-          if (product.description) {
-            productSchema.description = product.description;
-          }
-          if (product.imageUrl && /^https?:\/\//i.test(product.imageUrl)) {
-            productSchema.image = product.imageUrl;
-          }
-          if (product.category) {
-            productSchema.category = product.category;
-          }
-
           const numericPrice = parseOfferPrice(product.price);
           const currencyCode = normalizeCurrencyCode(product.currency);
-          if (numericPrice !== null && currencyCode) {
+          const hasValidOffer = numericPrice !== null && currencyCode !== null;
+          const safeAffiliateUrl =
+            product.affiliateUrl && /^https:\/\//i.test(product.affiliateUrl)
+              ? product.affiliateUrl
+              : '';
+
+          const itemSchema: Record<string, unknown> = {
+            '@type': hasValidOffer ? 'Product' : 'Thing',
+            name: product.title,
+          };
+
+          if (product.description) {
+            itemSchema.description = truncateSeoText(product.description, 240);
+          }
+          if (product.imageUrl && /^https:\/\//i.test(product.imageUrl)) {
+            itemSchema.image = product.imageUrl;
+          }
+          if (hasValidOffer && product.category) {
+            itemSchema.category = product.category;
+          }
+          if (hasValidOffer && product.tags.length > 0) {
+            itemSchema.keywords = product.tags.join(', ');
+          }
+
+          if (hasValidOffer) {
             const offer: Record<string, unknown> = {
               '@type': 'Offer',
               price: numericPrice.toFixed(2),
               priceCurrency: currencyCode,
+              availability: 'https://schema.org/InStock',
             };
-            if (product.affiliateUrl && /^https?:\/\//i.test(product.affiliateUrl)) {
-              offer.url = product.affiliateUrl;
+            if (safeAffiliateUrl) {
+              offer.url = safeAffiliateUrl;
             }
-            productSchema.offers = offer;
+            if (product.network && product.network !== 'Other') {
+              offer.seller = {
+                '@type': 'Organization',
+                name: product.network,
+              };
+            }
+            itemSchema.offers = offer;
+          } else if (safeAffiliateUrl) {
+            itemSchema.url = safeAffiliateUrl;
           }
 
           return {
             '@type': 'ListItem',
             position: index + 1,
-            item: productSchema,
+            name: product.title,
+            item: itemSchema,
           };
         });
 
         structuredData.push({
           '@context': 'https://schema.org',
           '@type': 'ItemList',
+          '@id': itemListId,
           name: 'Featured Gaming Gear on StreamWorld',
+          itemListOrder: 'https://schema.org/ItemListOrderDescending',
           numberOfItems: itemListElements.length,
           itemListElement: itemListElements,
         });
       }
 
       return {
-        title: 'Gaming Gear — Headsets, Keyboards & Peripherals | StreamWorld',
+        title: pageTitle,
         description: pageDescription,
         canonicalUrl,
         ogType: 'website',
         ogLocale: 'en_US',
-        ogImage: defaultOgImage,
-        ogImageAlt: defaultOgImageAlt,
+        ogImage: featuredOgImage,
+        ogImageAlt: featuredOgImageAlt,
         structuredData,
       };
     }

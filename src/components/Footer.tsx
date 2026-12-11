@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react';
 import { Tv } from 'lucide-react';
 import type { PageRoute } from '../types';
 import { routeToPath } from '../utils/routes';
@@ -6,95 +7,69 @@ interface FooterProps {
   onNavigate: (route: PageRoute) => void;
 }
 
+const FOOTER_LINKS: Array<{ label: string; route: PageRoute }> = [
+  { label: 'Live Streams', route: { page: 'live' } },
+  { label: 'Games', route: { page: 'games' } },
+  { label: 'Community', route: { page: 'community' } },
+  { label: 'Gaming Gear', route: { page: 'affiliateProducts' } },
+  { label: 'About', route: { page: 'about' } },
+  { label: 'Contact', route: { page: 'contact' } },
+  { label: 'Privacy', route: { page: 'privacy' } },
+  { label: 'Terms', route: { page: 'terms' } },
+];
+
 export function Footer({ onNavigate }: FooterProps) {
   const linkProps = (route: PageRoute) => ({
     href: routeToPath(route),
-    onClick: (e: React.MouseEvent<HTMLAnchorElement>) => {
+    onClick: (e: MouseEvent<HTMLAnchorElement>) => {
       e.preventDefault();
       onNavigate(route);
     },
-    className: 'inline-flex min-h-[36px] items-center py-0.5 transition-colors hover:text-white sm:min-h-[28px]',
+    className:
+      'inline-flex min-h-[34px] items-center text-xs text-slate-400 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 sm:min-h-[28px] sm:text-sm',
   });
 
   return (
-    <footer className="mt-10 border-t border-white/[0.08] bg-[#07090E] sm:mt-20">
-      <div className="mx-auto max-w-7xl px-3.5 py-7 sm:px-6 sm:py-12 lg:px-8">
-        <div className="grid grid-cols-2 gap-6 sm:gap-8 md:grid-cols-4 md:gap-10">
-          <div className="col-span-2">
+    <footer className="mt-6 border-t border-white/[0.08] bg-[#07090E] sm:mt-12">
+      <div className="mx-auto max-w-7xl px-3.5 py-4 sm:px-6 sm:py-6 lg:px-8">
+        <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 sm:gap-x-3">
             <a
               href="/"
               onClick={(e) => {
                 e.preventDefault();
                 onNavigate({ page: 'home' });
               }}
-              className="inline-flex items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+              className="inline-flex items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-violet-600 to-blue-600 text-white">
-                <Tv className="h-4 w-4" aria-hidden="true" />
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-gradient-to-br from-violet-600 to-blue-600 text-white sm:h-7 sm:w-7">
+                <Tv className="h-3 w-3 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
               </span>
-              <span className="font-display text-lg font-bold tracking-tight text-white">
+              <span className="font-display text-sm font-bold tracking-tight text-white sm:text-base">
                 StreamWorld
               </span>
             </a>
-            <p className="mt-2.5 max-w-md text-xs leading-relaxed text-slate-400 sm:mt-3 sm:text-sm">
-              One Platform. Every Game. Live Around the World. Discover live gaming
-              broadcasts, stream replays, trending videos, popular game hubs, and
-              international gaming creators in one place.
-            </p>
+            <span className="text-xs text-slate-500" aria-hidden="true">
+              ·
+            </span>
+            <p className="text-[11px] text-slate-400 sm:text-xs">Your Gaming Community</p>
           </div>
 
-          <div>
-            <h2 className="font-display text-sm font-semibold text-white">Discover</h2>
-            <ul className="mt-2.5 space-y-1 text-xs text-slate-400 sm:mt-3 sm:text-sm">
-              <li>
-                <a {...linkProps({ page: 'home' })}>Home</a>
-              </li>
-              <li>
-                <a {...linkProps({ page: 'live' })}>Live Streams</a>
-              </li>
-              <li>
-                <a {...linkProps({ page: 'videos' })}>Gaming Videos</a>
-              </li>
-              <li>
-                <a {...linkProps({ page: 'games' })}>Games Directory</a>
-              </li>
-              <li>
-                <a {...linkProps({ page: 'community' })}>Community Hub</a>
-              </li>
-              <li>
-                <a {...linkProps({ page: 'countries' })}>Browse by Country</a>
-              </li>
-              <li>
-                <a {...linkProps({ page: 'creators' })}>Gaming Creators</a>
-              </li>
-              <li>
-                <a {...linkProps({ page: 'affiliateProducts' })}>Gaming Gear</a>
-              </li>
+          <nav aria-label="Footer navigation">
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-0.5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-1.5">
+              {FOOTER_LINKS.map((item) => (
+                <li key={item.label}>
+                  <a {...linkProps(item.route)}>{item.label}</a>
+                </li>
+              ))}
             </ul>
-          </div>
-
-          <div>
-            <h2 className="font-display text-sm font-semibold text-white">Platform</h2>
-            <ul className="mt-2.5 space-y-1 text-xs text-slate-400 sm:mt-3 sm:text-sm">
-              <li>
-                <a {...linkProps({ page: 'about' })}>About StreamWorld</a>
-              </li>
-              <li>
-                <a {...linkProps({ page: 'contact' })}>Contact</a>
-              </li>
-              <li>
-                <a {...linkProps({ page: 'privacy' })}>Privacy Policy</a>
-              </li>
-              <li>
-                <a {...linkProps({ page: 'terms' })}>Terms of Service</a>
-              </li>
-            </ul>
-          </div>
+          </nav>
         </div>
 
-        <div className="mt-6 flex flex-col items-start justify-between gap-2 border-t border-white/[0.06] pt-5 text-xs text-slate-500 sm:mt-10 sm:flex-row sm:items-center sm:gap-3 sm:pt-6">
-          <p>© {new Date().getFullYear()} StreamWorld. Global Gaming Discovery.</p>
-          <p>One Platform. Every Game. Live Around the World.</p>
+        <div className="mt-3 border-t border-white/[0.06] pt-3 sm:mt-4 sm:pt-3.5">
+          <p className="text-[11px] text-slate-500 sm:text-xs">
+            © 2026 StreamWorld. All rights reserved.
+          </p>
         </div>
       </div>
     </footer>

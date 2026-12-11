@@ -47,6 +47,11 @@
         "source": "/games/mobile-legends",
         "destination": "/games/mobile-legends-bang-bang",
         "type": 301
+      },
+      {
+        "source": "/affiliate-products",
+        "destination": "/gaming-gear",
+        "type": 301
       }
     ],
     "rewrites": [

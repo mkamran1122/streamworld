@@ -101,6 +101,7 @@ export function parsePathnameToRoute(pathname: string): PageRoute {
       return param && /^[a-zA-Z0-9_]{3,20}$/.test(param)
         ? { page: 'publicProfile', username: param }
         : { page: 'notFound', path: cleaned };
+    case 'gaming-gear':
     case 'affiliate-products':
       return param ? { page: 'notFound', path: cleaned } : { page: 'affiliateProducts' };
     default:
@@ -164,7 +165,7 @@ export function routeToPath(route: PageRoute): string {
     case 'publicProfile':
       return `/u/${encodeURIComponent(route.username)}`;
     case 'affiliateProducts':
-      return '/affiliate-products';
+      return '/gaming-gear';
     case 'notFound':
       return route.path || '/404';
   }

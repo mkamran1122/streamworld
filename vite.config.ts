@@ -83,7 +83,7 @@ function renderShellContent(
     {href: '/games', label: 'Games'},
     {href: '/community', label: 'Community'},
     {href: '/explore', label: 'Explore'},
-    {href: '/affiliate-products', label: 'Gaming Gear'},
+    {href: '/gaming-gear', label: 'Gaming Gear'},
   ]
     .map((l) => `<a href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a>`)
     .join(' · ');
@@ -169,7 +169,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
           {href: '/videos', label: 'Trending Gaming Videos'},
           {href: '/games', label: 'Browse All 40 Games'},
           {href: '/community', label: 'Community Discussions'},
-          {href: '/affiliate-products', label: 'Gaming Gear'},
+          {href: '/gaming-gear', label: 'Gaming Gear'},
           {href: '/countries', label: 'Discover by Country'},
           ...gameLinks.slice(0, 10),
         ],
@@ -258,29 +258,29 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       ),
     },
     {
-      routePath: '/affiliate-products',
-      title: 'Gaming Gear — Headsets, Keyboards & Peripherals | StreamWorld',
+      routePath: '/gaming-gear',
+      title: 'Gaming Gear, Headsets & Peripherals | StreamWorld',
       description:
-        'Explore curated gaming gear, headsets, mechanical keyboards, mice, monitors, and creator accessories featured on StreamWorld.',
+        'Shop curated gaming gear, headsets, mechanical keyboards, mice, controllers, monitors, and streaming equipment on StreamWorld.',
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [
         {
           '@context': 'https://schema.org',
           '@type': 'CollectionPage',
-          name: 'Gaming Gear — StreamWorld',
+          name: 'Gaming Gear, Headsets & Peripherals | StreamWorld',
           description:
-            'Explore curated gaming gear, headsets, mechanical keyboards, mice, monitors, and creator accessories featured on StreamWorld.',
-          url: toAbsoluteUrl(siteOrigin, '/affiliate-products'),
+            'Shop curated gaming gear, headsets, mechanical keyboards, mice, controllers, monitors, and streaming equipment on StreamWorld.',
+          url: toAbsoluteUrl(siteOrigin, '/gaming-gear'),
         },
         buildBreadcrumbJsonLd(siteOrigin, [
           {name: 'Home', path: '/'},
-          {name: 'Gaming Gear', path: '/affiliate-products'},
+          {name: 'Gaming Gear', path: '/gaming-gear'},
         ]),
       ],
       prerenderHtml: renderShellContent(
-        'Gaming Gear',
-        'Discover gaming accessories, hardware, headsets, mechanical keyboards, monitors, and creator setup gear curated on StreamWorld.',
+        'Gaming Gear & Peripherals',
+        'Discover curated gaming headsets, mechanical keyboards, esports mice, controllers, monitors, and creator streaming setups.',
         [
           {href: '/live', label: 'Live Streams'},
           {href: '/games', label: 'Games Directory'},
