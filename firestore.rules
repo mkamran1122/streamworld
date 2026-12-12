@@ -591,6 +591,14 @@ service cloud.firestore {
         && incoming.viewCount == existing.viewCount + 1;
     }
 
+    function isValidFollowingChannelUrl(url) {
+      return url is string
+        && url.size() <= 500
+        && (url == ''
+            || (url.size() >= 10
+                && url.matches('^https://[^\\s\\x00-\\x1f\\x7f/?#@]+([/?#][^\\s\\x00-\\x1f\\x7f]*)?$')));
+    }
+
     function isValidFollowingCreate(data, uid, creatorKey) {
       return data.keys().hasAll([
           'uid',
@@ -635,8 +643,7 @@ service cloud.firestore {
         && data.handle.size() <= 120
         && data.channelId is string
         && data.channelId.size() <= 128
-        && data.channelUrl is string
-        && data.channelUrl.size() <= 500
+        && isValidFollowingChannelUrl(data.channelUrl)
         && data.primaryGame is string
         && data.primaryGame.size() <= 100
         && data.avatarUrl is string

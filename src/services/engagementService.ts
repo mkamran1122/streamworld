@@ -465,6 +465,42 @@ export async function clearWatchHistory(uid: string): Promise<void> {
 // Creator Follow System
 // ---------------------------------------------------------------------------
 
+const STRICT_HTTPS_CHANNEL_URL_RE = /^https:\/\/[^\s/?#@]+([/?#][^\s]*)?$/;
+
+export function sanitizeFollowingChannelUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 500) return '';
+  if (/[\u0000-\u001f\u007f\s\\]/.test(trimmed)) return '';
+
+  const normalized = /^https:\/\//i.test(trimmed)
+    ? `https://${trimmed.slice(8)}`
+    : '';
+  if (
+    !normalized ||
+    normalized.length < 10 ||
+    normalized.length > 500 ||
+    !STRICT_HTTPS_CHANNEL_URL_RE.test(normalized)
+  ) {
+    return '';
+  }
+
+  try {
+    const parsed = new URL(normalized);
+    if (
+      parsed.protocol !== 'https:' ||
+      !parsed.hostname ||
+      parsed.username ||
+      parsed.password
+    ) {
+      return '';
+    }
+    return normalized;
+  } catch {
+    return '';
+  }
+}
+
 export async function fetchFollowingCreators(
   uid: string,
   maxResults = 100
@@ -490,7 +526,7 @@ export async function fetchFollowingCreators(
         creatorName: String(data.creatorName ?? 'Gaming Creator'),
         handle: String(data.handle ?? ''),
         channelId: String(data.channelId ?? ''),
-        channelUrl: String(data.channelUrl ?? ''),
+        channelUrl: sanitizeFollowingChannelUrl(data.channelUrl),
         targetUid: String(data.targetUid ?? ''),
         primaryGame: String(data.primaryGame ?? 'Gaming'),
         avatarUrl: String(data.avatarUrl ?? ''),
@@ -541,6 +577,15 @@ export async function followCreator(
   const followingRef = doc(db, followingPath);
   const followerEdgeRef = doc(db, followerEdgePath);
 
+  const rawChannelUrl =
+    typeof target.channelUrl === 'string' ? target.channelUrl.trim() : '';
+  const safeChannelUrl = rawChannelUrl
+    ? sanitizeFollowingChannelUrl(rawChannelUrl)
+    : '';
+  if (rawChannelUrl && !safeChannelUrl) {
+    throw new Error('Invalid channel URL. Only valid HTTPS links are allowed.');
+  }
+
   const payload = {
     uid,
     creatorKey,
@@ -548,7 +593,7 @@ export async function followCreator(
     creatorName: (target.creatorName.trim() || 'Gaming Creator').slice(0, 200),
     handle: target.handle.trim().slice(0, 120),
     channelId: target.channelId.trim().slice(0, 128),
-    channelUrl: target.channelUrl.trim().slice(0, 500),
+    channelUrl: safeChannelUrl,
     targetUid: target.targetUid.trim().slice(0, 128),
     primaryGame: (target.primaryGame.trim() || 'Gaming').slice(0, 100),
     avatarUrl: target.avatarUrl.trim().slice(0, 500),

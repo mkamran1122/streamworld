@@ -38,7 +38,10 @@ import {
   saveProfileChanges,
 } from '../services/authService';
 import { fetchCreatorCommunityPosts } from '../services/communityService';
-import { fetchFollowingCreators } from '../services/engagementService';
+import {
+  fetchFollowingCreators,
+  sanitizeFollowingChannelUrl,
+} from '../services/engagementService';
 import {
   getPublicProfileByUsername,
   isUsernameAvailable,
@@ -611,6 +614,9 @@ export function MyProfilePage({ onNavigate }: ProfilePageProps) {
                     creator.creatorType === 'user'
                       ? creator.handle.replace(/^@/, '')
                       : '';
+                  const safeChannelUrl = sanitizeFollowingChannelUrl(
+                    creator.channelUrl
+                  );
                   return (
                     <article
                       key={creator.creatorKey}
@@ -656,9 +662,9 @@ export function MyProfilePage({ onNavigate }: ProfilePageProps) {
                           >
                             View Profile
                           </a>
-                        ) : creator.channelUrl ? (
+                        ) : safeChannelUrl ? (
                           <a
-                            href={creator.channelUrl}
+                            href={safeChannelUrl}
                             target="_blank"
                             rel="nofollow noopener noreferrer"
                             className="inline-flex min-h-[36px] items-center gap-1 text-xs font-medium text-slate-300 hover:text-white"
@@ -1172,6 +1178,9 @@ export function PublicProfilePage({ username, onNavigate }: PublicProfilePagePro
                 creator.creatorType === 'user'
                   ? creator.handle.replace(/^@/, '')
                   : '';
+              const safeChannelUrl = sanitizeFollowingChannelUrl(
+                creator.channelUrl
+              );
               return (
                 <div
                   key={creator.creatorKey}
@@ -1202,9 +1211,9 @@ export function PublicProfilePage({ username, onNavigate }: PublicProfilePagePro
                     >
                       Profile
                     </a>
-                  ) : creator.channelUrl ? (
+                  ) : safeChannelUrl ? (
                     <a
-                      href={creator.channelUrl}
+                      href={safeChannelUrl}
                       target="_blank"
                       rel="nofollow noopener noreferrer"
                       className="inline-flex min-h-[36px] shrink-0 items-center text-xs font-medium text-slate-300 hover:text-white"

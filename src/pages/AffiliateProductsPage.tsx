@@ -293,20 +293,22 @@ export function AffiliateProductsPage({ onNavigate }: AffiliateProductsPageProps
           Curated Gaming Gear Catalog
         </h2>
         {loading ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-6">
-            {Array.from({ length: 6 }).map((_, idx) => (
+          <div className="grid grid-cols-2 items-stretch gap-2.5 sm:gap-4 md:grid-cols-3 md:gap-5 lg:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, idx) => (
               <div
                 key={idx}
-                className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#10141F]"
+                className="flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#10141F]"
               >
-                <div className="w-full border-b border-white/[0.06] bg-[#0B0E17] lg:flex lg:justify-center">
-                  <div className="aspect-[16/10] w-full animate-pulse bg-white/[0.05] sm:aspect-[4/3] lg:aspect-square lg:h-[450px] lg:w-[450px]" />
+                <div className="flex w-full items-center justify-center border-b border-white/[0.06] bg-[#0B0E17] p-2 sm:p-2.5 lg:p-3">
+                  <div className="aspect-square w-full max-h-[450px] max-w-[450px] animate-pulse rounded-lg border border-white/[0.06] bg-white/[0.05]" />
                 </div>
-                <div className="space-y-2.5 p-3 sm:space-y-3 sm:p-5">
-                  <div className="h-3 w-1/2 animate-pulse rounded bg-white/[0.06]" />
-                  <div className="h-5 w-4/5 animate-pulse rounded bg-white/[0.08]" />
-                  <div className="h-3 w-full animate-pulse rounded bg-white/[0.05]" />
-                  <div className="h-10 w-full animate-pulse rounded-lg bg-white/[0.06]" />
+                <div className="flex min-w-0 flex-1 flex-col space-y-2 p-2.5 sm:space-y-3 sm:p-4">
+                  <div className="h-2.5 w-1/2 animate-pulse rounded bg-white/[0.06] sm:h-3" />
+                  <div className="h-4 w-4/5 animate-pulse rounded bg-white/[0.08] sm:h-5" />
+                  <div className="hidden h-3 w-full animate-pulse rounded bg-white/[0.05] sm:block" />
+                  <div className="mt-auto pt-2">
+                    <div className="h-9 w-full animate-pulse rounded-lg bg-white/[0.06] sm:h-10" />
+                  </div>
                 </div>
               </div>
             ))}
@@ -366,12 +368,12 @@ export function AffiliateProductsPage({ onNavigate }: AffiliateProductsPageProps
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-6">
+          <div className="grid grid-cols-2 items-stretch gap-2.5 sm:gap-4 md:grid-cols-3 md:gap-5 lg:grid-cols-4">
             {filteredProducts.map((product, index) => (
               <AffiliateProductCard
                 key={product.id}
                 product={product}
-                priority={index < 2}
+                priority={index < 4}
               />
             ))}
           </div>
