@@ -13,6 +13,10 @@ import type {
   PublicUserProfile,
   VideoRecord,
 } from '../types';
+import {
+  getCountrySeoDescription,
+  getGameSeoDescription,
+} from '../data/routeMetadata';
 import { routeToPath } from './routes';
 
 export { GAMING_GEAR_FAQS, type GamingGearFaqItem };
@@ -360,10 +364,7 @@ export function buildSeoMetadata(
           structuredData: [],
         };
       }
-      const description = truncateSeoText(
-        `Watch ${game.name} live streams, gameplay videos, and player reviews on StreamWorld. ${game.summary}`,
-        160
-      );
+      const description = getGameSeoDescription(game);
       const resolvedArtwork = game.artworkUrl
         ? buildAbsoluteUrl(origin, game.artworkUrl)
         : defaultOgImage;
@@ -480,10 +481,7 @@ export function buildSeoMetadata(
       }
       return {
         title: `Gaming in ${country.name} — Streams & Creators | StreamWorld`,
-        description: truncateSeoText(
-          `Discover ${country.primaryLanguage} gaming streams, regional esports highlights, and featured creators from ${country.name} (${country.region}) on StreamWorld. ${country.description}`,
-          160
-        ),
+        description: getCountrySeoDescription(country),
         canonicalUrl,
         ogType: 'website',
         ogLocale: 'en_US',

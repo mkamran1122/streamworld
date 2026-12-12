@@ -10,6 +10,10 @@ import {
   GAME_DISCOVERY_CATEGORIES,
 } from './src/data/demoCatalog.ts';
 import { GAMING_GEAR_FAQS } from './src/data/gamingGearFaqs.ts';
+import {
+  getCountrySeoDescription,
+  getGameSeoDescription,
+} from './src/data/routeMetadata.ts';
 
 interface StaticSeoRoute {
   routePath: string;
@@ -702,10 +706,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
     return {
       routePath: `/games/${game.slug}`,
       title: buildGameSeoTitle(game.name),
-      description: truncateText(
-        `Watch ${game.name} live streams, gameplay videos, and player reviews on StreamWorld. ${game.summary}`,
-        160
-      ),
+      description: getGameSeoDescription(game),
       ogImage: artworkUrl,
       ogImageAlt: `${game.name} — ${game.genre} official game artwork`,
       structuredData: [
@@ -740,10 +741,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
   const countryPages: StaticSeoRoute[] = DEMO_COUNTRIES.map((country) => ({
     routePath: `/country/${country.code}`,
     title: `Gaming in ${country.name} — Streams & Creators | StreamWorld`,
-    description: truncateText(
-      `Discover ${country.primaryLanguage} gaming streams, regional esports highlights, and featured creators from ${country.name} (${country.region}) on StreamWorld. ${country.description}`,
-      160
-    ),
+    description: getCountrySeoDescription(country),
     ogImage: DEFAULT_HERO_IMAGE,
     ogImageAlt: DEFAULT_HERO_ALT,
     structuredData: [
@@ -1011,7 +1009,7 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       // Copies actively used image assets, emits prerendered HTML shells with
-      // JSON-LD/OpenGraph/canonical metadata for all 63 indexable routes + 404.html,
+      // JSON-LD/OpenGraph/canonical metadata for all 64 indexable routes + 404.html,
       // and injects VITE_SITE_URL into sitemap.xml/robots.txt when configured.
       {
         name: 'streamworld-build-seo-and-assets',
