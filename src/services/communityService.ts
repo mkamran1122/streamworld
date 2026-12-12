@@ -455,18 +455,98 @@ export function mapGameReviewDoc(id: string, data: DocumentData): GameReviewItem
   };
 }
 
-export function mapCommunityServiceError(error: unknown): string {
-  if (error instanceof Error) {
-    const lower = error.message.toLowerCase();
-    if (lower.includes('failed-precondition') || lower.includes('requires an index')) {
-      return 'Community database index is not deployed or still building. Please deploy firestore.indexes.json.';
+function extractSafeErrorDetails(error: unknown): {
+  code: string;
+  message: string;
+  isWrappedFirestoreError: boolean;
+} {
+  let code = '';
+  let message = '';
+  let isWrappedFirestoreError = false;
+
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    const rawCode = (error as { code?: unknown }).code;
+    if (typeof rawCode === 'string') {
+      code = rawCode.trim().toLowerCase();
     }
+  }
+
+  if (error instanceof Error && error.message) {
+    try {
+      const parsed = JSON.parse(error.message) as {
+        error?: unknown;
+        code?: unknown;
+        authInfo?: unknown;
+        operationType?: unknown;
+      };
+      if (parsed && typeof parsed === 'object') {
+        if (
+          'authInfo' in parsed ||
+          'operationType' in parsed ||
+          typeof parsed.error === 'string'
+        ) {
+          isWrappedFirestoreError = true;
+        }
+        if (typeof parsed.error === 'string' && parsed.error.trim()) {
+          message = parsed.error.trim();
+        }
+        if (!code && typeof parsed.code === 'string') {
+          code = parsed.code.trim().toLowerCase();
+        }
+      }
+      if (!message && !isWrappedFirestoreError) {
+        message = error.message;
+      }
+    } catch {
+      message = error.message;
+    }
+  } else if (typeof error === 'string') {
+    message = error;
+  }
+
+  return { code, message, isWrappedFirestoreError };
+}
+
+export function mapCommunityServiceError(error: unknown): string {
+  const { code, message, isWrappedFirestoreError } = extractSafeErrorDetails(error);
+  const lower = message.toLowerCase();
+
+  // handleFirestoreError() already logs wrapped Firestore errors in firebase.ts.
+  if (import.meta.env?.DEV && !isWrappedFirestoreError && (code || message)) {
+    console.warn('[communityService] Error diagnostic:', {
+      code: code || undefined,
+      message: message.slice(0, 300),
+    });
+  }
+
+  if (
+    lower.includes('currently building') ||
+    lower.includes('index is building') ||
+    (lower.includes('index') && lower.includes('building'))
+  ) {
+    return 'Community database index is currently building. Please try again in a few minutes.';
+  }
+
+  if (
+    lower.includes('requires an index') ||
+    lower.includes('no matching index') ||
+    lower.includes('create_composite') ||
+    lower.includes('missing index')
+  ) {
+    return 'Community database index is missing or not yet deployed. Please try again shortly.';
+  }
+
+  if (code === 'failed-precondition' || lower.includes('failed-precondition')) {
+    return 'This request could not be completed right now due to a database precondition. Please try again shortly.';
+  }
+
+  if (!isWrappedFirestoreError && message) {
     if (
       lower.includes('already reported') ||
       lower.includes('duplicate report') ||
       lower.includes('already exists')
     ) {
-      return error.message;
+      return message;
     }
     if (
       lower.includes('must be') ||
@@ -475,9 +555,10 @@ export function mapCommunityServiceError(error: unknown): string {
       lower.includes('rating') ||
       lower.includes('sign in')
     ) {
-      return error.message;
+      return message;
     }
   }
+
   return parseFirestoreErrorMessage(error);
 }
 
@@ -1186,13 +1267,20 @@ export function buildReviewDocId(gameSlug: string, uid: string): string {
 export async function fetchGameReviewSummary(
   gameSlug: string
 ): Promise<GameReviewSummary> {
-  const db = getFirestoreDb();
-  if (!db || !gameSlug) {
+  if (!gameSlug) {
     return { averageRating: 0, totalCount: 0 };
+  }
+  const db = getFirestoreDb();
+  if (!db) {
+    throw new Error('Content service environment variables are missing.');
   }
 
   const col = APP_CONFIG.firestoreCollections.gameReviews;
   try {
+    // Bounded to 200 published reviews to match firestore.rules list limits and
+    // protect Firebase Spark read quota (avoids full-collection client scans).
+    // Note: there is no explicit orderBy on this query, so once a game exceeds
+    // 200 published reviews, which 200 matching reviews are aggregated is unspecified.
     const q = query(
       collection(db, col),
       where('gameSlug', '==', gameSlug),

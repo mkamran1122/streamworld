@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import {
   AlertCircle,
@@ -73,6 +73,19 @@ function formatReviewDate(iso: string): string {
   return formatRelativeTimestamp(date) || formatPublicDate(date);
 }
 
+type ReviewSummaryStatus = 'loading' | 'ready' | 'unavailable';
+
+function dedupeReviews(items: GameReviewItem[]): GameReviewItem[] {
+  const seen = new Set<string>();
+  const unique: GameReviewItem[] = [];
+  for (const item of items) {
+    if (seen.has(item.reviewId)) continue;
+    seen.add(item.reviewId);
+    unique.push(item);
+  }
+  return unique;
+}
+
 export function GameReviewsSection({
   game,
   onNavigate,
@@ -85,6 +98,7 @@ export function GameReviewsSection({
     averageRating: 0,
     totalCount: 0,
   });
+  const [summaryStatus, setSummaryStatus] = useState<ReviewSummaryStatus>('loading');
   const [sort, setSort] = useState<GameReviewSortOption>('newest');
   const [reviews, setReviews] = useState<GameReviewItem[]>([]);
   const [myReview, setMyReview] = useState<GameReviewItem | null>(null);
@@ -95,6 +109,24 @@ export function GameReviewsSection({
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const listRequestIdRef = useRef(0);
+  const summaryRequestIdRef = useRef(0);
+  const myReviewRequestIdRef = useRef(0);
+  const onSummaryChangeRef = useRef(onSummaryChange);
+
+  useEffect(() => {
+    onSummaryChangeRef.current = onSummaryChange;
+  }, [onSummaryChange]);
+
+  // Invalidate any in-flight requests when the component unmounts
+  useEffect(() => {
+    return () => {
+      listRequestIdRef.current += 1;
+      summaryRequestIdRef.current += 1;
+      myReviewRequestIdRef.current += 1;
+    };
+  }, []);
 
   // Composer / editor state
   const [composerOpen, setComposerOpen] = useState(false);
@@ -109,17 +141,41 @@ export function GameReviewsSection({
   const [reportTarget, setReportTarget] = useState<ReportTargetPayload | null>(null);
 
   const refreshSummary = useCallback(async () => {
+    const reqId = (summaryRequestIdRef.current += 1);
     try {
       const nextSummary = await fetchGameReviewSummary(game.slug);
+      if (summaryRequestIdRef.current !== reqId) return;
       setSummary(nextSummary);
-      onSummaryChange?.(nextSummary);
+      setSummaryStatus('ready');
+      onSummaryChangeRef.current?.(nextSummary);
     } catch {
-      // Summary failure should not block the rest of the page
+      if (summaryRequestIdRef.current !== reqId) return;
+      setSummaryStatus('unavailable');
     }
-  }, [game.slug, onSummaryChange]);
+  }, [game.slug]);
+
+  const loadMyReview = useCallback(async () => {
+    const reqId = (myReviewRequestIdRef.current += 1);
+    if (!user?.uid) {
+      setMyReview(null);
+      return;
+    }
+    try {
+      const ownReview = await fetchMyGameReview(game.slug, user.uid);
+      if (myReviewRequestIdRef.current !== reqId) return;
+      setMyReview(ownReview);
+    } catch {
+      if (myReviewRequestIdRef.current !== reqId) return;
+      // Non-fatal: own review lookup failure must not hide public reviews.
+    }
+  }, [game.slug, user?.uid]);
 
   const loadReviews = useCallback(
     async (append = false) => {
+      const reqId = append
+        ? listRequestIdRef.current
+        : (listRequestIdRef.current += 1);
+
       if (append) {
         setLoadingMore(true);
       } else {
@@ -128,61 +184,74 @@ export function GameReviewsSection({
       }
 
       try {
-        const [pageRes, summaryRes, ownReview] = await Promise.all([
-          fetchGameReviewsPage({
-            gameSlug: game.slug,
-            sort,
-            cursor: append ? cursor : null,
-            pageSize: 6,
-          }),
-          append ? Promise.resolve(summary) : fetchGameReviewSummary(game.slug),
-          append || !user?.uid
-            ? Promise.resolve(myReview)
-            : fetchMyGameReview(game.slug, user.uid),
-        ]);
+        const pageRes = await fetchGameReviewsPage({
+          gameSlug: game.slug,
+          sort,
+          cursor: append ? cursor : null,
+          pageSize: 6,
+        });
 
-        if (!append) {
-          setSummary(summaryRes);
-          onSummaryChange?.(summaryRes);
-          if (user?.uid) {
-            setMyReview(ownReview);
-          } else {
-            setMyReview(null);
-          }
-        }
+        if (listRequestIdRef.current !== reqId) return;
 
-        const nextItems = append ? [...reviews, ...pageRes.items] : pageRes.items;
-        setReviews(nextItems);
+        setReviews((prev) =>
+          append ? dedupeReviews([...prev, ...pageRes.items]) : dedupeReviews(pageRes.items)
+        );
         setCursor(pageRes.lastDoc);
         setHasMore(pageRes.hasMore);
 
         if (user?.uid && pageRes.items.length > 0) {
-          const voted = await fetchUserHelpfulVotes(
-            user.uid,
-            pageRes.items.map((r) => r.reviewId)
-          );
-          setHelpfulReviewIds((prev) => {
-            const merged = append ? new Set(prev) : new Set<string>();
-            voted.forEach((id) => merged.add(id));
-            return merged;
-          });
+          try {
+            const voted = await fetchUserHelpfulVotes(
+              user.uid,
+              pageRes.items.map((r) => r.reviewId)
+            );
+            if (listRequestIdRef.current !== reqId) return;
+            setHelpfulReviewIds((prev) => {
+              const merged = append ? new Set(prev) : new Set<string>();
+              voted.forEach((id) => merged.add(id));
+              return merged;
+            });
+          } catch {
+            // Non-fatal: helpful vote lookup failure must not hide loaded reviews.
+          }
         } else if (!append) {
           setHelpfulReviewIds(new Set());
         }
       } catch (err) {
+        if (listRequestIdRef.current !== reqId) return;
         setError(mapCommunityServiceError(err));
       } finally {
-        setLoading(false);
-        setLoadingMore(false);
+        if (listRequestIdRef.current === reqId) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
       }
     },
-    [cursor, game.slug, myReview, onSummaryChange, reviews, sort, summary, user?.uid]
+    [cursor, game.slug, sort, user?.uid]
   );
 
+  // Load summary independently when the game changes
+  useEffect(() => {
+    const emptySummary: GameReviewSummary = { averageRating: 0, totalCount: 0 };
+    setSummary(emptySummary);
+    setSummaryStatus('loading');
+    onSummaryChangeRef.current?.(emptySummary);
+    void refreshSummary();
+  }, [game.slug, refreshSummary]);
+
+  // Load current user's own review independently
+  useEffect(() => {
+    setMyReview(null);
+    void loadMyReview();
+  }, [loadMyReview]);
+
+  // Load public review list independently on game/sort/auth change
   useEffect(() => {
     setComposerOpen(false);
     setReviews([]);
     setCursor(null);
+    setHasMore(false);
+    setHelpfulReviewIds(new Set());
     void loadReviews(false);
     // Reset cleanly on game/sort/auth change
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -319,7 +388,11 @@ export function GameReviewsSection({
             Player Reviews &amp; Ratings
           </h2>
           <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-slate-400">
-            {summary.totalCount > 0 ? (
+            {summaryStatus === 'loading' ? (
+              <span>Loading ratings...</span>
+            ) : summaryStatus === 'unavailable' ? (
+              <span>Rating summary is temporarily unavailable.</span>
+            ) : summary.totalCount > 0 ? (
               <>
                 <span className="inline-flex items-center gap-1.5 font-semibold text-white">
                   <StarRatingDisplay rating={summary.averageRating} />

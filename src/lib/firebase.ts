@@ -6,7 +6,11 @@ import {
   setPersistence,
   type Auth,
 } from 'firebase/auth';
-import { getFirestore, type Firestore } from 'firebase/firestore';
+import {
+  getFirestore,
+  initializeFirestore,
+  type Firestore,
+} from 'firebase/firestore';
 import { APP_CONFIG } from '../services/config';
 
 export enum OperationType {
@@ -118,10 +122,24 @@ export function getFirestoreDb(): Firestore | null {
   }
 
   const databaseId = APP_CONFIG.firebase.databaseId;
-  firestoreInstance =
-    databaseId && databaseId !== '(default)'
-      ? getFirestore(app, databaseId)
+  const resolvedDatabaseId =
+    databaseId && databaseId !== '(default)' ? databaseId : undefined;
+
+  try {
+    // Auto-detect long polling when WebChannel streaming stalls behind proxies,
+    // strict networks, or sandboxed preview iframes.
+    firestoreInstance = initializeFirestore(
+      app,
+      {
+        experimentalAutoDetectLongPolling: true,
+      },
+      resolvedDatabaseId
+    );
+  } catch {
+    firestoreInstance = resolvedDatabaseId
+      ? getFirestore(app, resolvedDatabaseId)
       : getFirestore(app);
+  }
 
   return firestoreInstance;
 }
@@ -161,13 +179,26 @@ export function parseFirestoreErrorMessage(err: unknown): string {
         if (parsed.error.toLowerCase().includes('missing or insufficient permissions')) {
           return 'You do not have permission to perform this action.';
         }
+        if (
+          parsed.error.toLowerCase().includes('offline') ||
+          parsed.error.toLowerCase().includes('could not reach cloud firestore backend')
+        ) {
+          return 'Unable to connect right now. Check your internet connection and try again.';
+        }
         return 'Unable to complete the request right now. Please try again shortly.';
       }
     } catch {
       // Plain error message
     }
-    if (err.message.toLowerCase().includes('environment variables are missing')) {
+    const lowered = err.message.toLowerCase();
+    if (lowered.includes('environment variables are missing')) {
       return 'Content service configuration is incomplete.';
+    }
+    if (
+      lowered.includes('offline') ||
+      lowered.includes('could not reach cloud firestore backend')
+    ) {
+      return 'Unable to connect right now. Check your internet connection and try again.';
     }
     return 'Unable to load content right now. Please try again shortly.';
   }
