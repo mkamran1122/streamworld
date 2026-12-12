@@ -75,6 +75,8 @@ export function parsePathnameToRoute(pathname: string): PageRoute {
       return param ? { page: 'notFound', path: cleaned } : { page: 'privacy' };
     case 'terms':
       return param ? { page: 'notFound', path: cleaned } : { page: 'terms' };
+    case 'affiliate-disclosure':
+      return param ? { page: 'notFound', path: cleaned } : { page: 'affiliateDisclosure' };
     case 'login':
       return param ? { page: 'notFound', path: cleaned } : { page: 'login' };
     case 'signup':
@@ -142,6 +144,8 @@ export function routeToPath(route: PageRoute): string {
       return '/privacy';
     case 'terms':
       return '/terms';
+    case 'affiliateDisclosure':
+      return '/affiliate-disclosure';
     case 'login':
       return '/login';
     case 'signup':

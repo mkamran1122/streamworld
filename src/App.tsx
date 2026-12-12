@@ -67,6 +67,9 @@ const PrivacyPolicyPage = lazy(() =>
 const TermsOfServicePage = lazy(() =>
   import('./pages/InfoPages').then((mod) => ({ default: mod.TermsOfServicePage }))
 );
+const AffiliateDisclosurePage = lazy(() =>
+  import('./pages/InfoPages').then((mod) => ({ default: mod.AffiliateDisclosurePage }))
+);
 const LoginPage = lazy(() =>
   import('./pages/AuthPages').then((mod) => ({ default: mod.LoginPage }))
 );
@@ -447,9 +450,13 @@ export default function App() {
 
         {route.page === 'contact' && <ContactPage onNavigate={navigate} />}
 
-        {route.page === 'privacy' && <PrivacyPolicyPage />}
+        {route.page === 'privacy' && <PrivacyPolicyPage onNavigate={navigate} />}
 
-        {route.page === 'terms' && <TermsOfServicePage />}
+        {route.page === 'terms' && <TermsOfServicePage onNavigate={navigate} />}
+
+        {route.page === 'affiliateDisclosure' && (
+          <AffiliateDisclosurePage onNavigate={navigate} />
+        )}
 
         {route.page === 'login' && <LoginPage onNavigate={navigate} />}
 

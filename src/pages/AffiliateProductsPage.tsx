@@ -1,21 +1,20 @@
 import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react';
 import {
   AlertCircle,
+  ArrowLeft,
   ChevronDown,
   ChevronRight,
-  Gamepad2,
-  Headphones,
-  Keyboard,
-  Mic,
-  Monitor,
   Package,
   RefreshCw,
   RotateCcw,
   Search,
   ShoppingBag,
-  Smartphone,
 } from 'lucide-react';
 import { AffiliateProductCard } from '../components/AffiliateProductCard';
+import {
+  CategoryProductCarousel,
+  type DynamicCategoryGroup,
+} from '../components/CategoryProductCarousel';
 import { SeoHead } from '../components/SeoHead';
 import { parseFirestoreErrorMessage } from '../lib/firebase';
 import {
@@ -30,45 +29,43 @@ interface AffiliateProductsPageProps {
   onNavigate?: (route: PageRoute) => void;
 }
 
-const FEATURED_GEAR_CATEGORIES = [
-  {
-    category: 'Gaming Headsets & Audio',
-    label: 'Headsets & Audio',
-    icon: Headphones,
-  },
-  {
-    category: 'Keyboards & Mice',
-    label: 'Keyboards & Mice',
-    icon: Keyboard,
-  },
-  {
-    category: 'Controllers & Gamepads',
-    label: 'Controllers',
-    icon: Gamepad2,
-  },
-  {
-    category: 'Streaming Gear & Mics',
-    label: 'Streaming Gear',
-    icon: Mic,
-  },
-  {
-    category: 'Monitors & Displays',
-    label: 'Monitors',
-    icon: Monitor,
-  },
-  {
-    category: 'Mobile Gaming Accessories',
-    label: 'Mobile Gaming',
-    icon: Smartphone,
-  },
-] as const;
+function groupProductsByCategory(items: AffiliateProductItem[]): DynamicCategoryGroup[] {
+  const seenIds = new Set<string>();
+  const buckets = new Map<string, DynamicCategoryGroup>();
+
+  for (const item of items) {
+    if (item.status !== 'published') continue;
+    if (!item.id || seenIds.has(item.id)) continue;
+
+    const label = item.category.trim();
+    if (!label) continue;
+
+    const key = label.toLowerCase();
+    seenIds.add(item.id);
+
+    const existing = buckets.get(key);
+    if (existing) {
+      existing.products.push(item);
+    } else {
+      buckets.set(key, {
+        key,
+        label,
+        products: [item],
+      });
+    }
+  }
+
+  return Array.from(buckets.values())
+    .filter((group) => group.products.length > 0)
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
+}
 
 export function AffiliateProductsPage({ onNavigate }: AffiliateProductsPageProps) {
   const [products, setProducts] = useState<AffiliateProductItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [selectedCategoryKey, setSelectedCategoryKey] = useState<string>('all');
   const [selectedNetwork, setSelectedNetwork] = useState<'All' | AffiliateNetwork>('All');
   const [openFaqIndices, setOpenFaqIndices] = useState<Set<number>>(() => new Set());
 
@@ -88,7 +85,7 @@ export function AffiliateProductsPage({ onNavigate }: AffiliateProductsPageProps
     setLoading(true);
     setError(null);
     try {
-      const items = await fetchPublishedAffiliateProducts(60, forceRefresh);
+      const items = await fetchPublishedAffiliateProducts(100, forceRefresh);
       setProducts(items);
     } catch (err) {
       setError(parseFirestoreErrorMessage(err));
@@ -101,56 +98,93 @@ export function AffiliateProductsPage({ onNavigate }: AffiliateProductsPageProps
     void loadProducts(false);
   }, [loadProducts]);
 
-  const categories = useMemo(() => {
-    const unique = new Set<string>();
-    for (const item of products) {
-      if (item.category) unique.add(item.category);
-    }
-    return ['All', ...Array.from(unique).sort((a, b) => a.localeCompare(b))];
-  }, [products]);
+  // Dynamically derive all non-empty categories strictly from published Firestore products
+  const allCategoryGroups = useMemo(
+    () => groupProductsByCategory(products),
+    [products]
+  );
 
-  const filteredProducts = useMemo(() => {
+  // If a previously selected category loses all published products, fall back cleanly to "all"
+  const effectiveCategoryKey = useMemo(() => {
+    if (selectedCategoryKey === 'all') return 'all';
+    const exists = allCategoryGroups.some((group) => group.key === selectedCategoryKey);
+    return exists ? selectedCategoryKey : 'all';
+  }, [allCategoryGroups, selectedCategoryKey]);
+
+  const activeProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const seenIds = new Set<string>();
+
     return products.filter((item) => {
-      if (selectedCategory !== 'All' && item.category !== selectedCategory) {
+      if (item.status !== 'published') return false;
+      if (!item.id || seenIds.has(item.id)) return false;
+
+      const normalizedCat = item.category.trim().toLowerCase();
+      if (!normalizedCat) return false;
+
+      if (effectiveCategoryKey !== 'all' && normalizedCat !== effectiveCategoryKey) {
         return false;
       }
       if (selectedNetwork !== 'All' && item.network !== selectedNetwork) {
         return false;
       }
-      if (!q) return true;
-      const haystack = `${item.title} ${item.description} ${item.category} ${item.network} ${item.targetRegion} ${item.tags.join(' ')}`.toLowerCase();
-      return haystack.includes(q);
+      if (q) {
+        const haystack =
+          `${item.title} ${item.description} ${item.category} ${item.network} ${item.targetRegion} ${item.tags.join(' ')}`.toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+
+      seenIds.add(item.id);
+      return true;
     });
-  }, [products, searchQuery, selectedCategory, selectedNetwork]);
+  }, [products, searchQuery, effectiveCategoryKey, selectedNetwork]);
+
+  // Dynamic carousel groups reflecting current search & retailer filters (never empty)
+  const visibleCategoryGroups = useMemo(
+    () => groupProductsByCategory(activeProducts),
+    [activeProducts]
+  );
+
+  const selectedCategoryGroup = useMemo(() => {
+    if (effectiveCategoryKey === 'all') return null;
+    return allCategoryGroups.find((group) => group.key === effectiveCategoryKey) ?? null;
+  }, [allCategoryGroups, effectiveCategoryKey]);
+
+  const publishedTotalCount = useMemo(
+    () =>
+      allCategoryGroups.reduce((total, group) => total + group.products.length, 0),
+    [allCategoryGroups]
+  );
 
   const hasActiveFilters =
     searchQuery.trim() !== '' ||
-    selectedCategory !== 'All' ||
+    effectiveCategoryKey !== 'all' ||
     selectedNetwork !== 'All';
 
   const handleResetFilters = () => {
     setSearchQuery('');
-    setSelectedCategory('All');
+    setSelectedCategoryKey('all');
     setSelectedNetwork('All');
   };
+
+  const handleViewAllCategory = useCallback((categoryKey: string) => {
+    setSelectedCategoryKey(categoryKey);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
+
+  const handleBackToAllCategories = useCallback(() => {
+    setSelectedCategoryKey('all');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
 
   const handleRouteClick = (route: PageRoute) => (e: MouseEvent<HTMLAnchorElement>) => {
     if (!onNavigate) return;
     e.preventDefault();
     onNavigate(route);
-  };
-
-  const handleSelectGuideCategory = (categoryName: string) => {
-    if (categories.includes(categoryName)) {
-      setSelectedCategory(categoryName);
-    } else {
-      setSelectedCategory('All');
-      setSearchQuery(categoryName.split('&')[0].trim());
-    }
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
   };
 
   return (
@@ -172,10 +206,32 @@ export function AffiliateProductsPage({ onNavigate }: AffiliateProductsPageProps
           >
             Home
           </a>
-          <ChevronRight className="h-3 w-3 text-slate-600 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
-          <span aria-current="page" className="font-medium text-slate-200">
-            Gaming Gear
-          </span>
+          <ChevronRight
+            className="h-3 w-3 text-slate-600 sm:h-3.5 sm:w-3.5"
+            aria-hidden="true"
+          />
+          {selectedCategoryGroup ? (
+            <>
+              <button
+                type="button"
+                onClick={handleBackToAllCategories}
+                className="transition-colors hover:text-white"
+              >
+                Gaming Gear
+              </button>
+              <ChevronRight
+                className="h-3 w-3 text-slate-600 sm:h-3.5 sm:w-3.5"
+                aria-hidden="true"
+              />
+              <span aria-current="page" className="truncate font-medium text-slate-200">
+                {selectedCategoryGroup.label}
+              </span>
+            </>
+          ) : (
+            <span aria-current="page" className="font-medium text-slate-200">
+              Gaming Gear
+            </span>
+          )}
         </nav>
 
         <div className="flex flex-col justify-between gap-1.5 sm:flex-row sm:items-end sm:gap-4">
@@ -186,29 +242,41 @@ export function AffiliateProductsPage({ onNavigate }: AffiliateProductsPageProps
             </p>
             <div className="flex items-baseline justify-between gap-2 sm:mt-1.5 sm:block">
               <h1 className="font-display text-lg font-bold tracking-tight text-white sm:text-3xl">
-                Gaming Gear &amp; Peripherals
+                {selectedCategoryGroup
+                  ? selectedCategoryGroup.label
+                  : 'Gaming Gear & Peripherals'}
               </h1>
               {!loading && !error && (
                 <p className="tabular-nums shrink-0 text-[11px] font-medium text-slate-400 sm:hidden">
-                  {filteredProducts.length}/{products.length}
+                  {activeProducts.length}/{publishedTotalCount}
                 </p>
               )}
             </div>
             <p className="mt-1 line-clamp-1 text-xs leading-snug text-slate-400 sm:mt-2 sm:line-clamp-none sm:max-w-2xl sm:text-sm sm:leading-normal">
-              Discover curated gaming headsets, mechanical keyboards, esports mice,
-              controllers, monitors, and creator streaming setups.
+              {selectedCategoryGroup
+                ? `Browse all published ${selectedCategoryGroup.label.toLowerCase()} products curated for StreamWorld gamers.`
+                : 'Discover curated gaming gear organized dynamically by category from published StreamWorld products.'}
             </p>
           </div>
           {!loading && !error && (
             <p className="tabular-nums hidden text-xs font-medium text-slate-400 sm:block">
-              Showing {filteredProducts.length} of {products.length} products
+              {effectiveCategoryKey === 'all'
+                ? `${visibleCategoryGroups.length} ${
+                    visibleCategoryGroups.length === 1 ? 'category' : 'categories'
+                  } · ${activeProducts.length} ${
+                    activeProducts.length === 1 ? 'product' : 'products'
+                  }`
+                : `Showing ${activeProducts.length} of ${selectedCategoryGroup?.products.length ?? activeProducts.length} products`}
             </p>
           )}
         </div>
       </header>
 
       {/* Search & Filter Controls */}
-      <section aria-label="Search and filter gaming gear" className="mt-3 space-y-2 sm:mt-6 sm:space-y-4">
+      <section
+        aria-label="Search and filter gaming gear"
+        className="mt-3 space-y-2 sm:mt-6 sm:space-y-4"
+      >
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
           <div className="relative flex-1">
             <Search
@@ -219,7 +287,7 @@ export function AffiliateProductsPage({ onNavigate }: AffiliateProductsPageProps
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search gaming headsets, keyboards, mice, or tags..."
+              placeholder="Search gaming gear, categories, stores, or tags..."
               aria-label="Search gaming gear"
               className="h-9 w-full rounded-lg border border-white/10 bg-[#10141F] pr-3 pl-8.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-violet-500 focus:outline-none sm:h-10 sm:pl-9 sm:text-sm"
             />
@@ -258,28 +326,49 @@ export function AffiliateProductsPage({ onNavigate }: AffiliateProductsPageProps
           </div>
         </div>
 
-        {categories.length > 1 && (
+        {/* Dynamic category tabs derived strictly from published Firestore products */}
+        {allCategoryGroups.length > 1 && (
           <div
             role="tablist"
             aria-label="Filter gaming gear by category"
             className="-mx-3.5 flex gap-1.5 overflow-x-auto no-scrollbar px-3.5 pb-0.5 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0"
           >
-            {categories.map((cat) => {
-              const active = selectedCategory === cat;
+            <button
+              type="button"
+              role="tab"
+              aria-selected={effectiveCategoryKey === 'all'}
+              onClick={() => setSelectedCategoryKey('all')}
+              className={`inline-flex min-h-[34px] shrink-0 items-center whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors sm:px-3 sm:py-1.5 sm:text-xs ${
+                effectiveCategoryKey === 'all'
+                  ? 'bg-violet-600 text-white'
+                  : 'border border-white/10 bg-[#10141F] text-slate-300 hover:bg-white/[0.06] hover:text-white'
+              }`}
+            >
+              All Categories
+            </button>
+            {allCategoryGroups.map((group) => {
+              const active = effectiveCategoryKey === group.key;
               return (
                 <button
-                  key={cat}
+                  key={group.key}
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`inline-flex min-h-[34px] shrink-0 items-center whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-[34px] sm:px-3 sm:py-1.5 sm:text-xs ${
+                  onClick={() => setSelectedCategoryKey(group.key)}
+                  className={`inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors sm:px-3 sm:py-1.5 sm:text-xs ${
                     active
                       ? 'bg-violet-600 text-white'
                       : 'border border-white/10 bg-[#10141F] text-slate-300 hover:bg-white/[0.06] hover:text-white'
                   }`}
                 >
-                  {cat}
+                  <span>{group.label}</span>
+                  <span
+                    className={`tabular-nums text-[10px] ${
+                      active ? 'text-violet-100' : 'text-slate-400'
+                    }`}
+                  >
+                    {group.products.length}
+                  </span>
                 </button>
               );
             })}
@@ -287,28 +376,42 @@ export function AffiliateProductsPage({ onNavigate }: AffiliateProductsPageProps
         )}
       </section>
 
-      {/* Product Grid States */}
-      <section aria-labelledby="gear-catalog-heading" className="mt-3.5 sm:mt-7">
-        <h2 id="gear-catalog-heading" className="sr-only">
-          Curated Gaming Gear Catalog
-        </h2>
+      {/* Main Dynamic Catalog Area */}
+      <div className="mt-5 sm:mt-8">
         {loading ? (
-          <div className="grid grid-cols-2 items-stretch gap-2.5 sm:gap-4 md:grid-cols-3 md:gap-5 lg:grid-cols-4">
-            {Array.from({ length: 8 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#10141F]"
-              >
-                <div className="flex w-full items-center justify-center border-b border-white/[0.06] bg-[#0B0E17] p-2 sm:p-2.5 lg:p-3">
-                  <div className="aspect-square w-full max-h-[450px] max-w-[450px] animate-pulse rounded-lg border border-white/[0.06] bg-white/[0.05]" />
-                </div>
-                <div className="flex min-w-0 flex-1 flex-col space-y-2 p-2.5 sm:space-y-3 sm:p-4">
-                  <div className="h-2.5 w-1/2 animate-pulse rounded bg-white/[0.06] sm:h-3" />
-                  <div className="h-4 w-4/5 animate-pulse rounded bg-white/[0.08] sm:h-5" />
-                  <div className="hidden h-3 w-full animate-pulse rounded bg-white/[0.05] sm:block" />
-                  <div className="mt-auto pt-2">
-                    <div className="h-9 w-full animate-pulse rounded-lg bg-white/[0.06] sm:h-10" />
+          <div className="space-y-8 sm:space-y-12" aria-label="Loading gaming gear">
+            {Array.from({ length: 2 }).map((_, sectionIdx) => (
+              <div key={sectionIdx} className="space-y-3 sm:space-y-4">
+                <div className="flex items-end justify-between border-b border-white/[0.06] pb-2.5 sm:pb-3">
+                  <div className="space-y-1.5">
+                    <div className="h-5 w-40 animate-pulse rounded bg-white/[0.08] sm:h-6 sm:w-52" />
+                    <div className="h-3 w-20 animate-pulse rounded bg-white/[0.05]" />
                   </div>
+                  <div className="flex items-center gap-2">
+                    <div className="h-5 w-16 animate-pulse rounded bg-white/[0.06]" />
+                    <div className="h-8 w-8 animate-pulse rounded-lg bg-white/[0.06] sm:h-9 sm:w-9" />
+                    <div className="h-8 w-8 animate-pulse rounded-lg bg-white/[0.06] sm:h-9 sm:w-9" />
+                  </div>
+                </div>
+                <div className="flex gap-2.5 overflow-hidden sm:gap-4 lg:gap-5">
+                  {Array.from({ length: 4 }).map((__, cardIdx) => (
+                    <div
+                      key={cardIdx}
+                      className="flex shrink-0 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#10141F] w-[calc((100%-0.625rem)/2)] sm:w-[calc((100%-1rem)/2)] md:w-[calc((100%-2rem)/3)] lg:w-[calc((100%-3.75rem)/4)]"
+                    >
+                      <div className="flex w-full items-center justify-center border-b border-white/[0.06] bg-[#0B0E17] p-2 sm:p-2.5 lg:p-3">
+                        <div className="aspect-square w-full max-h-[450px] max-w-[450px] animate-pulse rounded-lg border border-white/[0.06] bg-white/[0.05]" />
+                      </div>
+                      <div className="flex min-w-0 flex-1 flex-col space-y-2 p-2.5 sm:space-y-3 sm:p-4">
+                        <div className="h-2.5 w-1/2 animate-pulse rounded bg-white/[0.06] sm:h-3" />
+                        <div className="h-4 w-4/5 animate-pulse rounded bg-white/[0.08] sm:h-5" />
+                        <div className="hidden h-3 w-full animate-pulse rounded bg-white/[0.05] sm:block" />
+                        <div className="mt-auto pt-2">
+                          <div className="h-9 w-full animate-pulse rounded-lg bg-white/[0.06] sm:h-10" />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             ))}
@@ -319,9 +422,9 @@ export function AffiliateProductsPage({ onNavigate }: AffiliateProductsPageProps
               className="mx-auto h-8 w-8 text-rose-400"
               aria-hidden="true"
             />
-            <h3 className="mt-3 font-display text-base font-bold text-white">
+            <h2 className="mt-3 font-display text-base font-bold text-white">
               Unable to Load Products
-            </h3>
+            </h2>
             <p className="mt-1 text-xs text-rose-200">{error}</p>
             <button
               type="button"
@@ -332,29 +435,29 @@ export function AffiliateProductsPage({ onNavigate }: AffiliateProductsPageProps
               Try Again
             </button>
           </div>
-        ) : products.length === 0 ? (
+        ) : publishedTotalCount === 0 ? (
           <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-8 text-center sm:p-12">
             <Package
               className="mx-auto h-9 w-9 text-slate-600 sm:h-10 sm:w-10"
               aria-hidden="true"
             />
-            <h3 className="mt-3 font-display text-base font-bold text-white sm:text-lg">
+            <h2 className="mt-3 font-display text-base font-bold text-white sm:text-lg">
               No Gaming Gear Published Yet
-            </h3>
+            </h2>
             <p className="mx-auto mt-1.5 max-w-md text-xs text-slate-400">
               Check back soon for curated gaming peripherals, hardware deals, and
               creator gear recommendations.
             </p>
           </div>
-        ) : filteredProducts.length === 0 ? (
+        ) : activeProducts.length === 0 ? (
           <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-7 text-center sm:p-10">
             <Search
               className="mx-auto h-8 w-8 text-slate-600"
               aria-hidden="true"
             />
-            <h3 className="mt-3 font-display text-base font-bold text-white">
+            <h2 className="mt-3 font-display text-base font-bold text-white">
               No Matching Products Found
-            </h3>
+            </h2>
             <p className="mt-1 text-xs text-slate-400">
               Try adjusting your search keywords or selected retailer/category filter.
             </p>
@@ -367,85 +470,64 @@ export function AffiliateProductsPage({ onNavigate }: AffiliateProductsPageProps
               Clear Filters
             </button>
           </div>
+        ) : effectiveCategoryKey !== 'all' && selectedCategoryGroup ? (
+          /* Expanded View All Grid for a Single Selected Category */
+          <section aria-labelledby="selected-category-grid-heading" className="space-y-4 sm:space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleBackToAllCategories}
+                  className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-white/10 bg-[#10141F] px-3 py-1.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.08] hover:text-white"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>All Categories</span>
+                </button>
+                <div className="min-w-0">
+                  <h2
+                    id="selected-category-grid-heading"
+                    className="truncate font-display text-base font-bold text-white sm:text-xl"
+                  >
+                    {selectedCategoryGroup.label}
+                  </h2>
+                </div>
+              </div>
+              <p className="tabular-nums text-xs font-medium text-slate-400">
+                {activeProducts.length}{' '}
+                {activeProducts.length === 1 ? 'product' : 'products'}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 items-stretch gap-2.5 sm:gap-4 md:grid-cols-3 md:gap-5 lg:grid-cols-4">
+              {activeProducts.map((product, index) => (
+                <AffiliateProductCard
+                  key={product.id}
+                  product={product}
+                  priority={index < 4}
+                />
+              ))}
+            </div>
+          </section>
         ) : (
-          <div className="grid grid-cols-2 items-stretch gap-2.5 sm:gap-4 md:grid-cols-3 md:gap-5 lg:grid-cols-4">
-            {filteredProducts.map((product, index) => (
-              <AffiliateProductCard
-                key={product.id}
-                product={product}
-                priority={index < 4}
+          /* Dynamic Category-Based Horizontal Carousels (one per non-empty category) */
+          <div className="space-y-8 sm:space-y-12">
+            {visibleCategoryGroups.map((group, index) => (
+              <CategoryProductCarousel
+                key={group.key}
+                group={group}
+                carouselIndex={index}
+                isFirstSection={index === 0}
+                onViewAll={handleViewAllCategory}
               />
             ))}
           </div>
         )}
-      </section>
-
-      {/* Minimal Popular Gaming Gear Categories */}
-      <section
-        aria-labelledby="gear-categories-heading"
-        className="mt-5 border-t border-white/[0.08] pt-5 sm:mt-9 sm:pt-7"
-      >
-        <div>
-          <h2
-            id="gear-categories-heading"
-            className="font-display text-[15px] font-bold text-white sm:text-lg"
-          >
-            Popular Gaming Gear Categories
-          </h2>
-          <p className="mt-0.5 text-[11px] text-slate-400 sm:text-xs">
-            Explore gaming accessories for PC, console and mobile.
-          </p>
-        </div>
-
-        <div className="mt-2.5 grid grid-cols-2 gap-2 sm:mt-4 sm:gap-3 lg:grid-cols-3">
-          {FEATURED_GEAR_CATEGORIES.map((item) => {
-            const Icon = item.icon;
-            const isSelected = selectedCategory === item.category;
-
-            return (
-              <button
-                key={item.category}
-                type="button"
-                onClick={() => handleSelectGuideCategory(item.category)}
-                aria-pressed={isSelected}
-                className={`group flex min-h-[42px] w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border px-2 py-1.5 text-left transition-colors sm:min-h-[50px] sm:gap-2 sm:px-3.5 sm:py-2.5 ${
-                  isSelected
-                    ? 'border-violet-500/45 bg-violet-500/[0.08] text-white'
-                    : 'border-white/[0.07] bg-[#10141F]/80 text-slate-200 hover:border-white/15 hover:bg-[#141926] hover:text-white'
-                }`}
-              >
-                <span className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
-                  <span
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border transition-colors sm:h-8 sm:w-8 ${
-                      isSelected
-                        ? 'border-violet-400/30 bg-violet-500/15 text-violet-300'
-                        : 'border-white/[0.07] bg-[#0B0E17] text-slate-400 group-hover:text-violet-300'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
-                  </span>
-                  <span className="truncate font-display text-[11px] font-semibold sm:text-sm">
-                    {item.label}
-                  </span>
-                </span>
-                <ChevronRight
-                  className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 sm:h-4 sm:w-4 ${
-                    isSelected
-                      ? 'text-violet-300'
-                      : 'text-slate-500 group-hover:text-slate-300'
-                  }`}
-                  aria-hidden="true"
-                />
-              </button>
-            );
-          })}
-        </div>
-      </section>
+      </div>
 
       {/* Gaming Gear Buying Guide & FAQ Accordion matching FAQPage JSON-LD */}
       <section
         aria-labelledby="gear-faq-heading"
-        className="mt-5 border-t border-white/[0.08] pt-5 sm:mt-12 sm:pt-10"
+        className="mt-8 border-t border-white/[0.08] pt-6 sm:mt-14 sm:pt-10"
       >
         <div className="max-w-4xl">
           <h2

@@ -16,6 +16,7 @@ const FOOTER_LINKS: Array<{ label: string; route: PageRoute }> = [
   { label: 'Contact', route: { page: 'contact' } },
   { label: 'Privacy', route: { page: 'privacy' } },
   { label: 'Terms', route: { page: 'terms' } },
+  { label: 'Affiliate Disclosure', route: { page: 'affiliateDisclosure' } },
 ];
 
 export function Footer({ onNavigate }: FooterProps) {

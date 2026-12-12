@@ -623,9 +623,9 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
     },
     {
       routePath: '/privacy',
-      title: 'Privacy Policy — Account & Data Notice | StreamWorld',
+      title: 'Privacy Policy — Data & Account Notice | StreamWorld',
       description:
-        'Read the StreamWorld Privacy Policy covering account preferences, public gamer profiles, community discussions, cookies, and embedded video playback.',
+        'Read how StreamWorld handles Firebase Authentication, Google Sign-In, profiles, watch history, watchlist, following, community content, and external links.',
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [
@@ -636,15 +636,18 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       ],
       prerenderHtml: renderShellContent(
         'Privacy Policy',
-        'StreamWorld allows visitors to discover live broadcasts, gaming videos, and game hubs without creating an account.',
-        [{href: '/terms', label: 'Terms of Service'}]
+        'Learn how StreamWorld uses Firebase Authentication, Google Sign-In, Firestore profiles, watch history, watchlist, favourites, following, notifications, community content, and external links.',
+        [
+          {href: '/terms', label: 'Terms of Service'},
+          {href: '/affiliate-disclosure', label: 'Affiliate Disclosure'},
+        ]
       ),
     },
     {
       routePath: '/terms',
-      title: 'Terms of Service — Platform Guidelines | StreamWorld',
+      title: 'Terms of Service — Platform Rules & UGC | StreamWorld',
       description:
-        'Review the StreamWorld Terms of Service governing public gaming stream discovery, user-generated discussions, creator attribution, and site usage.',
+        'Review StreamWorld Terms of Service covering accounts, user-generated content, moderation, prohibited conduct, suspension, copyright takedowns, and links.',
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [
@@ -655,8 +658,33 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       ],
       prerenderHtml: renderShellContent(
         'Terms of Service',
-        'StreamWorld organizes public gaming livestreams, stream replays, and creator directories for discovery.',
-        [{href: '/privacy', label: 'Privacy Policy'}]
+        'Review StreamWorld terms covering stream discovery, user-generated content, moderation, prohibited conduct, account suspension, copyright takedowns, and external links.',
+        [
+          {href: '/privacy', label: 'Privacy Policy'},
+          {href: '/affiliate-disclosure', label: 'Affiliate Disclosure'},
+        ]
+      ),
+    },
+    {
+      routePath: '/affiliate-disclosure',
+      title: 'Affiliate Disclosure — Outbound Links | StreamWorld',
+      description:
+        'Learn how StreamWorld uses outbound affiliate links to third-party retailers on Gaming Gear, including commissions, pricing, fulfillment, and editorial policy.',
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      structuredData: [
+        buildBreadcrumbJsonLd(siteOrigin, [
+          {name: 'Home', path: '/'},
+          {name: 'Affiliate Disclosure', path: '/affiliate-disclosure'},
+        ]),
+      ],
+      prerenderHtml: renderShellContent(
+        'Affiliate Disclosure',
+        'StreamWorld includes outbound affiliate links to third-party retailers on its Gaming Gear directory and may earn a commission on qualifying purchases at no extra cost to you.',
+        [
+          {href: '/privacy', label: 'Privacy Policy'},
+          {href: '/terms', label: 'Terms of Service'},
+        ]
       ),
     },
   ];

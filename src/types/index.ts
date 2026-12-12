@@ -68,6 +68,7 @@ export type PageRoute =
   | { page: 'contact' }
   | { page: 'privacy' }
   | { page: 'terms' }
+  | { page: 'affiliateDisclosure' }
   | { page: 'login' }
   | { page: 'signup' }
   | { page: 'forgotPassword' }

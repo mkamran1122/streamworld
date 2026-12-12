@@ -758,9 +758,9 @@ export function buildSeoMetadata(
 
     case 'privacy':
       return {
-        title: 'Privacy Policy — Account & Data Notice | StreamWorld',
+        title: 'Privacy Policy — Data & Account Notice | StreamWorld',
         description:
-          'Read the StreamWorld Privacy Policy covering account preferences, public gamer profiles, community discussions, cookies, and embedded video playback.',
+          'Read how StreamWorld handles Firebase Authentication, Google Sign-In, profiles, watch history, watchlist, following, community content, and external links.',
         canonicalUrl,
         ogType: 'website',
         ogLocale: 'en_US',
@@ -776,9 +776,9 @@ export function buildSeoMetadata(
 
     case 'terms':
       return {
-        title: 'Terms of Service — Platform Guidelines | StreamWorld',
+        title: 'Terms of Service — Platform Rules & UGC | StreamWorld',
         description:
-          'Review the StreamWorld Terms of Service governing public gaming stream discovery, user-generated discussions, creator attribution, and site usage.',
+          'Review StreamWorld Terms of Service covering accounts, user-generated content, moderation, prohibited conduct, suspension, copyright takedowns, and links.',
         canonicalUrl,
         ogType: 'website',
         ogLocale: 'en_US',
@@ -788,6 +788,24 @@ export function buildSeoMetadata(
           buildBreadcrumbSchema(origin, [
             { name: 'Home', path: '/' },
             { name: 'Terms of Service', path: '/terms' },
+          ]),
+        ],
+      };
+
+    case 'affiliateDisclosure':
+      return {
+        title: 'Affiliate Disclosure — Outbound Links | StreamWorld',
+        description:
+          'Learn how StreamWorld uses outbound affiliate links to third-party retailers on Gaming Gear, including commissions, pricing, fulfillment, and editorial policy.',
+        canonicalUrl,
+        ogType: 'website',
+        ogLocale: 'en_US',
+        ogImage: defaultOgImage,
+        ogImageAlt: defaultOgImageAlt,
+        structuredData: [
+          buildBreadcrumbSchema(origin, [
+            { name: 'Home', path: '/' },
+            { name: 'Affiliate Disclosure', path: '/affiliate-disclosure' },
           ]),
         ],
       };
