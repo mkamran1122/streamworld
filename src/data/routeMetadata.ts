@@ -209,3 +209,122 @@ export function getCountrySeoDescription(country: {
   }
   return `Discover ${country.primaryLanguage} gaming streams and creators from ${country.name} on StreamWorld.`;
 }
+
+function formatEnglishList(items: readonly string[]): string {
+  if (items.length <= 1) {
+    return items[0] ?? '';
+  }
+  if (items.length === 2) {
+    return `${items[0]} and ${items[1]}`;
+  }
+  return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`;
+}
+
+function getIndefiniteArticle(phrase: string): 'a' | 'an' {
+  return /^(?:[aeiou]|fps\b|mmorpg\b|rpg\b)/i.test(phrase.trim()) ? 'an' : 'a';
+}
+
+export const GAMES_DIRECTORY_HEADING = 'Games Directory & Game Categories';
+
+export function buildGamesDirectoryIntro(gameCount: number): string {
+  return `Browse ${gameCount} game hubs on StreamWorld organized across ${formatEnglishList(
+    GAME_DISCOVERY_CATEGORIES
+  )}. Open any game page to explore live streams, gameplay videos, stream replays, and player reviews.`;
+}
+
+export function buildGamesCatalogHeading(
+  selectedCategory: 'All' | GameDiscoveryCategory,
+  totalGames: number
+): string {
+  return selectedCategory === 'All'
+    ? `All ${totalGames} Game Hubs`
+    : `${selectedCategory} Games`;
+}
+
+export interface GamePageContent {
+  semanticSubtitle: string;
+  description: string;
+  metaLine: string;
+  verifiedPlatformLabel?: string;
+  aliasesLine?: string;
+}
+
+export function getVerifiedGamePlatformLabel(game: {
+  genre: string;
+  categories: readonly GameDiscoveryCategory[];
+  summary: string;
+  aliases?: readonly string[];
+}): string | undefined {
+  const labels: string[] = [];
+  const hasCrossPlatform = /\bcross-platform\b/i.test(game.summary);
+  const hasPc =
+    /\bpc\b/i.test(game.summary) ||
+    (game.aliases ?? []).some((alias) => /\bpc\b/i.test(alias));
+  const hasMobile =
+    game.categories.includes('Mobile Gaming') || /\bmobile\b/i.test(game.genre);
+
+  if (hasCrossPlatform) {
+    labels.push('Cross-platform');
+  }
+  if (hasPc) {
+    labels.push('PC');
+  }
+  if (hasMobile) {
+    labels.push('Mobile');
+  }
+
+  return labels.length > 0 ? labels.join(' · ') : undefined;
+}
+
+/**
+ * Shared, strictly factual on-page content builder for /games/:slug pages.
+ * Uses only verified fields from demoCatalog.ts (name, genre, publisher,
+ * summary, categories, aliases, and explicit platform cues) so runtime
+ * rendering and Vite prerendered HTML stay identical.
+ */
+export function buildGamePageContent(game: {
+  name: string;
+  genre: string;
+  publisher: string;
+  summary: string;
+  categories: readonly GameDiscoveryCategory[];
+  aliases?: readonly string[];
+}): GamePageContent {
+  const semanticSubtitle = `Live Streams, Videos & Reviews for ${game.name}`;
+  const verifiedPlatformLabel = getVerifiedGamePlatformLabel(game);
+  const metaLine = verifiedPlatformLabel
+    ? `${game.genre} · ${game.publisher} · ${verifiedPlatformLabel}`
+    : `${game.genre} · ${game.publisher}`;
+
+  const article = getIndefiniteArticle(game.genre);
+  const cleanSummary = game.summary.trim().replace(/\.*$/, '.');
+  const categorySentence =
+    game.categories.length > 1
+      ? `Categorized under ${formatEnglishList(game.categories)} on StreamWorld.`
+      : game.categories.length === 1 && game.categories[0] !== game.genre
+        ? `Categorized under ${game.categories[0]} on StreamWorld.`
+        : '';
+
+  const aliasesLine =
+    game.aliases && game.aliases.length > 0
+      ? `Commonly searched as ${formatEnglishList(game.aliases)}.`
+      : undefined;
+
+  const description = [
+    `${game.name} is ${article} ${game.genre} game published by ${game.publisher}.`,
+    cleanSummary,
+    categorySentence,
+    aliasesLine ?? '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return {
+    semanticSubtitle,
+    description,
+    metaLine,
+    verifiedPlatformLabel,
+    aliasesLine,
+  };
+}
+

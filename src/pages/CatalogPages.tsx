@@ -13,7 +13,13 @@ import {
   Star,
   Users,
 } from 'lucide-react';
-import { GAME_DISCOVERY_CATEGORIES } from '../data/routeMetadata';
+import {
+  buildGamePageContent,
+  buildGamesCatalogHeading,
+  buildGamesDirectoryIntro,
+  GAME_DISCOVERY_CATEGORIES,
+  GAMES_DIRECTORY_HEADING,
+} from '../data/routeMetadata';
 import type { UseLiveStreamsResult } from '../hooks/useLiveStreams';
 import type { UseVideosResult } from '../hooks/useVideos';
 import { firestoreStreamsService } from '../services/firestoreStreamsService';
@@ -877,13 +883,11 @@ export function GamesDirectoryPage({
           <div className="flex items-center gap-2 sm:gap-2.5">
             <Gamepad2 className="h-4 w-4 shrink-0 text-violet-400 sm:h-5 sm:w-5" aria-hidden="true" />
             <h1 className="sw-page-title">
-              Games Directory
+              {GAMES_DIRECTORY_HEADING}
             </h1>
           </div>
-          <p className="sw-page-subtitle line-clamp-2 sm:line-clamp-none">
-            Browse all {games.length} popular global games across Action &amp;
-            Adventure, Battle Royale, FPS, MOBA, RPG, Sports, Survival, and
-            Mobile Gaming.
+          <p className="sw-page-subtitle">
+            {buildGamesDirectoryIntro(games.length)}
           </p>
         </div>
 
@@ -938,7 +942,9 @@ export function GamesDirectoryPage({
 
       {filteredGames.length > 0 ? (
         <>
-          <h2 className="sr-only">All Games Catalog</h2>
+          <h2 className="font-display text-base font-semibold text-white sm:text-lg">
+            {buildGamesCatalogHeading(selectedCategory, games.length)}
+          </h2>
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
             {filteredGames.map((game) => (
               <GameCard
@@ -1026,7 +1032,12 @@ export function IndividualGamePage({
     [onNavigate]
   );
 
-  if (!game) {
+  const gameContent = useMemo(
+    () => (game ? buildGamePageContent(game) : null),
+    [game]
+  );
+
+  if (!game || !gameContent) {
     return (
       <>
         <SeoHead route={{ page: 'game', slug }} />
@@ -1078,13 +1089,16 @@ export function IndividualGamePage({
         <div className="flex flex-col justify-between p-3.5 sm:p-8 lg:col-span-7">
           <div>
             <p className="text-[11px] font-medium text-violet-300 sm:text-xs">
-              {game.genre} · {game.publisher}
+              {gameContent.metaLine}
             </p>
             <h1 className="mt-1 font-display text-xl font-bold text-white sm:mt-2 sm:text-4xl">
               {game.name}
             </h1>
-            <p className="mt-1.5 line-clamp-3 max-w-2xl text-xs leading-relaxed text-slate-300 sm:mt-3 sm:line-clamp-none sm:text-sm">
-              {game.summary}
+            <p className="mt-1 text-xs font-medium text-slate-200 sm:mt-1.5 sm:text-sm">
+              {gameContent.semanticSubtitle}
+            </p>
+            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-slate-300 sm:mt-3 sm:text-sm">
+              {gameContent.description}
             </p>
 
             <div className="mt-3 flex flex-wrap gap-1.5 sm:mt-4 sm:gap-2">

@@ -11,6 +11,10 @@ import {
 } from './src/data/demoCatalog.ts';
 import { GAMING_GEAR_FAQS } from './src/data/gamingGearFaqs.ts';
 import {
+  buildGamePageContent,
+  buildGamesCatalogHeading,
+  buildGamesDirectoryIntro,
+  GAMES_DIRECTORY_HEADING,
   getCountrySeoDescription,
   getGameSeoDescription,
 } from './src/data/routeMetadata.ts';
@@ -374,9 +378,10 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
         },
       ],
       prerenderHtml: renderShellContent(
-        'Games Directory',
-        'Browse all 40 popular global games across Action & Adventure, Battle Royale, FPS, MOBA, RPG, Sports, Survival, and Mobile Gaming.',
-        gameLinks
+        GAMES_DIRECTORY_HEADING,
+        buildGamesDirectoryIntro(DEMO_GAMES.length),
+        gameLinks,
+        `<h2 class="text-lg font-semibold text-white pt-2">${escapeHtml(buildGamesCatalogHeading('All', DEMO_GAMES.length))}</h2>`
       ),
     },
     {
@@ -703,6 +708,12 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       .slice(0, 4)
       .map((g) => ({href: `/games/${g.slug}`, label: g.name}));
 
+    const gameContent = buildGamePageContent(game);
+    const categoriesLine =
+      game.categories.length > 0
+        ? `<p class="text-xs text-slate-400">Categories: ${escapeHtml(game.categories.join(', '))}</p>`
+        : '';
+
     return {
       routePath: `/games/${game.slug}`,
       title: buildGameSeoTitle(game.name),
@@ -731,9 +742,9 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       ],
       prerenderHtml: renderShellContent(
         game.name,
-        `${game.genre} · ${game.publisher}. ${game.summary}`,
-        [{href: '/games', label: 'All 40 Games'}, ...related],
-        `<img src="${escapeHtml(artworkUrl)}" alt="${escapeHtml(game.name)} — ${escapeHtml(game.genre)} official game artwork" width="640" height="360" />`
+        gameContent.description,
+        [{href: '/games', label: `All ${DEMO_GAMES.length} Games`}, ...related],
+        `<p class="text-xs font-medium text-violet-300">${escapeHtml(gameContent.metaLine)}</p><p class="text-sm font-medium text-slate-200">${escapeHtml(gameContent.semanticSubtitle)}</p>${categoriesLine}<img src="${escapeHtml(artworkUrl)}" alt="${escapeHtml(game.name)} — ${escapeHtml(game.genre)} official game artwork" width="640" height="360" />`
       ),
     };
   });
