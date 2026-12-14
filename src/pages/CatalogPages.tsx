@@ -561,8 +561,9 @@ export function StreamDirectoryPage({
           </h1>
         </div>
         <p className="sw-page-subtitle">
-          Discover gaming videos, regional scenes, languages, and featured creators
-          across StreamWorld.
+          Filter gaming videos and catalog highlights by game, country, language, and
+          popularity—or browse regional country hubs, featured creators, and core
+          StreamWorld directories below.
         </p>
       </div>
 
@@ -636,6 +637,64 @@ export function StreamDirectoryPage({
             ))}
           </div>
         </section>
+
+        <section className="rounded-xl border border-white/[0.08] bg-[#10141F] p-4 sm:p-6">
+          <h2 className="font-display text-base font-bold text-white sm:text-xl">
+            More Ways to Discover Gaming
+          </h2>
+          <p className="mt-2 max-w-3xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+            Combine the filters above with dedicated directory pages to find live
+            broadcasts, replays, regional communities, and game-specific player reviews.
+          </p>
+          <div className="mt-3.5 flex flex-wrap gap-x-4 gap-y-2 text-xs font-medium text-violet-300 sm:mt-4 sm:text-sm">
+            {[
+              { href: '/live', label: 'Live Streams', route: { page: 'live' } as PageRoute },
+              { href: '/videos', label: 'Gaming Videos', route: { page: 'videos' } as PageRoute },
+              { href: '/games', label: 'All 40 Games', route: { page: 'games' } as PageRoute },
+              { href: '/countries', label: 'All 11 Countries', route: { page: 'countries' } as PageRoute },
+              { href: '/creators', label: 'Creators Directory', route: { page: 'creators' } as PageRoute },
+              { href: '/community', label: 'Community Hub', route: { page: 'community' } as PageRoute },
+            ].map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                    return;
+                  }
+                  e.preventDefault();
+                  onNavigate(item.route);
+                }}
+                className="transition-colors hover:text-violet-200"
+              >
+                {item.label}
+              </a>
+            ))}
+          </div>
+          <div className="mt-3.5 border-t border-white/[0.06] pt-3 sm:mt-4 sm:pt-3.5">
+            <p className="text-[11px] font-medium text-slate-400 sm:text-xs">
+              Popular game hubs:
+            </p>
+            <div className="mt-2 flex flex-wrap gap-x-3.5 gap-y-1.5 text-xs text-slate-300 sm:text-sm">
+              {games.slice(0, 8).map((game) => (
+                <a
+                  key={game.id}
+                  href={`/games/${game.slug}`}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                      return;
+                    }
+                    e.preventDefault();
+                    onNavigate({ page: 'game', slug: game.slug });
+                  }}
+                  className="transition-colors hover:text-violet-300"
+                >
+                  {game.name}
+                </a>
+              ))}
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   );
@@ -680,8 +739,9 @@ export function CountriesDirectoryPage({ onNavigate }: CountriesDirectoryPagePro
           </h1>
         </div>
         <p className="sw-page-subtitle">
-          Explore international gaming hubs, primary broadcast languages, and regional
-          creators worldwide.
+          Browse {countries.length} country and regional gaming hubs organized by primary
+          broadcast language—from North America and Europe to South Asia, East Asia,
+          Southeast Asia, and South America.
         </p>
       </div>
 
@@ -696,6 +756,42 @@ export function CountriesDirectoryPage({ onNavigate }: CountriesDirectoryPagePro
           />
         ))}
       </div>
+
+      <section className="rounded-xl border border-white/[0.08] bg-[#10141F] p-4 sm:p-6">
+        <h2 className="font-display text-base font-bold text-white sm:text-xl">
+          How Country-Based Discovery Works
+        </h2>
+        <p className="mt-2 max-w-3xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+          Each country hub groups regional context, primary language details, and any
+          available highlights or featured creators. When a country does not yet have
+          listed highlights or creator profiles, its hub honestly displays an empty state
+          and links directly to relevant game pages so discovery stays accurate.
+        </p>
+        <div className="mt-3.5 flex flex-wrap gap-x-4 gap-y-2 text-xs font-medium text-violet-300 sm:mt-4 sm:text-sm">
+          {[
+            { href: '/explore', label: 'Explore Global Gaming', route: { page: 'explore' } as PageRoute },
+            { href: '/games', label: 'Browse All 40 Games', route: { page: 'games' } as PageRoute },
+            { href: '/creators', label: 'Creators Directory', route: { page: 'creators' } as PageRoute },
+            { href: '/live', label: 'Live Streams', route: { page: 'live' } as PageRoute },
+            { href: '/videos', label: 'Gaming Videos', route: { page: 'videos' } as PageRoute },
+          ].map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                  return;
+                }
+                e.preventDefault();
+                onNavigate(item.route);
+              }}
+              className="transition-colors hover:text-violet-200"
+            >
+              {item.label}
+            </a>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

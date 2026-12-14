@@ -386,17 +386,51 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       structuredData: [websiteSchema, organizationSchema],
       prerenderHtml: renderShellContent(
         "Discover Gaming. Watch What's Live.",
-        'Explore global gaming livestreams, recent stream replays, trending videos, community discussions, gaming gear, and regional creator hubs across 40 major titles.',
+        'Explore live gaming streams, recent replays, trending videos, and community discussions across 40 game hubs and 11 country scenes—organized by game, country, and language.',
+        [],
         [
-          {href: '/live', label: 'Explore Live Streams'},
-          {href: '/videos', label: 'Trending Gaming Videos'},
-          {href: '/games', label: 'Browse All 40 Games'},
-          {href: '/community', label: 'Community Discussions'},
-          {href: '/gaming-gear', label: 'Gaming Gear'},
-          {href: '/countries', label: 'Discover by Country'},
-          ...gameLinks.slice(0, 10),
-        ],
-        `<section class="pt-4"><h2 class="text-lg font-semibold text-white">Popular Gaming Categories</h2><p class="text-sm text-slate-400">${escapeHtml(GAME_DISCOVERY_CATEGORIES.join(' · '))}</p></section>`
+          renderPrerenderSection(
+            'Popular Games',
+            `<ul class="grid grid-cols-2 gap-2 sm:grid-cols-3 pt-2 text-sm text-violet-300">${DEMO_GAMES.filter((g) => g.isPopular)
+              .slice(0, 9)
+              .map(
+                (g) =>
+                  `<li><a href="/games/${escapeHtml(g.slug)}" class="text-violet-300">${escapeHtml(g.name)}</a></li>`
+              )
+              .join('')}</ul>`
+          ),
+          renderPrerenderSection(
+            'Popular Gaming Categories',
+            `<p class="text-sm text-slate-400">${escapeHtml(GAME_DISCOVERY_CATEGORIES.join(' · '))}</p>`
+          ),
+          renderPrerenderSection(
+            'Discover by Country',
+            `<ul class="grid grid-cols-2 gap-2 sm:grid-cols-4 pt-2 text-sm text-violet-300">${DEMO_COUNTRIES.slice(0, 8)
+              .map(
+                (c) =>
+                  `<li><a href="${escapeHtml(getCountryRoutePath(c.code))}" class="text-violet-300">${escapeHtml(c.name)} (${escapeHtml(c.primaryLanguage)})</a></li>`
+              )
+              .join('')}</ul>`
+          ),
+          renderPrerenderSection(
+            'How StreamWorld Organizes Gaming Discovery',
+            `<p class="max-w-3xl text-sm text-slate-300">StreamWorld brings public gaming broadcasts, YouTube-embedded replays, player reviews, and community discussions into one structured directory. Jump directly to live streams, filter global scenes by language and region, or open dedicated hubs for your favorite titles and countries.</p><ul class="flex flex-wrap gap-x-4 gap-y-2 pt-2 text-sm text-violet-300">${[
+              {href: '/live', label: 'Live Streams'},
+              {href: '/videos', label: 'Gaming Videos'},
+              {href: '/games', label: 'All 40 Games'},
+              {href: '/explore', label: 'Explore Global Gaming'},
+              {href: '/countries', label: 'All 11 Countries'},
+              {href: '/creators', label: 'Creators Directory'},
+              {href: '/community', label: 'Community Hub'},
+              {href: '/gaming-gear', label: 'Gaming Gear'},
+            ]
+              .map(
+                (link) =>
+                  `<li><a href="${escapeHtml(link.href)}" class="text-violet-300">${escapeHtml(link.label)}</a></li>`
+              )
+              .join('')}</ul>`
+          ),
+        ].join('')
       ),
     },
     {
@@ -604,7 +638,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       ],
       prerenderHtml: renderShellContent(
         'Explore Global Gaming',
-        'Discover gaming videos, regional scenes, languages, and featured creators across StreamWorld.',
+        'Filter gaming videos and catalog highlights by game, country, language, and popularity—or browse regional country hubs, featured creators, and core StreamWorld directories below.',
         [],
         [
           renderPrerenderSection(
@@ -617,7 +651,28 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
           ),
           renderPrerenderSection(
             'Featured Gaming Creators',
-            `<ul class="grid grid-cols-1 gap-2 pt-2 text-sm text-slate-300 sm:grid-cols-2">${DEMO_CREATORS.map((c) => `<li><strong class="font-semibold text-white">${escapeHtml(c.name)}</strong> (${escapeHtml(c.handle)}) — ${escapeHtml(c.bio)} Primary game: <a href="/games/${escapeHtml(c.primaryGameSlug)}" class="text-violet-300">${escapeHtml(c.primaryGameName)}</a> · <a href="/country/${escapeHtml(c.countryCode)}" class="text-violet-300">${escapeHtml(c.countryName)}</a> (${escapeHtml(c.language)}).</li>`).join('')}</ul>`
+            `<ul class="grid grid-cols-1 gap-2 pt-2 text-sm text-slate-300 sm:grid-cols-2">${DEMO_CREATORS.map((c) => `<li><strong class="font-semibold text-white">${escapeHtml(c.name)}</strong> (${escapeHtml(c.handle)}) — ${escapeHtml(c.bio)} Primary game: <a href="/games/${escapeHtml(c.primaryGameSlug)}" class="text-violet-300">${escapeHtml(c.primaryGameName)}</a> · <a href="${escapeHtml(getCountryRoutePath(c.countryCode))}" class="text-violet-300">${escapeHtml(c.countryName)}</a> (${escapeHtml(c.language)}).</li>`).join('')}</ul>`
+          ),
+          renderPrerenderSection(
+            'More Ways to Discover Gaming',
+            `<p class="max-w-3xl text-sm text-slate-300">Combine the filters above with dedicated directory pages to find live broadcasts, replays, regional communities, and game-specific player reviews.</p><ul class="flex flex-wrap gap-x-4 gap-y-2 pt-2 text-sm text-violet-300">${[
+              {href: '/live', label: 'Live Streams'},
+              {href: '/videos', label: 'Gaming Videos'},
+              {href: '/games', label: 'All 40 Games'},
+              {href: '/countries', label: 'All 11 Countries'},
+              {href: '/creators', label: 'Creators Directory'},
+              {href: '/community', label: 'Community Hub'},
+            ]
+              .map(
+                (link) =>
+                  `<li><a href="${escapeHtml(link.href)}" class="text-violet-300">${escapeHtml(link.label)}</a></li>`
+              )
+              .join('')}</ul><p class="pt-3 text-xs text-slate-400">Popular game hubs:</p><ul class="flex flex-wrap gap-x-3.5 gap-y-1.5 pt-1 text-sm text-slate-300">${DEMO_GAMES.slice(0, 8)
+              .map(
+                (g) =>
+                  `<li><a href="/games/${escapeHtml(g.slug)}" class="text-violet-300">${escapeHtml(g.name)}</a></li>`
+              )
+              .join('')}</ul>`
           ),
         ].join(''),
         exploreBreadcrumbs
@@ -655,12 +710,29 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       ],
       prerenderHtml: renderShellContent(
         'Gaming by Country & Region',
-        'Explore international gaming hubs, primary broadcast languages, and regional creators worldwide.',
+        `Browse ${DEMO_COUNTRIES.length} country and regional gaming hubs organized by primary broadcast language—from North America and Europe to South Asia, East Asia, Southeast Asia, and South America.`,
         [],
-        renderPrerenderSection(
-          'Country & Regional Gaming Hubs',
-          `<ul class="grid grid-cols-1 gap-2 pt-2 text-sm text-slate-300 sm:grid-cols-2">${DEMO_COUNTRIES.map((c) => `<li><a href="${escapeHtml(getCountryRoutePath(c.code))}" class="font-medium text-violet-300">${escapeHtml(c.name)} (${escapeHtml(c.primaryLanguage)})</a> — ${escapeHtml(c.region)}. ${escapeHtml(c.description)}</li>`).join('')}</ul>`
-        ),
+        [
+          renderPrerenderSection(
+            'Country & Regional Gaming Hubs',
+            `<ul class="grid grid-cols-1 gap-2 pt-2 text-sm text-slate-300 sm:grid-cols-2">${DEMO_COUNTRIES.map((c) => `<li><a href="${escapeHtml(getCountryRoutePath(c.code))}" class="font-medium text-violet-300">${escapeHtml(c.name)} (${escapeHtml(c.primaryLanguage)})</a> — ${escapeHtml(c.region)}. ${escapeHtml(c.description)}</li>`).join('')}</ul>`
+          ),
+          renderPrerenderSection(
+            'How Country-Based Discovery Works',
+            `<p class="max-w-3xl text-sm text-slate-300">Each country hub groups regional context, primary language details, and any available highlights or featured creators. When a country does not yet have listed highlights or creator profiles, its hub honestly displays an empty state and links directly to relevant game pages so discovery stays accurate.</p><ul class="flex flex-wrap gap-x-4 gap-y-2 pt-2 text-sm text-violet-300">${[
+              {href: '/explore', label: 'Explore Global Gaming'},
+              {href: '/games', label: 'Browse All 40 Games'},
+              {href: '/creators', label: 'Creators Directory'},
+              {href: '/live', label: 'Live Streams'},
+              {href: '/videos', label: 'Gaming Videos'},
+            ]
+              .map(
+                (link) =>
+                  `<li><a href="${escapeHtml(link.href)}" class="text-violet-300">${escapeHtml(link.label)}</a></li>`
+              )
+              .join('')}</ul>`
+          ),
+        ].join(''),
         countriesBreadcrumbs
       ),
     },

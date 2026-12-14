@@ -155,9 +155,9 @@ export function HomePage({
               </h1>
 
               <p className="mt-1.5 max-w-xl text-xs leading-snug text-slate-300 sm:mt-4 sm:text-base sm:leading-relaxed">
-                Explore global gaming livestreams, recent stream replays, trending
-                videos, and regional creator communities across 40 major titles—organized
-                cleanly by game, country, and language.
+                Explore live gaming streams, recent replays, trending videos, and
+                community discussions across 40 game hubs and 11 country scenes—organized
+                by game, country, and language.
               </p>
 
               <div className="mt-3.5 grid grid-cols-2 gap-2 sm:mt-7 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
@@ -544,6 +544,52 @@ export function HomePage({
                 onNavigate={onNavigate}
                 onExploreCreator={onExploreCreator}
               />
+            ))}
+          </div>
+        </section>
+
+        {/* 9. Platform Discovery Overview */}
+        <section
+          aria-labelledby="platform-overview-heading"
+          className="rounded-xl border border-white/[0.08] bg-[#10141F] p-4 sm:p-6"
+        >
+          <h2
+            id="platform-overview-heading"
+            className="font-display text-base font-bold text-white sm:text-xl"
+          >
+            How StreamWorld Organizes Gaming Discovery
+          </h2>
+          <p className="mt-2 max-w-3xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+            StreamWorld brings public gaming broadcasts, YouTube-embedded replays,
+            player reviews, and community discussions into one structured directory.
+            Jump directly to live streams, filter global scenes by language and
+            region, or open dedicated hubs for your favorite titles and countries.
+          </p>
+          <div className="mt-3.5 flex flex-wrap gap-x-4 gap-y-2 text-xs font-medium text-violet-300 sm:mt-4 sm:text-sm">
+            {[
+              { href: '/live', label: 'Live Streams', route: { page: 'live' } as PageRoute },
+              { href: '/videos', label: 'Gaming Videos', route: { page: 'videos' } as PageRoute },
+              { href: '/games', label: 'All 40 Games', route: { page: 'games' } as PageRoute },
+              { href: '/explore', label: 'Explore Global Gaming', route: { page: 'explore' } as PageRoute },
+              { href: '/countries', label: 'All 11 Countries', route: { page: 'countries' } as PageRoute },
+              { href: '/creators', label: 'Creators Directory', route: { page: 'creators' } as PageRoute },
+              { href: '/community', label: 'Community Hub', route: { page: 'community' } as PageRoute },
+              { href: '/gaming-gear', label: 'Gaming Gear', route: { page: 'affiliateProducts' } as PageRoute },
+            ].map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                    return;
+                  }
+                  e.preventDefault();
+                  onNavigate(item.route);
+                }}
+                className="transition-colors hover:text-violet-200"
+              >
+                {item.label}
+              </a>
             ))}
           </div>
         </section>
