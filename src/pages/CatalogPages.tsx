@@ -18,6 +18,7 @@ import {
   buildGamesDirectoryIntro,
   GAME_DISCOVERY_CATEGORIES,
   GAMES_DIRECTORY_HEADING,
+  getCountryRoutePath,
 } from '../data/routeMetadata';
 import type { UseLiveStreamsResult } from '../hooks/useLiveStreams';
 import type { UseVideosResult } from '../hooks/useVideos';
@@ -1413,7 +1414,7 @@ export function CountryPage({
           items={[
             { name: 'Home', path: '/' },
             { name: 'Countries', path: '/countries' },
-            { name: country.name, path: `/country/${country.code}` },
+            { name: country.name, path: getCountryRoutePath(country.code) },
           ]}
           onNavigate={onNavigate}
         />

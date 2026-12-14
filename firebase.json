@@ -52,6 +52,11 @@
         "source": "/affiliate-products",
         "destination": "/gaming-gear",
         "type": 301
+      },
+      {
+        "source": "/country/PK",
+        "destination": "/country/pk",
+        "type": 301
       }
     ],
     "rewrites": [

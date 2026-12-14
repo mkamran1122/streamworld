@@ -65,6 +65,7 @@ export const COUNTRY_CODES: readonly string[] = [
   'ID',
   'FR',
   'TR',
+  'PK',
 ] as const;
 
 /**
@@ -156,7 +157,7 @@ export const GAME_SEO_DESCRIPTIONS: Record<GameSlug, string> = {
 };
 
 /**
- * Shared, complete meta descriptions for all 10 country hub routes.
+ * Shared, complete meta descriptions for all 11 country hub routes.
  * Used identically by both vite.config.ts prerendering and src/utils/seo.ts runtime SEO.
  */
 export const COUNTRY_SEO_DESCRIPTIONS: Record<string, string> = {
@@ -170,7 +171,19 @@ export const COUNTRY_SEO_DESCRIPTIONS: Record<string, string> = {
   ID: 'Discover Indonesian gaming streams and creators from Indonesia on StreamWorld, covering mobile esports, Free Fire customs, and watch parties.',
   FR: 'Discover French gaming streams and creators from France on StreamWorld, covering League of Legends, creative builds, and arena events.',
   TR: 'Discover Turkish gaming streams and creators from Turkey on StreamWorld, covering VALORANT circuits, CS2 highlights, and football streams.',
+  PK: 'Discover Urdu gaming streams and creators from Pakistan on StreamWorld, covering mobile battle royale, tactical FPS, and fighting games.',
 };
+
+/**
+ * Returns the canonical route path for a country hub.
+ * Preserves existing uppercase URLs for the original 10 countries while
+ * keeping Pakistan at its canonical lowercase path (/country/pk).
+ */
+export function getCountryRoutePath(code: string): string {
+  const upper = code.trim().toUpperCase();
+  const slug = upper === 'PK' ? 'pk' : upper;
+  return `/country/${encodeURIComponent(slug)}`;
+}
 
 export function getGameSeoDescription(game: {
   slug: GameSlug;

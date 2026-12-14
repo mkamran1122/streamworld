@@ -14,6 +14,7 @@ import type {
   VideoRecord,
 } from '../types';
 import {
+  getCountryRoutePath,
   getCountrySeoDescription,
   getGameSeoDescription,
   getVerifiedGameAliases,
@@ -497,7 +498,7 @@ export function buildSeoMetadata(
               '@type': 'ListItem',
               position: index + 1,
               name: `${country.name} (${country.primaryLanguage})`,
-              url: buildAbsoluteUrl(origin, `/country/${country.code}`),
+              url: buildAbsoluteUrl(origin, getCountryRoutePath(country.code)),
             })),
           },
         ],
@@ -541,7 +542,7 @@ export function buildSeoMetadata(
             [
               { name: 'Home', path: '/' },
               { name: 'Countries', path: '/countries' },
-              { name: country.name, path: `/country/${country.code}` },
+              { name: country.name, path: getCountryRoutePath(country.code) },
             ],
             breadcrumbId
           ),

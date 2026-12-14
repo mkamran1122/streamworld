@@ -1,4 +1,8 @@
-import { COUNTRY_CODES, GAME_SLUGS } from '../data/routeMetadata';
+import {
+  COUNTRY_CODES,
+  GAME_SLUGS,
+  getCountryRoutePath,
+} from '../data/routeMetadata';
 import type { GameSlug, PageRoute } from '../types';
 
 const VALID_GAME_SLUGS = new Set<string>(GAME_SLUGS);
@@ -125,7 +129,7 @@ export function routeToPath(route: PageRoute): string {
     case 'countries':
       return '/countries';
     case 'country':
-      return `/country/${encodeURIComponent(route.code.toUpperCase())}`;
+      return getCountryRoutePath(route.code);
     case 'creators':
       return '/creators';
     case 'explore':

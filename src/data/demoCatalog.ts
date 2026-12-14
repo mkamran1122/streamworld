@@ -787,6 +787,15 @@ export const DEMO_COUNTRIES: CountryInfo[] = [
     description: 'VALORANT regional circuits, Counter-Strike 2 highlights, and football streams.',
     accentHex: '#F87171',
   },
+  {
+    code: 'PK',
+    name: 'Pakistan',
+    region: 'South Asia',
+    primaryLanguage: 'Urdu',
+    description:
+      'Mobile battle royale squads, tactical FPS, fighting games, and Urdu variety streams.',
+    accentHex: '#10B981',
+  },
 ];
 
 export const DEMO_CREATORS: CreatorProfile[] = [

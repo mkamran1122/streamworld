@@ -16,6 +16,7 @@ import {
   buildGamesCatalogHeading,
   buildGamesDirectoryIntro,
   GAMES_DIRECTORY_HEADING,
+  getCountryRoutePath,
   getCountrySeoDescription,
   getGameSeoDescription,
   getVerifiedGameAliases,
@@ -263,7 +264,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
   }));
 
   const countryLinks = DEMO_COUNTRIES.map((c) => ({
-    href: `/country/${c.code}`,
+    href: getCountryRoutePath(c.code),
     label: `${c.name} (${c.primaryLanguage})`,
   }));
 
@@ -609,7 +610,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
           ),
           renderPrerenderSection(
             'Browse by Country',
-            `<p class="max-w-2xl text-sm text-slate-400">Open any country hub to view regional highlights and languages</p><ul class="grid grid-cols-1 gap-2 pt-2 text-sm text-slate-300 sm:grid-cols-2 lg:grid-cols-3">${DEMO_COUNTRIES.map((c) => `<li><a href="/country/${escapeHtml(c.code)}" class="font-medium text-violet-300">${escapeHtml(c.name)}</a> — ${escapeHtml(c.region)} · ${escapeHtml(c.primaryLanguage)}: ${escapeHtml(c.description)}</li>`).join('')}</ul>`
+            `<p class="max-w-2xl text-sm text-slate-400">Open any country hub to view regional highlights and languages</p><ul class="grid grid-cols-1 gap-2 pt-2 text-sm text-slate-300 sm:grid-cols-2 lg:grid-cols-3">${DEMO_COUNTRIES.map((c) => `<li><a href="${escapeHtml(getCountryRoutePath(c.code))}" class="font-medium text-violet-300">${escapeHtml(c.name)}</a> — ${escapeHtml(c.region)} · ${escapeHtml(c.primaryLanguage)}: ${escapeHtml(c.description)}</li>`).join('')}</ul>`
           ),
           renderPrerenderSection(
             'Featured Gaming Creators',
@@ -645,7 +646,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
             '@type': 'ListItem',
             position: index + 1,
             name: `${country.name} (${country.primaryLanguage})`,
-            url: toAbsoluteUrl(siteOrigin, `/country/${country.code}`),
+            url: toAbsoluteUrl(siteOrigin, getCountryRoutePath(country.code)),
           })),
         },
       ],
@@ -655,7 +656,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
         [],
         renderPrerenderSection(
           'Country & Regional Gaming Hubs',
-          `<ul class="grid grid-cols-1 gap-2 pt-2 text-sm text-slate-300 sm:grid-cols-2">${DEMO_COUNTRIES.map((c) => `<li><a href="/country/${escapeHtml(c.code)}" class="font-medium text-violet-300">${escapeHtml(c.name)} (${escapeHtml(c.primaryLanguage)})</a> — ${escapeHtml(c.region)}. ${escapeHtml(c.description)}</li>`).join('')}</ul>`
+          `<ul class="grid grid-cols-1 gap-2 pt-2 text-sm text-slate-300 sm:grid-cols-2">${DEMO_COUNTRIES.map((c) => `<li><a href="${escapeHtml(getCountryRoutePath(c.code))}" class="font-medium text-violet-300">${escapeHtml(c.name)} (${escapeHtml(c.primaryLanguage)})</a> — ${escapeHtml(c.region)}. ${escapeHtml(c.description)}</li>`).join('')}</ul>`
         ),
         countriesBreadcrumbs
       ),
@@ -1042,7 +1043,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
   });
 
   const countryPages: StaticSeoRoute[] = DEMO_COUNTRIES.map((country) => {
-    const countryRoutePath = `/country/${country.code}`;
+    const countryRoutePath = getCountryRoutePath(country.code);
     const countryCanonicalUrl = toAbsoluteUrl(siteOrigin, countryRoutePath);
     const countryBreadcrumbId = `${countryCanonicalUrl}#breadcrumb`;
     const countryPageTitle = `Gaming in ${country.name} — Streams & Creators | StreamWorld`;
