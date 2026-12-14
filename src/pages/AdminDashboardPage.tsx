@@ -1576,7 +1576,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
             <div className="space-y-3.5 sm:space-y-4">
               <div className="flex items-start gap-2.5 rounded-xl border border-blue-500/25 bg-blue-500/[0.07] p-3 text-xs leading-relaxed text-slate-300 sm:p-4">
                 <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" aria-hidden="true" />
-                <div className="line-clamp-3 sm:line-clamp-none">
+                <div>
                   <span className="font-semibold text-white">
                     Zero-Cost Firebase Spark Mode:
                   </span>{' '}
@@ -1771,7 +1771,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                   <h2 className="font-display text-base font-semibold text-white sm:text-lg">
                     Streams &amp; Videos Moderation
                   </h2>
-                  <p className="line-clamp-2 text-xs text-slate-400 sm:line-clamp-none">
+                  <p className="text-xs text-slate-400">
                     Moderate visibility and broadcast status directly under Firestore security rules while keeping Apps Script automation intact.
                   </p>
                 </div>
@@ -1999,7 +1999,7 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                   <h2 className="font-display text-base font-semibold text-white sm:text-lg">
                     Community &amp; Safety Moderation
                   </h2>
-                  <p className="line-clamp-2 text-xs text-slate-400 sm:line-clamp-none">
+                  <p className="text-xs text-slate-400">
                     Super Admin moderation queue for reported content, discussions,
                     comments, and game reviews.
                   </p>

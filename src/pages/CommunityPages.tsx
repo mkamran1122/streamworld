@@ -672,7 +672,7 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
           <div className="min-w-0">
             <div className="flex items-center gap-2 sm:gap-2.5">
               <MessageSquare className="h-4 w-4 shrink-0 text-violet-400 sm:h-5 sm:w-5" aria-hidden="true" />
-              <h1 className="sw-page-title truncate">
+              <h1 className="sw-page-title">
                 Community Hub
               </h1>
             </div>
@@ -707,7 +707,7 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
             </button>
           </div>
         </div>
-        <p className="sw-page-subtitle line-clamp-2 sm:hidden">
+        <p className="sw-page-subtitle sm:hidden">
           Discuss favorite games, share strategies, and follow player conversations.
         </p>
       </div>

@@ -53,7 +53,7 @@
   }
 
   .sw-page-subtitle {
-    @apply mt-1 line-clamp-2 text-xs leading-snug text-slate-400 sm:mt-2 sm:line-clamp-none sm:text-sm sm:leading-normal;
+    @apply mt-1 text-xs leading-snug text-slate-400 sm:mt-2 sm:text-sm sm:leading-normal;
   }
 
   .sw-section-stack {

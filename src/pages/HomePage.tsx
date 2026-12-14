@@ -154,7 +154,7 @@ export function HomePage({
                 Discover Gaming. Watch What&apos;s Live.
               </h1>
 
-              <p className="mt-1.5 line-clamp-2 max-w-xl text-xs leading-snug text-slate-300 sm:mt-4 sm:line-clamp-none sm:text-base sm:leading-relaxed">
+              <p className="mt-1.5 max-w-xl text-xs leading-snug text-slate-300 sm:mt-4 sm:text-base sm:leading-relaxed">
                 Explore global gaming livestreams, recent stream replays, trending
                 videos, and regional creator communities across 40 major titles—organized
                 cleanly by game, country, and language.
@@ -580,7 +580,7 @@ function SectionHeader({
             {title}
           </h2>
         </div>
-        <p className="mt-0.5 line-clamp-1 text-xs text-slate-400 sm:mt-1 sm:line-clamp-none sm:text-sm">
+        <p className="mt-0.5 text-xs text-slate-400 sm:mt-1 sm:text-sm">
           {subtitle}
         </p>
       </div>

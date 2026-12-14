@@ -252,7 +252,7 @@ export function AffiliateProductsPage({ onNavigate }: AffiliateProductsPageProps
                 </p>
               )}
             </div>
-            <p className="mt-1 line-clamp-1 text-xs leading-snug text-slate-400 sm:mt-2 sm:line-clamp-none sm:max-w-2xl sm:text-sm sm:leading-normal">
+            <p className="mt-1 text-xs leading-snug text-slate-400 sm:mt-2 sm:max-w-2xl sm:text-sm sm:leading-normal">
               {selectedCategoryGroup
                 ? `Browse all published ${selectedCategoryGroup.label.toLowerCase()} products curated for StreamWorld gamers.`
                 : 'Discover curated gaming gear organized dynamically by category from published StreamWorld products.'}

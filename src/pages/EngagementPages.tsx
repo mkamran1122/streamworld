@@ -208,7 +208,7 @@ export function PersonalizedFeedPage({
               <h2 className="font-display text-sm font-semibold text-white sm:text-base">
                 Personalize your StreamWorld feed
               </h2>
-              <p className="mt-1 line-clamp-2 text-xs text-slate-300 sm:line-clamp-none sm:text-sm">
+              <p className="mt-1 text-xs text-slate-300 sm:text-sm">
                 Favorite a few games or follow creators to unlock customized live alerts and
                 recommendations. Showing trending public streams and videos below for now.
               </p>

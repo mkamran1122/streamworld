@@ -150,7 +150,7 @@ export function LiveStreamsPage({
           <div className="min-w-0">
             <div className="flex items-center gap-2 sm:gap-2.5">
               <Radio className="h-4 w-4 shrink-0 text-rose-400 sm:h-5 sm:w-5" aria-hidden="true" />
-              <h1 className="sw-page-title truncate">
+              <h1 className="sw-page-title">
                 Live Gaming Streams
               </h1>
             </div>
@@ -174,7 +174,7 @@ export function LiveStreamsPage({
             <span className="hidden sm:inline">Refresh Streams</span>
           </button>
         </div>
-        <p className="sw-page-subtitle line-clamp-2 sm:hidden">
+        <p className="sw-page-subtitle sm:hidden">
           Active creator livestreams, ranked grinds, and esports broadcasts worldwide.
         </p>
       </div>
@@ -354,7 +354,7 @@ export function VideosPage({
           <div className="min-w-0">
             <div className="flex items-center gap-2 sm:gap-2.5">
               <Film className="h-4 w-4 shrink-0 text-amber-400 sm:h-5 sm:w-5" aria-hidden="true" />
-              <h1 className="sw-page-title truncate">
+              <h1 className="sw-page-title">
                 Trending Gaming Videos
               </h1>
             </div>
@@ -378,7 +378,7 @@ export function VideosPage({
             <span className="hidden sm:inline">Refresh Videos</span>
           </button>
         </div>
-        <p className="sw-page-subtitle line-clamp-2 sm:hidden">
+        <p className="sw-page-subtitle sm:hidden">
           Stream replays, tournament highlights, map breakdowns, and creator guides.
         </p>
       </div>
@@ -533,7 +533,7 @@ export function StreamDirectoryPage({
             Explore Global Gaming
           </h1>
         </div>
-        <p className="sw-page-subtitle line-clamp-2 sm:line-clamp-none">
+        <p className="sw-page-subtitle">
           Discover gaming videos, regional scenes, languages, and featured creators
           across StreamWorld.
         </p>
@@ -644,7 +644,7 @@ export function CountriesDirectoryPage({ onNavigate }: CountriesDirectoryPagePro
             Gaming by Country &amp; Region
           </h1>
         </div>
-        <p className="sw-page-subtitle line-clamp-2 sm:line-clamp-none">
+        <p className="sw-page-subtitle">
           Explore international gaming hubs, primary broadcast languages, and regional
           creators worldwide.
         </p>
@@ -728,7 +728,7 @@ export function CreatorsDirectoryPage({
             Global Gaming Creators
           </h1>
         </div>
-        <p className="sw-page-subtitle line-clamp-2 sm:line-clamp-none">
+        <p className="sw-page-subtitle">
           Discover competitive players, creative builders, and variety streamers across
           regions and languages. Follow creators to track their streams in your feed.
         </p>
@@ -886,7 +886,7 @@ export function GamesDirectoryPage({
               {GAMES_DIRECTORY_HEADING}
             </h1>
           </div>
-          <p className="sw-page-subtitle">
+          <p className="mt-1 text-xs leading-snug text-slate-400 sm:mt-2 sm:text-sm sm:leading-normal">
             {buildGamesDirectoryIntro(games.length)}
           </p>
         </div>
@@ -1363,7 +1363,7 @@ export function CountryPage({
             </h1>
           </div>
         </div>
-        <p className="mt-2.5 line-clamp-3 max-w-2xl text-xs leading-relaxed text-slate-300 sm:mt-4 sm:line-clamp-none sm:text-sm">
+        <p className="mt-2.5 max-w-2xl text-xs leading-relaxed text-slate-300 sm:mt-4 sm:text-sm">
           {country.description}
         </p>
       </div>

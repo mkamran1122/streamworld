@@ -94,7 +94,7 @@ export function ContactPage({ onNavigate }: InfoPageProps) {
         <h1 className="font-display text-xl font-bold text-white sm:mt-2 sm:text-3xl lg:text-4xl">
           Contact StreamWorld
         </h1>
-        <p className="mt-1 line-clamp-2 max-w-2xl text-xs text-slate-400 sm:mt-2 sm:line-clamp-none sm:text-sm">
+        <p className="mt-1 max-w-2xl text-xs text-slate-400 sm:mt-2 sm:text-sm">
           Have a question about creator listings, game hubs, or regional discovery on
           StreamWorld? Send us a note below.
         </p>

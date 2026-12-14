@@ -338,7 +338,7 @@ export function MyProfilePage({ onNavigate }: ProfilePageProps) {
 
         <div className="mt-3.5 border-t border-white/[0.08] pt-3.5 sm:mt-6 sm:pt-6">
           <h2 className="font-display text-xs font-semibold text-white sm:text-sm">About</h2>
-          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-300 sm:mt-2 sm:line-clamp-none sm:text-sm">
+          <p className="mt-1 text-xs leading-relaxed text-slate-300 sm:mt-2 sm:text-sm">
             {bio ||
               'No gamer bio added yet. Add a bio to share your favorite genres and playstyle.'}
           </p>
@@ -1411,7 +1411,7 @@ export function EditProfilePage({ onNavigate }: ProfilePageProps) {
         <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5 sm:pb-5">
           <div className="min-w-0">
             <h1 className="font-display text-xl font-bold text-white sm:text-2xl">Edit Profile</h1>
-            <p className="mt-0.5 line-clamp-1 text-xs text-slate-400 sm:mt-1 sm:line-clamp-none">
+            <p className="mt-0.5 text-xs text-slate-400 sm:mt-1">
               Update your public gamer identity. Account email and UID are protected.
             </p>
           </div>
@@ -1701,7 +1701,7 @@ export function AccountPage({ onNavigate }: ProfilePageProps) {
         <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5 sm:pb-5">
           <div className="min-w-0">
             <h1 className="font-display text-xl font-bold text-white sm:text-2xl">My Account</h1>
-            <p className="mt-0.5 line-clamp-1 text-xs text-slate-400 sm:mt-1 sm:line-clamp-none">
+            <p className="mt-0.5 text-xs text-slate-400 sm:mt-1">
               Manage email verification, sign-in methods, and session security.
             </p>
           </div>
