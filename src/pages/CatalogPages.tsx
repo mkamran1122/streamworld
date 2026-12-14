@@ -1,6 +1,5 @@
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import {
-  ArrowLeft,
   ChevronLeft,
   ChevronRight,
   Film,
@@ -47,6 +46,7 @@ import {
 } from '../utils/creatorIdentity';
 import { routeToPath } from '../utils/routes';
 import { ArtworkMedia } from '../components/ArtworkMedia';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 import { CountryCard, CreatorCard, GameCard } from '../components/DirectoryCards';
 import {
   FavoriteGameButton,
@@ -146,6 +146,14 @@ export function LiveStreamsPage({
   return (
     <div className="sw-page space-y-4 sm:space-y-8">
       <div className="space-y-1.5 sm:space-y-0">
+        <Breadcrumbs
+          items={[
+            { name: 'Home', path: '/' },
+            { name: 'Live Streams', path: '/live' },
+          ]}
+          onNavigate={onNavigate}
+          className="mb-1.5 sm:mb-2"
+        />
         <div className="flex items-center justify-between gap-3 sm:items-end">
           <div className="min-w-0">
             <div className="flex items-center gap-2 sm:gap-2.5">
@@ -350,6 +358,14 @@ export function VideosPage({
   return (
     <div className="sw-page space-y-4 sm:space-y-8">
       <div className="space-y-1.5 sm:space-y-0">
+        <Breadcrumbs
+          items={[
+            { name: 'Home', path: '/' },
+            { name: 'Videos', path: '/videos' },
+          ]}
+          onNavigate={onNavigate}
+          className="mb-1.5 sm:mb-2"
+        />
         <div className="flex items-center justify-between gap-3 sm:items-end">
           <div className="min-w-0">
             <div className="flex items-center gap-2 sm:gap-2.5">
@@ -527,6 +543,14 @@ export function StreamDirectoryPage({
   return (
     <div className="sw-page space-y-4 sm:space-y-8">
       <div>
+        <Breadcrumbs
+          items={[
+            { name: 'Home', path: '/' },
+            { name: 'Explore', path: '/explore' },
+          ]}
+          onNavigate={onNavigate}
+          className="mb-1.5 sm:mb-2"
+        />
         <div className="flex items-center gap-2 sm:gap-2.5">
           <Globe2 className="h-4 w-4 shrink-0 text-blue-400 sm:h-5 sm:w-5" aria-hidden="true" />
           <h1 className="sw-page-title">
@@ -638,6 +662,14 @@ export function CountriesDirectoryPage({ onNavigate }: CountriesDirectoryPagePro
   return (
     <div className="sw-page space-y-4 sm:space-y-8">
       <div>
+        <Breadcrumbs
+          items={[
+            { name: 'Home', path: '/' },
+            { name: 'Countries', path: '/countries' },
+          ]}
+          onNavigate={onNavigate}
+          className="mb-1.5 sm:mb-2"
+        />
         <div className="flex items-center gap-2 sm:gap-2.5">
           <Globe2 className="h-4 w-4 shrink-0 text-blue-400 sm:h-5 sm:w-5" aria-hidden="true" />
           <h1 className="sw-page-title">
@@ -722,6 +754,14 @@ export function CreatorsDirectoryPage({
   return (
     <div className="sw-page space-y-5 sm:space-y-10">
       <div>
+        <Breadcrumbs
+          items={[
+            { name: 'Home', path: '/' },
+            { name: 'Creators', path: '/creators' },
+          ]}
+          onNavigate={onNavigate}
+          className="mb-1.5 sm:mb-2"
+        />
         <div className="flex items-center gap-2 sm:gap-2.5">
           <Users className="h-4 w-4 shrink-0 text-violet-400 sm:h-5 sm:w-5" aria-hidden="true" />
           <h1 className="sw-page-title">
@@ -880,6 +920,14 @@ export function GamesDirectoryPage({
     <div className="sw-page space-y-4 sm:space-y-8">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end sm:gap-4">
         <div>
+          <Breadcrumbs
+            items={[
+              { name: 'Home', path: '/' },
+              { name: 'Games', path: '/games' },
+            ]}
+            onNavigate={onNavigate}
+            className="mb-1.5 sm:mb-2"
+          />
           <div className="flex items-center gap-2 sm:gap-2.5">
             <Gamepad2 className="h-4 w-4 shrink-0 text-violet-400 sm:h-5 sm:w-5" aria-hidden="true" />
             <h1 className="sw-page-title">
@@ -1075,17 +1123,14 @@ export function IndividualGamePage({
         route={{ page: 'game', slug: game.slug }}
         context={{ game: { reviewSummary } }}
       />
-      <a
-        href={routeToPath({ page: 'games' })}
-        onClick={(e) => {
-          e.preventDefault();
-          onNavigate({ page: 'games' });
-        }}
-        className="inline-flex min-h-[34px] items-center gap-1.5 text-xs font-medium text-slate-400 transition-colors hover:text-white sm:min-h-[40px] sm:gap-2 sm:text-sm"
-      >
-        <ArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
-        All Games
-      </a>
+      <Breadcrumbs
+        items={[
+          { name: 'Home', path: '/' },
+          { name: 'Games', path: '/games' },
+          { name: game.name, path: `/games/${game.slug}` },
+        ]}
+        onNavigate={onNavigate}
+      />
 
       {/* Game Hero Banner */}
       <div className="grid grid-cols-1 items-stretch overflow-hidden rounded-xl border border-white/[0.08] bg-[#10141F] lg:grid-cols-12">
@@ -1364,17 +1409,14 @@ export function CountryPage({
   return (
     <div className="sw-page space-y-5 sm:space-y-10">
       <div className="flex flex-col items-start justify-between gap-2.5 sm:flex-row sm:items-center sm:gap-4">
-        <a
-          href={routeToPath({ page: 'countries' })}
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigate({ page: 'countries' });
-          }}
-          className="inline-flex min-h-[34px] items-center gap-1.5 text-xs font-medium text-slate-400 transition-colors hover:text-white sm:min-h-[40px] sm:gap-2 sm:text-sm"
-        >
-          <ArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
-          All Countries
-        </a>
+        <Breadcrumbs
+          items={[
+            { name: 'Home', path: '/' },
+            { name: 'Countries', path: '/countries' },
+            { name: country.name, path: `/country/${country.code}` },
+          ]}
+          onNavigate={onNavigate}
+        />
 
         <select
           value={country.code}

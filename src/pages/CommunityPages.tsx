@@ -31,6 +31,7 @@ const ReportContentModal = lazy(() =>
     default: mod.ReportContentModal,
   }))
 );
+import { Breadcrumbs } from '../components/Breadcrumbs';
 import { SeoHead } from '../components/SeoHead';
 import { useAuth } from '../contexts/AuthContext';
 import { useEngagement } from '../contexts/EngagementContext';
@@ -668,6 +669,14 @@ export function CommunityHubPage({ onNavigate }: CommunityHubPageProps) {
     <div className="mx-auto max-w-6xl space-y-4 px-3.5 py-4 sm:space-y-8 sm:px-6 sm:py-10 lg:px-8">
       {/* Header */}
       <div className="space-y-1.5 sm:space-y-0">
+        <Breadcrumbs
+          items={[
+            { name: 'Home', path: '/' },
+            { name: 'Community', path: '/community' },
+          ]}
+          onNavigate={onNavigate}
+          className="mb-1.5 sm:mb-2"
+        />
         <div className="flex items-center justify-between gap-2.5 sm:items-end sm:gap-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2 sm:gap-2.5">

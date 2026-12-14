@@ -126,11 +126,34 @@ function buildBreadcrumbJsonLd(
   };
 }
 
+function renderBreadcrumbsHtml(
+  breadcrumbs: Array<{name: string; path: string}>
+): string {
+  if (breadcrumbs.length === 0) {
+    return '';
+  }
+  const chevronSvg =
+    '<svg class="h-3 w-3 shrink-0 text-slate-600 sm:h-3.5 sm:w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+  const itemsHtml = breadcrumbs
+    .map((item, idx) => {
+      const isLast = idx === breadcrumbs.length - 1;
+      const sep = idx > 0 ? chevronSvg : '';
+      const content = isLast
+        ? `<span aria-current="page" class="font-medium text-slate-200">${escapeHtml(item.name)}</span>`
+        : `<a href="${escapeHtml(item.path)}" class="transition-colors hover:text-white">${escapeHtml(item.name)}</a>`;
+      return `<li class="inline-flex min-w-0 items-center gap-1.5">${sep}${content}</li>`;
+    })
+    .join('');
+
+  return `<nav aria-label="Breadcrumb" class="mb-2"><ol class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-slate-400 sm:text-xs">${itemsHtml}</ol></nav>`;
+}
+
 function renderShellContent(
   heading: string,
   summary: string,
   links: Array<{href: string; label: string}>,
-  extraHtml = ''
+  extraHtml = '',
+  breadcrumbs: Array<{name: string; path: string}> = []
 ): string {
   const navLinks = [
     {href: '/', label: 'Home'},
@@ -160,11 +183,14 @@ function renderShellContent(
     .map((l) => `<li><a href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a></li>`)
     .join('');
 
+  const breadcrumbHtml = renderBreadcrumbsHtml(breadcrumbs);
+
   return `<div class="mx-auto max-w-7xl px-4 py-10 text-slate-100">
   <header class="border-b border-white/10 pb-4 text-sm text-slate-400">
     <nav aria-label="Primary Navigation">${navLinks}</nav>
   </header>
   <main class="py-8 space-y-4">
+    ${breadcrumbHtml}
     <h1 class="text-3xl font-bold text-white">${escapeHtml(heading)}</h1>
     <p class="text-slate-300 max-w-2xl">${escapeHtml(summary)}</p>
     ${extraHtml}
@@ -260,6 +286,59 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
   const creatorsBreadcrumbId = `${creatorsCanonical}#breadcrumb`;
   const creatorsItemListId = `${creatorsCanonical}#itemlist`;
 
+  const liveBreadcrumbs = [
+    {name: 'Home', path: '/'},
+    {name: 'Live Streams', path: '/live'},
+  ];
+  const videosBreadcrumbs = [
+    {name: 'Home', path: '/'},
+    {name: 'Videos', path: '/videos'},
+  ];
+  const gamesBreadcrumbs = [
+    {name: 'Home', path: '/'},
+    {name: 'Games', path: '/games'},
+  ];
+  const communityBreadcrumbs = [
+    {name: 'Home', path: '/'},
+    {name: 'Community', path: '/community'},
+  ];
+  const gamingGearBreadcrumbs = [
+    {name: 'Home', path: '/'},
+    {name: 'Gaming Gear', path: '/gaming-gear'},
+  ];
+  const exploreBreadcrumbs = [
+    {name: 'Home', path: '/'},
+    {name: 'Explore', path: '/explore'},
+  ];
+  const countriesBreadcrumbs = [
+    {name: 'Home', path: '/'},
+    {name: 'Countries', path: '/countries'},
+  ];
+  const creatorsBreadcrumbs = [
+    {name: 'Home', path: '/'},
+    {name: 'Creators', path: '/creators'},
+  ];
+  const aboutBreadcrumbs = [
+    {name: 'Home', path: '/'},
+    {name: 'About', path: '/about'},
+  ];
+  const contactBreadcrumbs = [
+    {name: 'Home', path: '/'},
+    {name: 'Contact', path: '/contact'},
+  ];
+  const privacyBreadcrumbs = [
+    {name: 'Home', path: '/'},
+    {name: 'Privacy Policy', path: '/privacy'},
+  ];
+  const termsBreadcrumbs = [
+    {name: 'Home', path: '/'},
+    {name: 'Terms of Service', path: '/terms'},
+  ];
+  const affiliateDisclosureBreadcrumbs = [
+    {name: 'Home', path: '/'},
+    {name: 'Affiliate Disclosure', path: '/affiliate-disclosure'},
+  ];
+
   const staticPages: StaticSeoRoute[] = [
     {
       routePath: '/',
@@ -298,19 +377,14 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
           description: liveDescription,
           breadcrumbId: liveBreadcrumbId,
         }),
-        buildBreadcrumbJsonLd(
-          siteOrigin,
-          [
-            {name: 'Home', path: '/'},
-            {name: 'Live Streams', path: '/live'},
-          ],
-          liveBreadcrumbId
-        ),
+        buildBreadcrumbJsonLd(siteOrigin, liveBreadcrumbs, liveBreadcrumbId),
       ],
       prerenderHtml: renderShellContent(
         'Live Gaming Streams',
         'Watch active gaming livestreams from creators, ranked grinds, and esports broadcasts around the world.',
-        gameLinks.slice(0, 16)
+        gameLinks.slice(0, 16),
+        '',
+        liveBreadcrumbs
       ),
     },
     {
@@ -327,19 +401,14 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
           description: videosDescription,
           breadcrumbId: videosBreadcrumbId,
         }),
-        buildBreadcrumbJsonLd(
-          siteOrigin,
-          [
-            {name: 'Home', path: '/'},
-            {name: 'Videos', path: '/videos'},
-          ],
-          videosBreadcrumbId
-        ),
+        buildBreadcrumbJsonLd(siteOrigin, videosBreadcrumbs, videosBreadcrumbId),
       ],
       prerenderHtml: renderShellContent(
         'Trending Gaming Videos',
         'Watch completed livestream replays, tournament highlights, map breakdowns, and creator guides across top games.',
-        gameLinks.slice(0, 16)
+        gameLinks.slice(0, 16),
+        '',
+        videosBreadcrumbs
       ),
     },
     {
@@ -357,14 +426,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
           breadcrumbId: gamesBreadcrumbId,
           mainEntityId: gamesItemListId,
         }),
-        buildBreadcrumbJsonLd(
-          siteOrigin,
-          [
-            {name: 'Home', path: '/'},
-            {name: 'Games', path: '/games'},
-          ],
-          gamesBreadcrumbId
-        ),
+        buildBreadcrumbJsonLd(siteOrigin, gamesBreadcrumbs, gamesBreadcrumbId),
         {
           '@context': 'https://schema.org',
           '@type': 'ItemList',
@@ -383,7 +445,8 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
         GAMES_DIRECTORY_HEADING,
         buildGamesDirectoryIntro(DEMO_GAMES.length),
         gameLinks,
-        `<nav aria-label="Filter games by category" class="flex flex-wrap gap-2 text-xs text-violet-300"><a href="/games">All</a>${GAME_DISCOVERY_CATEGORIES.map((category) => `<a href="/games?category=${encodeURIComponent(category)}">${escapeHtml(category)}</a>`).join('')}</nav><h2 class="text-lg font-semibold text-white pt-2">${escapeHtml(buildGamesCatalogHeading('All', DEMO_GAMES.length))}</h2>`
+        `<nav aria-label="Filter games by category" class="flex flex-wrap gap-2 text-xs text-violet-300"><a href="/games">All</a>${GAME_DISCOVERY_CATEGORIES.map((category) => `<a href="/games?category=${encodeURIComponent(category)}">${escapeHtml(category)}</a>`).join('')}</nav><h2 class="text-lg font-semibold text-white pt-2">${escapeHtml(buildGamesCatalogHeading('All', DEMO_GAMES.length))}</h2>`,
+        gamesBreadcrumbs
       ),
     },
     {
@@ -400,14 +463,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
           description: communityDescription,
           breadcrumbId: communityBreadcrumbId,
         }),
-        buildBreadcrumbJsonLd(
-          siteOrigin,
-          [
-            {name: 'Home', path: '/'},
-            {name: 'Community', path: '/community'},
-          ],
-          communityBreadcrumbId
-        ),
+        buildBreadcrumbJsonLd(siteOrigin, communityBreadcrumbs, communityBreadcrumbId),
       ],
       prerenderHtml: renderShellContent(
         'Gaming Community Hub',
@@ -417,7 +473,9 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
           {href: '/live', label: 'Live Streams'},
           {href: '/videos', label: 'Trending Videos'},
           ...gameLinks.slice(0, 8),
-        ]
+        ],
+        '',
+        communityBreadcrumbs
       ),
     },
     {
@@ -434,14 +492,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
           description: gamingGearDescription,
           breadcrumbId: gamingGearBreadcrumbId,
         }),
-        buildBreadcrumbJsonLd(
-          siteOrigin,
-          [
-            {name: 'Home', path: '/'},
-            {name: 'Gaming Gear', path: '/gaming-gear'},
-          ],
-          gamingGearBreadcrumbId
-        ),
+        buildBreadcrumbJsonLd(siteOrigin, gamingGearBreadcrumbs, gamingGearBreadcrumbId),
         {
           '@context': 'https://schema.org',
           '@type': 'FAQPage',
@@ -464,7 +515,8 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
           {href: '/community', label: 'Community Hub'},
           {href: '/creators', label: 'Gaming Creators'},
         ],
-        gamingGearFaqHtml
+        gamingGearFaqHtml,
+        gamingGearBreadcrumbs
       ),
     },
     {
@@ -481,19 +533,14 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
           description: exploreDescription,
           breadcrumbId: exploreBreadcrumbId,
         }),
-        buildBreadcrumbJsonLd(
-          siteOrigin,
-          [
-            {name: 'Home', path: '/'},
-            {name: 'Explore', path: '/explore'},
-          ],
-          exploreBreadcrumbId
-        ),
+        buildBreadcrumbJsonLd(siteOrigin, exploreBreadcrumbs, exploreBreadcrumbId),
       ],
       prerenderHtml: renderShellContent(
         'Explore Global Gaming',
         'Discover gaming videos, regional scenes, languages, and featured creators across StreamWorld.',
-        [...countryLinks, {href: '/creators', label: 'Global Gaming Creators'}]
+        [...countryLinks, {href: '/creators', label: 'Global Gaming Creators'}],
+        '',
+        exploreBreadcrumbs
       ),
     },
     {
@@ -511,14 +558,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
           breadcrumbId: countriesBreadcrumbId,
           mainEntityId: countriesItemListId,
         }),
-        buildBreadcrumbJsonLd(
-          siteOrigin,
-          [
-            {name: 'Home', path: '/'},
-            {name: 'Countries', path: '/countries'},
-          ],
-          countriesBreadcrumbId
-        ),
+        buildBreadcrumbJsonLd(siteOrigin, countriesBreadcrumbs, countriesBreadcrumbId),
         {
           '@context': 'https://schema.org',
           '@type': 'ItemList',
@@ -536,7 +576,9 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       prerenderHtml: renderShellContent(
         'Gaming by Country & Region',
         'Explore international gaming hubs, primary broadcast languages, and regional creators worldwide.',
-        countryLinks
+        countryLinks,
+        '',
+        countriesBreadcrumbs
       ),
     },
     {
@@ -554,14 +596,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
           breadcrumbId: creatorsBreadcrumbId,
           mainEntityId: creatorsItemListId,
         }),
-        buildBreadcrumbJsonLd(
-          siteOrigin,
-          [
-            {name: 'Home', path: '/'},
-            {name: 'Creators', path: '/creators'},
-          ],
-          creatorsBreadcrumbId
-        ),
+        buildBreadcrumbJsonLd(siteOrigin, creatorsBreadcrumbs, creatorsBreadcrumbId),
         {
           '@context': 'https://schema.org',
           '@type': 'ItemList',
@@ -586,7 +621,9 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
         DEMO_CREATORS.map((c) => ({
           href: `/games/${c.primaryGameSlug}`,
           label: `${c.name} — ${c.primaryGameName} (${c.countryName})`,
-        }))
+        })),
+        '',
+        creatorsBreadcrumbs
       ),
     },
     {
@@ -598,10 +635,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [
         organizationSchema,
-        buildBreadcrumbJsonLd(siteOrigin, [
-          {name: 'Home', path: '/'},
-          {name: 'About', path: '/about'},
-        ]),
+        buildBreadcrumbJsonLd(siteOrigin, aboutBreadcrumbs),
       ],
       prerenderHtml: renderShellContent(
         'About StreamWorld',
@@ -610,7 +644,9 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
           {href: '/live', label: 'Live Streams'},
           {href: '/videos', label: 'Gaming Videos'},
           {href: '/games', label: 'Games Directory'},
-        ]
+        ],
+        '',
+        aboutBreadcrumbs
       ),
     },
     {
@@ -620,16 +656,13 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
         'Contact StreamWorld for creator directory inquiries, game hub suggestions, community feedback, partnership requests, and platform support online.',
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
-      structuredData: [
-        buildBreadcrumbJsonLd(siteOrigin, [
-          {name: 'Home', path: '/'},
-          {name: 'Contact', path: '/contact'},
-        ]),
-      ],
+      structuredData: [buildBreadcrumbJsonLd(siteOrigin, contactBreadcrumbs)],
       prerenderHtml: renderShellContent(
         'Contact StreamWorld',
         'Have a question about creator listings, game hubs, or regional discovery on StreamWorld? Reach out through our inquiry form.',
-        [{href: '/about', label: 'About StreamWorld'}]
+        [{href: '/about', label: 'About StreamWorld'}],
+        '',
+        contactBreadcrumbs
       ),
     },
     {
@@ -639,19 +672,16 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
         'Read how StreamWorld handles Firebase Authentication, Google Sign-In, profiles, watch history, watchlist, following, community content, and external links.',
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
-      structuredData: [
-        buildBreadcrumbJsonLd(siteOrigin, [
-          {name: 'Home', path: '/'},
-          {name: 'Privacy Policy', path: '/privacy'},
-        ]),
-      ],
+      structuredData: [buildBreadcrumbJsonLd(siteOrigin, privacyBreadcrumbs)],
       prerenderHtml: renderShellContent(
         'Privacy Policy',
         'Learn how StreamWorld uses Firebase Authentication, Google Sign-In, Firestore profiles, watch history, watchlist, favourites, following, notifications, community content, and external links.',
         [
           {href: '/terms', label: 'Terms of Service'},
           {href: '/affiliate-disclosure', label: 'Affiliate Disclosure'},
-        ]
+        ],
+        '',
+        privacyBreadcrumbs
       ),
     },
     {
@@ -661,19 +691,16 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
         'Review StreamWorld Terms of Service covering accounts, user-generated content, moderation, prohibited conduct, suspension, copyright takedowns, and links.',
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
-      structuredData: [
-        buildBreadcrumbJsonLd(siteOrigin, [
-          {name: 'Home', path: '/'},
-          {name: 'Terms of Service', path: '/terms'},
-        ]),
-      ],
+      structuredData: [buildBreadcrumbJsonLd(siteOrigin, termsBreadcrumbs)],
       prerenderHtml: renderShellContent(
         'Terms of Service',
         'Review StreamWorld terms covering stream discovery, user-generated content, moderation, prohibited conduct, account suspension, copyright takedowns, and external links.',
         [
           {href: '/privacy', label: 'Privacy Policy'},
           {href: '/affiliate-disclosure', label: 'Affiliate Disclosure'},
-        ]
+        ],
+        '',
+        termsBreadcrumbs
       ),
     },
     {
@@ -683,19 +710,16 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
         'Learn how StreamWorld uses outbound affiliate links to third-party retailers on Gaming Gear, including commissions, pricing, fulfillment, and editorial policy.',
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
-      structuredData: [
-        buildBreadcrumbJsonLd(siteOrigin, [
-          {name: 'Home', path: '/'},
-          {name: 'Affiliate Disclosure', path: '/affiliate-disclosure'},
-        ]),
-      ],
+      structuredData: [buildBreadcrumbJsonLd(siteOrigin, affiliateDisclosureBreadcrumbs)],
       prerenderHtml: renderShellContent(
         'Affiliate Disclosure',
         'StreamWorld includes outbound affiliate links to third-party retailers on its Gaming Gear directory and may earn a commission on qualifying purchases at no extra cost to you.',
         [
           {href: '/privacy', label: 'Privacy Policy'},
           {href: '/terms', label: 'Terms of Service'},
-        ]
+        ],
+        '',
+        affiliateDisclosureBreadcrumbs
       ),
     },
   ];
@@ -720,6 +744,12 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
             .join(', ')}</p>`
         : '';
 
+    const gameBreadcrumbs = [
+      {name: 'Home', path: '/'},
+      {name: 'Games', path: '/games'},
+      {name: game.name, path: `/games/${game.slug}`},
+    ];
+
     return {
       routePath: `/games/${game.slug}`,
       title: buildGameSeoTitle(game.name),
@@ -740,40 +770,40 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
             name: game.publisher,
           },
         },
-        buildBreadcrumbJsonLd(siteOrigin, [
-          {name: 'Home', path: '/'},
-          {name: 'Games', path: '/games'},
-          {name: game.name, path: `/games/${game.slug}`},
-        ]),
+        buildBreadcrumbJsonLd(siteOrigin, gameBreadcrumbs),
       ],
       prerenderHtml: renderShellContent(
         game.name,
         gameContent.description,
         [{href: '/games', label: `All ${DEMO_GAMES.length} Games`}, ...related],
-        `<p class="text-xs font-medium text-violet-300">${escapeHtml(gameContent.metaLine)}</p><p class="text-sm font-medium text-slate-200">${escapeHtml(gameContent.semanticSubtitle)}</p>${categoriesLine}<img src="${escapeHtml(artworkUrl)}" alt="${escapeHtml(game.name)} — ${escapeHtml(game.genre)} official game artwork" width="640" height="360" />`
+        `<p class="text-xs font-medium text-violet-300">${escapeHtml(gameContent.metaLine)}</p><p class="text-sm font-medium text-slate-200">${escapeHtml(gameContent.semanticSubtitle)}</p>${categoriesLine}<img src="${escapeHtml(artworkUrl)}" alt="${escapeHtml(game.name)} — ${escapeHtml(game.genre)} official game artwork" width="640" height="360" />`,
+        gameBreadcrumbs
       ),
     };
   });
 
-  const countryPages: StaticSeoRoute[] = DEMO_COUNTRIES.map((country) => ({
-    routePath: `/country/${country.code}`,
-    title: `Gaming in ${country.name} — Streams & Creators | StreamWorld`,
-    description: getCountrySeoDescription(country),
-    ogImage: DEFAULT_HERO_IMAGE,
-    ogImageAlt: DEFAULT_HERO_ALT,
-    structuredData: [
-      buildBreadcrumbJsonLd(siteOrigin, [
-        {name: 'Home', path: '/'},
-        {name: 'Countries', path: '/countries'},
-        {name: country.name, path: `/country/${country.code}`},
-      ]),
-    ],
-    prerenderHtml: renderShellContent(
-      `Gaming in ${country.name}`,
-      `${country.region} · Primary Language: ${country.primaryLanguage}. ${country.description}`,
-      [{href: '/countries', label: 'All Countries'}, ...gameLinks.slice(0, 8)]
-    ),
-  }));
+  const countryPages: StaticSeoRoute[] = DEMO_COUNTRIES.map((country) => {
+    const countryBreadcrumbs = [
+      {name: 'Home', path: '/'},
+      {name: 'Countries', path: '/countries'},
+      {name: country.name, path: `/country/${country.code}`},
+    ];
+    return {
+      routePath: `/country/${country.code}`,
+      title: `Gaming in ${country.name} — Streams & Creators | StreamWorld`,
+      description: getCountrySeoDescription(country),
+      ogImage: DEFAULT_HERO_IMAGE,
+      ogImageAlt: DEFAULT_HERO_ALT,
+      structuredData: [buildBreadcrumbJsonLd(siteOrigin, countryBreadcrumbs)],
+      prerenderHtml: renderShellContent(
+        `Gaming in ${country.name}`,
+        `${country.region} · Primary Language: ${country.primaryLanguage}. ${country.description}`,
+        [{href: '/countries', label: 'All Countries'}, ...gameLinks.slice(0, 8)],
+        '',
+        countryBreadcrumbs
+      ),
+    };
+  });
 
   const authAndAccountPages: StaticSeoRoute[] = [
     {

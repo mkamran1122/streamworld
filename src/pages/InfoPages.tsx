@@ -1,5 +1,6 @@
 import { Mail, MessageSquare, Globe2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { Breadcrumbs } from '../components/Breadcrumbs';
 import type { PageRoute } from '../types';
 import { routeToPath } from '../utils/routes';
 
@@ -11,6 +12,14 @@ export function AboutPage({ onNavigate }: InfoPageProps) {
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-3.5 py-4 sm:space-y-8 sm:px-6 sm:py-12 lg:px-8">
       <div className="border-b border-white/[0.08] pb-3 sm:border-none sm:pb-0">
+        <Breadcrumbs
+          items={[
+            { name: 'Home', path: '/' },
+            { name: 'About', path: '/about' },
+          ]}
+          onNavigate={onNavigate}
+          className="mb-1.5 sm:mb-2"
+        />
         <p className="hidden text-xs font-medium text-violet-300 sm:block">
           One Platform. Every Game. Live Around the World.
         </p>
@@ -90,6 +99,14 @@ export function ContactPage({ onNavigate }: InfoPageProps) {
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-3.5 py-4 sm:space-y-8 sm:px-6 sm:py-12 lg:px-8">
       <div className="border-b border-white/[0.08] pb-3 sm:border-none sm:pb-0">
+        <Breadcrumbs
+          items={[
+            { name: 'Home', path: '/' },
+            { name: 'Contact', path: '/contact' },
+          ]}
+          onNavigate={onNavigate}
+          className="mb-1.5 sm:mb-2"
+        />
         <p className="hidden text-xs font-medium text-violet-300 sm:block">Support &amp; Community</p>
         <h1 className="font-display text-xl font-bold text-white sm:mt-2 sm:text-3xl lg:text-4xl">
           Contact StreamWorld
@@ -298,6 +315,14 @@ export function PrivacyPolicyPage({ onNavigate }: OptionalInfoPageProps = {}) {
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-3.5 py-4 sm:space-y-8 sm:px-6 sm:py-12 lg:px-8">
       <div className="border-b border-white/[0.08] pb-3 sm:border-none sm:pb-0">
+        <Breadcrumbs
+          items={[
+            { name: 'Home', path: '/' },
+            { name: 'Privacy Policy', path: '/privacy' },
+          ]}
+          onNavigate={onNavigate}
+          className="mb-1.5 sm:mb-2"
+        />
         <p className="hidden text-xs font-medium text-slate-400 sm:block">Legal</p>
         <h1 className="font-display text-xl font-bold text-white sm:mt-2 sm:text-3xl lg:text-4xl">
           Privacy Policy
@@ -497,6 +522,14 @@ export function TermsOfServicePage({ onNavigate }: OptionalInfoPageProps = {}) {
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-3.5 py-4 sm:space-y-8 sm:px-6 sm:py-12 lg:px-8">
       <div className="border-b border-white/[0.08] pb-3 sm:border-none sm:pb-0">
+        <Breadcrumbs
+          items={[
+            { name: 'Home', path: '/' },
+            { name: 'Terms of Service', path: '/terms' },
+          ]}
+          onNavigate={onNavigate}
+          className="mb-1.5 sm:mb-2"
+        />
         <p className="hidden text-xs font-medium text-slate-400 sm:block">Legal</p>
         <h1 className="font-display text-xl font-bold text-white sm:mt-2 sm:text-3xl lg:text-4xl">
           Terms of Service
@@ -674,6 +707,14 @@ export function AffiliateDisclosurePage({ onNavigate }: OptionalInfoPageProps = 
   return (
     <div className="mx-auto max-w-4xl space-y-4 px-3.5 py-4 sm:space-y-8 sm:px-6 sm:py-12 lg:px-8">
       <div className="border-b border-white/[0.08] pb-3 sm:border-none sm:pb-0">
+        <Breadcrumbs
+          items={[
+            { name: 'Home', path: '/' },
+            { name: 'Affiliate Disclosure', path: '/affiliate-disclosure' },
+          ]}
+          onNavigate={onNavigate}
+          className="mb-1.5 sm:mb-2"
+        />
         <p className="hidden text-xs font-medium text-slate-400 sm:block">Legal</p>
         <h1 className="font-display text-xl font-bold text-white sm:mt-2 sm:text-3xl lg:text-4xl">
           Affiliate Disclosure
