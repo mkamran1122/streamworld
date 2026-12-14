@@ -3,10 +3,12 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
+import { getCountryHubContent } from './src/data/countryHubContent.ts';
 import {
   DEMO_COUNTRIES,
   DEMO_CREATORS,
   DEMO_GAMES,
+  DEMO_STREAMS,
   GAME_DISCOVERY_CATEGORIES,
 } from './src/data/demoCatalog.ts';
 import { getGameHubContent } from './src/data/gameHubContent.ts';
@@ -1097,6 +1099,92 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       {name: 'Countries', path: '/countries'},
       {name: country.name, path: countryRoutePath},
     ];
+    const editorial = getCountryHubContent(country.code);
+    const regionalItems = DEMO_STREAMS.filter(
+      (item) => item.countryCode === country.code
+    );
+    const regionalCreators = DEMO_CREATORS.filter(
+      (creator) => creator.countryCode === country.code
+    );
+    const relatedGames = editorial
+      ? editorial.relatedGameSlugs
+          .map((slug) => DEMO_GAMES.find((g) => g.slug === slug))
+          .filter((g): g is NonNullable<typeof g> => Boolean(g))
+      : DEMO_GAMES.slice(0, 4);
+
+    const highlightsHtml =
+      regionalItems.length > 0
+        ? `<ul class="grid grid-cols-1 gap-2 pt-2 text-sm text-slate-300 sm:grid-cols-2">${regionalItems
+            .map(
+              (item) =>
+                `<li><strong class="font-semibold text-white">${escapeHtml(item.title)}</strong> — ${escapeHtml(item.channelName)} · <a href="/games/${escapeHtml(item.gameSlug)}" class="text-violet-300">${escapeHtml(item.gameName)}</a> (${escapeHtml(item.language)}).</li>`
+            )
+            .join('')}</ul>`
+        : `<p class="max-w-2xl text-sm text-slate-400">No regional highlights listed for ${escapeHtml(country.name)} yet.</p>`;
+
+    const creatorsSectionHtml =
+      regionalCreators.length > 0
+        ? renderPrerenderSection(
+            `Featured Creators in ${country.name}`,
+            `<ul class="grid grid-cols-1 gap-2 pt-2 text-sm text-slate-300 sm:grid-cols-2">${regionalCreators
+              .map(
+                (c) =>
+                  `<li><strong class="font-semibold text-white">${escapeHtml(c.name)}</strong> (${escapeHtml(c.handle)}) — ${escapeHtml(c.bio)} Primary game: <a href="/games/${escapeHtml(c.primaryGameSlug)}" class="text-violet-300">${escapeHtml(c.primaryGameName)}</a>.</li>`
+              )
+              .join('')}</ul>`
+          )
+        : '';
+
+    const relatedGamesHtml = [
+      ...relatedGames.map((g) => ({
+        href: `/games/${g.slug}`,
+        label: `${g.name} (${g.genre})`,
+      })),
+      {href: '/countries', label: 'All Countries'},
+      {href: '/explore', label: 'Explore Global Gaming'},
+      {href: '/creators', label: 'Browse Creators'},
+      {href: '/live', label: 'Live Streams'},
+    ]
+      .map(
+        (link) =>
+          `<li><a href="${escapeHtml(link.href)}" class="text-violet-300">${escapeHtml(link.label)}</a></li>`
+      )
+      .join('');
+
+    const faqsHtml = editorial
+      ? editorial.faqs
+          .map(
+            (faq) =>
+              `<details class="py-2"><summary class="text-sm font-semibold text-slate-100">${escapeHtml(faq.question)}</summary><p class="mt-1 text-sm text-slate-400">${escapeHtml(faq.answer)}</p></details>`
+          )
+          .join('')
+      : '';
+
+    const countrySectionsHtml = [
+      `<p class="text-xs font-medium text-blue-300">${escapeHtml(country.region)} · Primary Language: ${escapeHtml(country.primaryLanguage)}</p>`,
+      renderPrerenderSection(
+        `Highlights & Videos from ${country.name}`,
+        highlightsHtml
+      ),
+      creatorsSectionHtml,
+      renderPrerenderSection(
+        'Popular Game Hubs to Explore',
+        `<ul class="grid grid-cols-2 gap-2 sm:grid-cols-4 pt-2 text-sm text-violet-300">${relatedGamesHtml}</ul>`
+      ),
+      editorial
+        ? renderPrerenderSection(
+            `About Gaming in ${country.name}`,
+            `<p class="max-w-3xl text-sm text-slate-300">${escapeHtml(editorial.communityOverview)}</p><p class="max-w-3xl text-sm text-slate-400">${escapeHtml(editorial.discoveryNote)}</p>`
+          )
+        : '',
+      editorial
+        ? renderPrerenderSection(
+            `${country.name} Gaming FAQs`,
+            `<div class="max-w-3xl space-y-1">${faqsHtml}</div>`
+          )
+        : '',
+    ].join('');
+
     return {
       routePath: countryRoutePath,
       title: countryPageTitle,
@@ -1115,9 +1203,9 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       ],
       prerenderHtml: renderShellContent(
         `Gaming in ${country.name}`,
-        `${country.region} · Primary Language: ${country.primaryLanguage}. ${country.description}`,
-        [{href: '/countries', label: 'All Countries'}, ...gameLinks.slice(0, 8)],
-        '',
+        editorial ? editorial.intro : country.description,
+        [],
+        countrySectionsHtml,
         countryBreadcrumbs
       ),
     };

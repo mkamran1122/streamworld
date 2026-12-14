@@ -12,6 +12,7 @@ import {
   Star,
   Users,
 } from 'lucide-react';
+import { getCountryHubContent } from '../data/countryHubContent';
 import { getGameHubContent } from '../data/gameHubContent';
 import {
   buildGamePageContent,
@@ -1454,6 +1455,14 @@ export function CountryPage({
     .getAllCreators()
     .filter((creator) => creator.countryCode === country.code);
 
+  const editorial = getCountryHubContent(country.code);
+  const allGames = discoveryService.getAllGames();
+  const relatedGames = editorial
+    ? editorial.relatedGameSlugs
+        .map((slug) => allGames.find((g) => g.slug === slug))
+        .filter((g): g is GameCategory => Boolean(g))
+    : [];
+
   return (
     <div className="sw-page space-y-5 sm:space-y-10">
       <div className="flex flex-col items-start justify-between gap-2.5 sm:flex-row sm:items-center sm:gap-4">
@@ -1498,7 +1507,7 @@ export function CountryPage({
           </div>
         </div>
         <p className="mt-2.5 max-w-2xl text-xs leading-relaxed text-slate-300 sm:mt-4 sm:text-sm">
-          {country.description}
+          {editorial ? editorial.intro : country.description}
         </p>
       </div>
 
@@ -1538,6 +1547,132 @@ export function CountryPage({
                 onExploreCreator={onExploreCreator}
               />
             ))}
+          </div>
+        </section>
+      )}
+
+      {relatedGames.length > 0 && (
+        <section className="border-t border-white/[0.08] pt-5 sm:pt-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-display text-lg font-bold text-white sm:text-xl">
+              Popular Game Hubs to Explore
+            </h2>
+            <a
+              href="/countries"
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                  return;
+                }
+                e.preventDefault();
+                onNavigate({ page: 'countries' });
+              }}
+              className="shrink-0 text-xs font-medium text-violet-300 transition-colors hover:text-violet-200"
+            >
+              All Countries
+            </a>
+          </div>
+          <div className="mt-3.5 grid grid-cols-1 gap-3 sm:mt-5 sm:grid-cols-2 lg:grid-cols-4">
+            {relatedGames.map((game) => (
+              <a
+                key={game.id}
+                href={`/games/${game.slug}`}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                    return;
+                  }
+                  e.preventDefault();
+                  onNavigate({ page: 'game', slug: game.slug });
+                }}
+                className="group rounded-xl border border-white/[0.08] bg-[#10141F] p-3.5 transition-colors hover:border-violet-500/40 hover:bg-[#141928] sm:p-4"
+              >
+                <p className="text-[11px] font-medium text-blue-300">{game.genre}</p>
+                <p className="mt-1 font-display text-sm font-semibold text-white group-hover:text-violet-200">
+                  {game.name}
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                  {game.publisher}
+                </p>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {editorial && (
+        <section className="grid grid-cols-1 gap-4 border-t border-white/[0.08] pt-5 sm:gap-6 sm:pt-8 lg:grid-cols-12">
+          <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-4 sm:p-6 lg:col-span-7">
+            <h2 className="font-display text-lg font-bold text-white sm:text-xl">
+              About Gaming in {country.name}
+            </h2>
+            <p className="mt-2.5 text-xs leading-relaxed text-slate-300 sm:mt-3 sm:text-sm">
+              {editorial.communityOverview}
+            </p>
+            <p className="mt-2.5 text-xs leading-relaxed text-slate-400 sm:mt-3 sm:text-sm">
+              {editorial.discoveryNote}
+            </p>
+            <div className="mt-3.5 flex flex-wrap gap-x-4 gap-y-2 text-xs font-medium text-violet-300 sm:mt-4">
+              <a
+                href="/explore"
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                    return;
+                  }
+                  e.preventDefault();
+                  onNavigate({ page: 'explore' });
+                }}
+                className="transition-colors hover:text-violet-200"
+              >
+                Explore Global Gaming
+              </a>
+              <a
+                href="/creators"
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                    return;
+                  }
+                  e.preventDefault();
+                  onNavigate({ page: 'creators' });
+                }}
+                className="transition-colors hover:text-violet-200"
+              >
+                Browse Creators
+              </a>
+              <a
+                href="/live"
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                    return;
+                  }
+                  e.preventDefault();
+                  onNavigate({ page: 'live' });
+                }}
+                className="transition-colors hover:text-violet-200"
+              >
+                Live Streams
+              </a>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-4 sm:p-6 lg:col-span-5">
+            <h2 className="font-display text-lg font-bold text-white sm:text-xl">
+              {country.name} Gaming FAQs
+            </h2>
+            <div className="mt-3 divide-y divide-white/[0.06]">
+              {editorial.faqs.map((faq) => (
+                <details key={faq.question} className="group py-2.5 first:pt-0 last:pb-0">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold leading-snug text-slate-100 transition-colors hover:text-violet-300 sm:text-sm [&::-webkit-details-marker]:hidden">
+                    <span>{faq.question}</span>
+                    <ChevronRight
+                      className="h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform duration-200 group-open:rotate-90 group-open:text-violet-300"
+                      aria-hidden="true"
+                    />
+                  </summary>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-400 sm:text-sm">
+                    {faq.answer}
+                  </p>
+                </details>
+              ))}
+            </div>
           </div>
         </section>
       )}
