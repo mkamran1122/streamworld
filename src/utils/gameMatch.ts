@@ -1,4 +1,5 @@
 import { DEMO_GAMES } from '../data/demoCatalog';
+import { buildBalancedRelatedGameSlugsMap } from '../data/routeMetadata';
 import type { GameCategory, GameSlug } from '../types';
 
 export function parseFirestoreTimestamp(value: unknown): Date | null {
@@ -151,30 +152,13 @@ export function buildGameStreamCountMap(
 }
 
 /**
- * Returns related games sharing overlapping discovery categories.
+ * Returns deterministically balanced related games sharing overlapping
+ * discovery categories, matching the Vite prerender link graph.
  */
 export function getRelatedGames(
   game: GameCategory,
   allGames: GameCategory[],
   limit = 4
 ): GameCategory[] {
-  const targetCategories = new Set(game.categories);
-
-  return allGames
-    .filter((candidate) => candidate.slug !== game.slug)
-    .map((candidate) => {
-      const overlap = candidate.categories.filter((c) =>
-        targetCategories.has(c)
-      ).length;
-      const sameGenre =
-        candidate.genre.toLowerCase() === game.genre.toLowerCase() ? 1 : 0;
-      return {
-        game: candidate,
-        score: overlap * 2 + sameGenre,
-      };
-    })
-    .filter((entry) => entry.score > 0)
-    .sort((a, b) => b.score - a.score || a.game.name.localeCompare(b.game.name))
-    .slice(0, limit)
-    .map((entry) => entry.game);
+  return buildBalancedRelatedGameSlugsMap(allGames, limit).get(game.slug) ?? [];
 }

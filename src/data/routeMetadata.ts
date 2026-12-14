@@ -328,3 +328,72 @@ export function buildGamePageContent(game: {
   };
 }
 
+export interface RelatedGameCandidate {
+  slug: GameSlug;
+  genre: string;
+  categories: readonly GameDiscoveryCategory[];
+}
+
+/**
+ * Computes a deterministic, category-relevant related-games map that spreads
+ * inbound links evenly across all games (least-linked candidates preferred
+ * first, then highest category overlap, same genre, and slug order).
+ * Shared by both runtime getRelatedGames() and vite.config.ts prerendering.
+ */
+export function buildBalancedRelatedGameSlugsMap<T extends RelatedGameCandidate>(
+  allGames: readonly T[],
+  limit = 4
+): Map<GameSlug, T[]> {
+  const inbound = new Map<GameSlug, number>();
+  const candidateCounts = new Map<GameSlug, number>();
+
+  for (const game of allGames) {
+    inbound.set(game.slug, 0);
+    const targetCats = new Set(game.categories);
+    const count = allGames.filter(
+      (c) => c.slug !== game.slug && c.categories.some((cat) => targetCats.has(cat))
+    ).length;
+    candidateCounts.set(game.slug, count);
+  }
+
+  // Fill games with the smallest eligible peer pool first (e.g. niche categories).
+  const ordered = [...allGames].sort((a, b) => {
+    const ca = candidateCounts.get(a.slug) ?? 0;
+    const cb = candidateCounts.get(b.slug) ?? 0;
+    return ca - cb || a.slug.localeCompare(b.slug);
+  });
+
+  const result = new Map<GameSlug, T[]>();
+
+  for (const game of ordered) {
+    const targetCats = new Set(game.categories);
+    const picks = allGames
+      .filter((candidate) => candidate.slug !== game.slug)
+      .map((candidate) => ({
+        candidate,
+        overlap: candidate.categories.filter((cat) => targetCats.has(cat)).length,
+        sameGenre:
+          candidate.genre.toLowerCase() === game.genre.toLowerCase() ? 1 : 0,
+      }))
+      .filter((entry) => entry.overlap > 0)
+      .sort((a, b) => {
+        const ia = inbound.get(a.candidate.slug) ?? 0;
+        const ib = inbound.get(b.candidate.slug) ?? 0;
+        return (
+          ia - ib ||
+          b.overlap - a.overlap ||
+          b.sameGenre - a.sameGenre ||
+          a.candidate.slug.localeCompare(b.candidate.slug)
+        );
+      })
+      .slice(0, limit)
+      .map((entry) => entry.candidate);
+
+    result.set(game.slug, picks);
+    for (const pick of picks) {
+      inbound.set(pick.slug, (inbound.get(pick.slug) ?? 0) + 1);
+    }
+  }
+
+  return result;
+}

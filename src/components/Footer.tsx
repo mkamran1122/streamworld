@@ -9,7 +9,11 @@ interface FooterProps {
 
 const FOOTER_LINKS: Array<{ label: string; route: PageRoute }> = [
   { label: 'Live Streams', route: { page: 'live' } },
+  { label: 'Videos', route: { page: 'videos' } },
   { label: 'Games', route: { page: 'games' } },
+  { label: 'Countries', route: { page: 'countries' } },
+  { label: 'Creators', route: { page: 'creators' } },
+  { label: 'Explore', route: { page: 'explore' } },
   { label: 'Community', route: { page: 'community' } },
   { label: 'Gaming Gear', route: { page: 'affiliateProducts' } },
   { label: 'About', route: { page: 'about' } },

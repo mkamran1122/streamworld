@@ -11,6 +11,7 @@ import {
 } from './src/data/demoCatalog.ts';
 import { GAMING_GEAR_FAQS } from './src/data/gamingGearFaqs.ts';
 import {
+  buildBalancedRelatedGameSlugsMap,
   buildGamePageContent,
   buildGamesCatalogHeading,
   buildGamesDirectoryIntro,
@@ -150,6 +151,7 @@ function renderShellContent(
     {href: '/contact', label: 'Contact'},
     {href: '/privacy', label: 'Privacy Policy'},
     {href: '/terms', label: 'Terms of Service'},
+    {href: '/affiliate-disclosure', label: 'Affiliate Disclosure'},
   ]
     .map((l) => `<a href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a>`)
     .join(' · ');
@@ -381,7 +383,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
         GAMES_DIRECTORY_HEADING,
         buildGamesDirectoryIntro(DEMO_GAMES.length),
         gameLinks,
-        `<h2 class="text-lg font-semibold text-white pt-2">${escapeHtml(buildGamesCatalogHeading('All', DEMO_GAMES.length))}</h2>`
+        `<nav aria-label="Filter games by category" class="flex flex-wrap gap-2 text-xs text-violet-300"><a href="/games">All</a>${GAME_DISCOVERY_CATEGORIES.map((category) => `<a href="/games?category=${encodeURIComponent(category)}">${escapeHtml(category)}</a>`).join('')}</nav><h2 class="text-lg font-semibold text-white pt-2">${escapeHtml(buildGamesCatalogHeading('All', DEMO_GAMES.length))}</h2>`
       ),
     },
     {
@@ -698,20 +700,24 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
     },
   ];
 
+  const relatedGamesMap = buildBalancedRelatedGameSlugsMap(DEMO_GAMES, 4);
+
   const gamePages: StaticSeoRoute[] = DEMO_GAMES.map((game) => {
     const artworkUrl = game.artworkUrl ?? DEFAULT_HERO_IMAGE;
-    const related = DEMO_GAMES.filter(
-      (g) =>
-        g.slug !== game.slug &&
-        g.categories.some((c) => game.categories.includes(c))
-    )
-      .slice(0, 4)
-      .map((g) => ({href: `/games/${g.slug}`, label: g.name}));
+    const related = (relatedGamesMap.get(game.slug) ?? []).map((g) => ({
+      href: `/games/${g.slug}`,
+      label: g.name,
+    }));
 
     const gameContent = buildGamePageContent(game);
     const categoriesLine =
       game.categories.length > 0
-        ? `<p class="text-xs text-slate-400">Categories: ${escapeHtml(game.categories.join(', '))}</p>`
+        ? `<p class="text-xs text-slate-400">Categories: ${game.categories
+            .map(
+              (c) =>
+                `<a href="/games?category=${encodeURIComponent(c)}" class="text-violet-300">${escapeHtml(c)}</a>`
+            )
+            .join(', ')}</p>`
         : '';
 
     return {

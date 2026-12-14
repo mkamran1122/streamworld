@@ -177,6 +177,28 @@ function resolveCategoryFromSearch(search: string): 'All' | GameDiscoveryCategor
   return matched ?? 'All';
 }
 
+function resolveLiveSearchFromSearch(search: string): string {
+  return (new URLSearchParams(search).get('q') ?? '').trim();
+}
+
+function buildLiveSearchUrl(query: string): string {
+  const trimmed = query.trim();
+  return trimmed ? `/live?q=${encodeURIComponent(trimmed)}` : '/live';
+}
+
+function syncLiveSearchUrl(query: string, mode: 'push' | 'replace'): void {
+  const targetUrl = buildLiveSearchUrl(query);
+  const currentUrl = `${window.location.pathname}${window.location.search}`;
+  if (currentUrl === targetUrl) {
+    return;
+  }
+  if (mode === 'push') {
+    window.history.pushState(null, '', targetUrl);
+  } else {
+    window.history.replaceState(null, '', targetUrl);
+  }
+}
+
 function RouteFallback() {
   return (
     <div className="mx-auto max-w-7xl space-y-4 px-3.5 py-4 sm:space-y-6 sm:px-6 sm:py-10 lg:px-8">
@@ -189,8 +211,16 @@ function RouteFallback() {
 export default function App() {
   const [route, setRoute] = useState<PageRoute>(() => resolveInitialRoute());
   const [filters, setFilters] = useState<StreamFilterState>(INITIAL_FILTERS);
-  const [liveFilters, setLiveFilters] =
-    useState<LiveStreamFilterState>(INITIAL_LIVE_FILTERS);
+  const [liveFilters, setLiveFilters] = useState<LiveStreamFilterState>(() => {
+    const initialPathRoute = parsePathnameToRoute(window.location.pathname);
+    const initialQuery =
+      initialPathRoute.page === 'live'
+        ? resolveLiveSearchFromSearch(window.location.search)
+        : '';
+    return initialQuery
+      ? { ...INITIAL_LIVE_FILTERS, searchQuery: initialQuery }
+      : INITIAL_LIVE_FILTERS;
+  });
   const [videoFilters, setVideoFilters] =
     useState<VideoFilterState>(INITIAL_VIDEO_FILTERS);
   const [selectedGameCategory, setSelectedGameCategory] = useState<
@@ -226,6 +256,12 @@ export default function App() {
       }
       setRoute(parsed);
       setSelectedGameCategory(resolveCategoryFromSearch(window.location.search));
+      if (parsed.page === 'live') {
+        const nextQuery = resolveLiveSearchFromSearch(window.location.search);
+        setLiveFilters((prev) =>
+          prev.searchQuery === nextQuery ? prev : { ...prev, searchQuery: nextQuery }
+        );
+      }
       window.scrollTo({ top: 0, behavior: 'auto' });
     };
     window.addEventListener('popstate', onPopState);
@@ -240,6 +276,11 @@ export default function App() {
     }
     if (nextRoute.page === 'games') {
       setSelectedGameCategory('All');
+    }
+    if (nextRoute.page === 'live') {
+      setLiveFilters((prev) =>
+        prev.searchQuery ? { ...prev, searchQuery: '' } : prev
+      );
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
     setRoute(nextRoute);
@@ -271,8 +312,10 @@ export default function App() {
 
   const handleGlobalSearch = useCallback(
     (query: string) => {
+      const trimmed = query.trim();
       if (route.page === 'live') {
-        setLiveFilters((prev) => ({ ...prev, searchQuery: query }));
+        setLiveFilters((prev) => ({ ...prev, searchQuery: trimmed }));
+        syncLiveSearchUrl(trimmed, trimmed ? 'push' : 'replace');
         return;
       }
 
@@ -281,16 +324,25 @@ export default function App() {
         return;
       }
 
-      setLiveFilters((prev) => ({ ...prev, searchQuery: query }));
+      setLiveFilters((prev) => ({ ...prev, searchQuery: trimmed }));
       setVideoFilters((prev) => ({ ...prev, searchQuery: query }));
       setFilters((prev) => ({ ...prev, searchQuery: query }));
 
-      if (query && route.page !== 'explore') {
-        navigate({ page: 'live' });
+      if (trimmed && route.page !== 'explore') {
+        syncLiveSearchUrl(trimmed, 'push');
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        setRoute({ page: 'live' });
       }
     },
-    [navigate, route.page]
+    [route.page]
   );
+
+  const handleLiveFiltersChange = useCallback((next: LiveStreamFilterState) => {
+    setLiveFilters(next);
+    if (parsePathnameToRoute(window.location.pathname).page === 'live') {
+      syncLiveSearchUrl(next.searchQuery, 'replace');
+    }
+  }, []);
 
   const handleExploreCreator = useCallback(
     (creatorName: string) => {
@@ -309,6 +361,10 @@ export default function App() {
 
   const handleResetLiveFilters = useCallback(() => {
     setLiveFilters(INITIAL_LIVE_FILTERS);
+    const cleanedPath = window.location.pathname.replace(/\/+$/, '') || '/';
+    if (cleanedPath === '/live' && window.location.search) {
+      window.history.replaceState(null, '', '/live');
+    }
   }, []);
 
   const handleResetVideoFilters = useCallback(() => {
@@ -364,7 +420,7 @@ export default function App() {
           <LiveStreamsPage
             liveState={liveState}
             filters={liveFilters}
-            onFiltersChange={setLiveFilters}
+            onFiltersChange={handleLiveFiltersChange}
             onResetFilters={handleResetLiveFilters}
             onWatch={handleWatch}
             onNavigate={navigate}

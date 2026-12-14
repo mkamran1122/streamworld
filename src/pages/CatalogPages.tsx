@@ -907,29 +907,48 @@ export function GamesDirectoryPage({
         </div>
       </div>
 
-      <div
+      <nav
         className="-mx-3.5 flex gap-1.5 overflow-x-auto no-scrollbar px-3.5 pb-1 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0"
-        role="group"
         aria-label="Filter games by category"
       >
-        {categoryOptions.map((category) => (
-          <button
-            key={category}
-            type="button"
-            onClick={() => onSelectCategory(category)}
-            className={`inline-flex min-h-[36px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors sm:min-h-[34px] sm:px-3 sm:py-1.5 ${
-              selectedCategory === category
-                ? 'border-violet-500/60 bg-violet-600/20 text-white'
-                : 'border-white/10 bg-[#10141F] text-slate-300 hover:border-white/20 hover:text-white'
-            }`}
-          >
-            {category}{' '}
-            <span className="tabular-nums text-slate-400">
-              ({categoryCounts[category] ?? 0})
-            </span>
-          </button>
-        ))}
-      </div>
+        {categoryOptions.map((category) => {
+          const href =
+            category === 'All'
+              ? '/games'
+              : `/games?category=${encodeURIComponent(category)}`;
+          const isSelected = selectedCategory === category;
+          return (
+            <a
+              key={category}
+              href={href}
+              aria-current={isSelected ? 'true' : undefined}
+              onClick={(e) => {
+                if (
+                  e.metaKey ||
+                  e.ctrlKey ||
+                  e.shiftKey ||
+                  e.altKey ||
+                  e.button !== 0
+                ) {
+                  return;
+                }
+                e.preventDefault();
+                onSelectCategory(category);
+              }}
+              className={`inline-flex min-h-[36px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors sm:min-h-[34px] sm:px-3 sm:py-1.5 ${
+                isSelected
+                  ? 'border-violet-500/60 bg-violet-600/20 text-white'
+                  : 'border-white/10 bg-[#10141F] text-slate-300 hover:border-white/20 hover:text-white'
+              }`}
+            >
+              {category}{' '}
+              <span className="tabular-nums text-slate-400">
+                ({categoryCounts[category] ?? 0})
+              </span>
+            </a>
+          );
+        })}
+      </nav>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
         <span className="tabular-nums">
@@ -1103,14 +1122,26 @@ export function IndividualGamePage({
 
             <div className="mt-3 flex flex-wrap gap-1.5 sm:mt-4 sm:gap-2">
               {game.categories.map((category) => (
-                <button
+                <a
                   key={category}
-                  type="button"
-                  onClick={() => onSelectGameCategory(category)}
-                  className="min-h-[30px] rounded-lg border border-white/10 bg-[#090B10] px-2 py-0.5 text-[11px] font-medium text-slate-300 transition-colors hover:border-violet-500/50 hover:text-white sm:min-h-[34px] sm:px-2.5 sm:py-1 sm:text-xs"
+                  href={`/games?category=${encodeURIComponent(category)}`}
+                  onClick={(e) => {
+                    if (
+                      e.metaKey ||
+                      e.ctrlKey ||
+                      e.shiftKey ||
+                      e.altKey ||
+                      e.button !== 0
+                    ) {
+                      return;
+                    }
+                    e.preventDefault();
+                    onSelectGameCategory(category);
+                  }}
+                  className="inline-flex min-h-[30px] items-center rounded-lg border border-white/10 bg-[#090B10] px-2 py-0.5 text-[11px] font-medium text-slate-300 transition-colors hover:border-violet-500/50 hover:text-white sm:min-h-[34px] sm:px-2.5 sm:py-1 sm:text-xs"
                 >
                   {category}
-                </button>
+                </a>
               ))}
             </div>
           </div>
@@ -1257,8 +1288,21 @@ export function IndividualGamePage({
               Related Games
             </h2>
             <a
-              href={routeToPath({ page: 'games' })}
+              href={
+                game.categories[0]
+                  ? `/games?category=${encodeURIComponent(game.categories[0])}`
+                  : routeToPath({ page: 'games' })
+              }
               onClick={(e) => {
+                if (
+                  e.metaKey ||
+                  e.ctrlKey ||
+                  e.shiftKey ||
+                  e.altKey ||
+                  e.button !== 0
+                ) {
+                  return;
+                }
                 e.preventDefault();
                 onSelectGameCategory(game.categories[0] ?? 'All');
               }}
