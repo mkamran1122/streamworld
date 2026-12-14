@@ -12,6 +12,7 @@ import {
   Star,
   Users,
 } from 'lucide-react';
+import { getGameHubContent } from '../data/gameHubContent';
 import {
   buildGamePageContent,
   buildGamesCatalogHeading,
@@ -1105,7 +1106,12 @@ export function IndividualGamePage({
     [game]
   );
 
-  if (!game || !gameContent) {
+  const gameEditorial = useMemo(
+    () => (game ? getGameHubContent(game.slug) : null),
+    [game]
+  );
+
+  if (!game || !gameContent || !gameEditorial) {
     return (
       <>
         <SeoHead route={{ page: 'game', slug }} />
@@ -1163,8 +1169,13 @@ export function IndividualGamePage({
               {gameContent.semanticSubtitle}
             </p>
             <p className="mt-2 max-w-2xl text-xs leading-relaxed text-slate-300 sm:mt-3 sm:text-sm">
-              {gameContent.description}
+              {gameEditorial.intro}
             </p>
+            {gameContent.aliasesLine && (
+              <p className="mt-1.5 max-w-2xl text-[11px] leading-relaxed text-slate-400 sm:text-xs">
+                {gameContent.aliasesLine}
+              </p>
+            )}
 
             <div className="mt-3 flex flex-wrap gap-1.5 sm:mt-4 sm:gap-2">
               {game.categories.map((category) => (
@@ -1369,6 +1380,42 @@ export function IndividualGamePage({
           </div>
         </section>
       )}
+      {/* Game Overview & FAQs */}
+      <section className="grid grid-cols-1 gap-4 border-t border-white/[0.08] pt-5 sm:gap-6 sm:pt-8 lg:grid-cols-12">
+        <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-4 sm:p-6 lg:col-span-7">
+          <h2 className="font-display text-lg font-bold text-white sm:text-xl">
+            About {game.name}
+          </h2>
+          <p className="mt-2.5 text-xs leading-relaxed text-slate-300 sm:mt-3 sm:text-sm">
+            {gameEditorial.overview}
+          </p>
+          <p className="mt-2.5 text-xs leading-relaxed text-slate-400 sm:mt-3 sm:text-sm">
+            {gameEditorial.discoverNote}
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-white/[0.08] bg-[#10141F] p-4 sm:p-6 lg:col-span-5">
+          <h2 className="font-display text-lg font-bold text-white sm:text-xl">
+            {game.name} FAQs
+          </h2>
+          <div className="mt-3 divide-y divide-white/[0.06]">
+            {gameEditorial.faqs.map((faq) => (
+              <details key={faq.question} className="group py-2.5 first:pt-0 last:pb-0">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold leading-snug text-slate-100 transition-colors hover:text-violet-300 sm:text-sm [&::-webkit-details-marker]:hidden">
+                  <span>{faq.question}</span>
+                  <ChevronRight
+                    className="h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform duration-200 group-open:rotate-90 group-open:text-violet-300"
+                    aria-hidden="true"
+                  />
+                </summary>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-400 sm:text-sm">
+                  {faq.answer}
+                </p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

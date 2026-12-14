@@ -9,6 +9,7 @@ import {
   DEMO_GAMES,
   GAME_DISCOVERY_CATEGORIES,
 } from './src/data/demoCatalog.ts';
+import { getGameHubContent } from './src/data/gameHubContent.ts';
 import { GAMING_GEAR_FAQS } from './src/data/gamingGearFaqs.ts';
 import {
   buildBalancedRelatedGameSlugsMap,
@@ -969,6 +970,7 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
     }));
 
     const gameContent = buildGamePageContent(game);
+    const gameEditorial = getGameHubContent(game.slug);
     const categoriesLine =
       game.categories.length > 0
         ? `<p class="text-xs text-slate-400">Categories: ${game.categories
@@ -978,6 +980,48 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
             )
             .join(', ')}</p>`
         : '';
+    const aliasesHtml = gameContent.aliasesLine
+      ? `<p class="text-xs text-slate-400">${escapeHtml(gameContent.aliasesLine)}</p>`
+      : '';
+    const faqsHtml = gameEditorial.faqs
+      .map(
+        (faq) =>
+          `<details class="py-2"><summary class="text-sm font-semibold text-slate-100">${escapeHtml(faq.question)}</summary><p class="mt-1 text-sm text-slate-400">${escapeHtml(faq.answer)}</p></details>`
+      )
+      .join('');
+    const relatedLinksHtml = [{href: '/games', label: `All ${DEMO_GAMES.length} Games`}, ...related]
+      .map(
+        (link) =>
+          `<li><a href="${escapeHtml(link.href)}" class="text-violet-300">${escapeHtml(link.label)}</a></li>`
+      )
+      .join('');
+    const gameSectionsHtml = [
+      `<p class="text-xs font-medium text-violet-300">${escapeHtml(gameContent.metaLine)}</p>`,
+      `<p class="text-sm font-medium text-slate-200">${escapeHtml(gameContent.semanticSubtitle)}</p>`,
+      aliasesHtml,
+      categoriesLine,
+      `<img src="${escapeHtml(artworkUrl)}" alt="${escapeHtml(game.name)} — ${escapeHtml(game.genre)} official game artwork" width="640" height="360" />`,
+      renderPrerenderSection(
+        `Live ${game.name} Streams`,
+        `<p class="max-w-2xl text-sm text-slate-400">Active ${escapeHtml(game.name)} livestreams load automatically when this hub opens.</p>`
+      ),
+      renderPrerenderSection(
+        `${game.name} Videos & Stream Replays`,
+        `<p class="max-w-2xl text-sm text-slate-400">Recent ${escapeHtml(game.name)} gameplay videos and replays load automatically and can be filtered by country.</p>`
+      ),
+      renderPrerenderSection(
+        `About ${game.name}`,
+        `<p class="max-w-3xl text-sm text-slate-300">${escapeHtml(gameEditorial.overview)}</p><p class="max-w-3xl text-sm text-slate-400">${escapeHtml(gameEditorial.discoverNote)}</p>`
+      ),
+      renderPrerenderSection(
+        `${game.name} FAQs`,
+        `<div class="max-w-3xl space-y-1">${faqsHtml}</div>`
+      ),
+      renderPrerenderSection(
+        'Related Games',
+        `<ul class="grid grid-cols-2 gap-2 sm:grid-cols-4 pt-2 text-sm text-violet-300">${relatedLinksHtml}</ul>`
+      ),
+    ].join('');
 
     const gameBreadcrumbs = [
       {name: 'Home', path: '/'},
@@ -1034,9 +1078,9 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       ],
       prerenderHtml: renderShellContent(
         game.name,
-        gameContent.description,
-        [{href: '/games', label: `All ${DEMO_GAMES.length} Games`}, ...related],
-        `<p class="text-xs font-medium text-violet-300">${escapeHtml(gameContent.metaLine)}</p><p class="text-sm font-medium text-slate-200">${escapeHtml(gameContent.semanticSubtitle)}</p>${categoriesLine}<img src="${escapeHtml(artworkUrl)}" alt="${escapeHtml(game.name)} — ${escapeHtml(game.genre)} official game artwork" width="640" height="360" />`,
+        gameEditorial.intro,
+        [],
+        gameSectionsHtml,
         gameBreadcrumbs
       ),
     };
