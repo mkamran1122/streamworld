@@ -205,6 +205,26 @@ function renderShellContent(
 </div>`;
 }
 
+function renderPrerenderSection(heading: string, bodyHtml: string): string {
+  return `<section class="space-y-2 pt-3"><h2 class="text-lg font-semibold text-white">${escapeHtml(heading)}</h2>${bodyHtml}</section>`;
+}
+
+function renderInlineLink(href: string, label: string): string {
+  return `<a href="${escapeHtml(href)}" class="text-violet-300 underline">${escapeHtml(label)}</a>`;
+}
+
+const PRERENDER_COMMUNITY_CATEGORIES = [
+  'General Gaming',
+  'PC Gaming',
+  'PlayStation',
+  'Xbox',
+  'Mobile Gaming',
+  'Esports',
+  'Gaming News',
+  'Game Help & Guides',
+  'Looking for Teammates',
+] as const;
+
 function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
   const homeUrl = toAbsoluteUrl(siteOrigin, '/');
   const organizationId = `${homeUrl}#organization`;
@@ -395,7 +415,16 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
         'Live Gaming Streams',
         'Watch active gaming livestreams from creators, ranked grinds, and esports broadcasts around the world.',
         gameLinks.slice(0, 16),
-        '',
+        [
+          renderPrerenderSection(
+            'Active Live Gaming Streams',
+            '<p class="max-w-2xl text-sm text-slate-400">Active livestreams load automatically when the page opens. Use search, game category, and sort controls to filter live broadcasts, or jump into a game hub below.</p>'
+          ),
+          renderPrerenderSection(
+            'Browse Live Streams by Game',
+            '<p class="max-w-2xl text-sm text-slate-400">Select a featured game hub to check active broadcasts, replays, and community reviews for that title.</p>'
+          ),
+        ].join(''),
         liveBreadcrumbs
       ),
     },
@@ -419,7 +448,16 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
         'Trending Gaming Videos',
         'Watch completed livestream replays, tournament highlights, map breakdowns, and creator guides across top games.',
         gameLinks.slice(0, 16),
-        '',
+        [
+          renderPrerenderSection(
+            'Gaming Videos & Stream Replays',
+            '<p class="max-w-2xl text-sm text-slate-400">Recent gaming videos and completed livestream replays load automatically when the page opens. Filter by search query, game category, or latest published date, or browse a game hub below.</p>'
+          ),
+          renderPrerenderSection(
+            'Browse Videos by Game',
+            '<p class="max-w-2xl text-sm text-slate-400">Open any game hub below to explore archived replays, gameplay videos, and player reviews.</p>'
+          ),
+        ].join(''),
         videosBreadcrumbs
       ),
     },
@@ -479,14 +517,27 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       ],
       prerenderHtml: renderShellContent(
         'Gaming Community Hub',
-        'Discuss patches, esports tournaments, game strategies, setups, and player reviews across global gaming titles.',
+        'Discuss favorite games, share strategies, find teammates, and follow player conversations across StreamWorld.',
         [
           {href: '/games', label: 'Browse All 40 Games'},
           {href: '/live', label: 'Live Streams'},
           {href: '/videos', label: 'Trending Videos'},
           ...gameLinks.slice(0, 8),
         ],
-        '',
+        [
+          renderPrerenderSection(
+            'Discussion Categories',
+            `<ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-300">${PRERENDER_COMMUNITY_CATEGORIES.map((category) => `<li>${escapeHtml(category)}</li>`).join('')}</ul>`
+          ),
+          renderPrerenderSection(
+            'Latest Discussions & Player Conversations',
+            '<p class="max-w-2xl text-sm text-slate-400">Filter discussions by Latest Discussions or Trending, contributor type, game hub, or search query. Published community threads load dynamically when the page opens.</p>'
+          ),
+          renderPrerenderSection(
+            'Explore Related Directories',
+            '<p class="max-w-2xl text-sm text-slate-400">Jump straight into game hubs, active livestreams, or recent gaming videos from the links below.</p>'
+          ),
+        ].join(''),
         communityBreadcrumbs
       ),
     },
@@ -550,8 +601,21 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       prerenderHtml: renderShellContent(
         'Explore Global Gaming',
         'Discover gaming videos, regional scenes, languages, and featured creators across StreamWorld.',
-        [...countryLinks, {href: '/creators', label: 'Global Gaming Creators'}],
-        '',
+        [],
+        [
+          renderPrerenderSection(
+            'Filtered Gaming Discovery Results',
+            '<p class="max-w-2xl text-sm text-slate-400">Filter global gaming entries by game, country, language, and popularity, or browse regional country hubs and featured creators below.</p>'
+          ),
+          renderPrerenderSection(
+            'Browse by Country',
+            `<p class="max-w-2xl text-sm text-slate-400">Open any country hub to view regional highlights and languages</p><ul class="grid grid-cols-1 gap-2 pt-2 text-sm text-slate-300 sm:grid-cols-2 lg:grid-cols-3">${DEMO_COUNTRIES.map((c) => `<li><a href="/country/${escapeHtml(c.code)}" class="font-medium text-violet-300">${escapeHtml(c.name)}</a> — ${escapeHtml(c.region)} · ${escapeHtml(c.primaryLanguage)}: ${escapeHtml(c.description)}</li>`).join('')}</ul>`
+          ),
+          renderPrerenderSection(
+            'Featured Gaming Creators',
+            `<ul class="grid grid-cols-1 gap-2 pt-2 text-sm text-slate-300 sm:grid-cols-2">${DEMO_CREATORS.map((c) => `<li><strong class="font-semibold text-white">${escapeHtml(c.name)}</strong> (${escapeHtml(c.handle)}) — ${escapeHtml(c.bio)} Primary game: <a href="/games/${escapeHtml(c.primaryGameSlug)}" class="text-violet-300">${escapeHtml(c.primaryGameName)}</a> · <a href="/country/${escapeHtml(c.countryCode)}" class="text-violet-300">${escapeHtml(c.countryName)}</a> (${escapeHtml(c.language)}).</li>`).join('')}</ul>`
+          ),
+        ].join(''),
         exploreBreadcrumbs
       ),
     },
@@ -588,8 +652,11 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       prerenderHtml: renderShellContent(
         'Gaming by Country & Region',
         'Explore international gaming hubs, primary broadcast languages, and regional creators worldwide.',
-        countryLinks,
-        '',
+        [],
+        renderPrerenderSection(
+          'Country & Regional Gaming Hubs',
+          `<ul class="grid grid-cols-1 gap-2 pt-2 text-sm text-slate-300 sm:grid-cols-2">${DEMO_COUNTRIES.map((c) => `<li><a href="/country/${escapeHtml(c.code)}" class="font-medium text-violet-300">${escapeHtml(c.name)} (${escapeHtml(c.primaryLanguage)})</a> — ${escapeHtml(c.region)}. ${escapeHtml(c.description)}</li>`).join('')}</ul>`
+        ),
         countriesBreadcrumbs
       ),
     },
@@ -629,12 +696,18 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       ],
       prerenderHtml: renderShellContent(
         'Global Gaming Creators',
-        'Discover competitive players, creative builders, and variety streamers across regions and languages.',
-        DEMO_CREATORS.map((c) => ({
-          href: `/games/${c.primaryGameSlug}`,
-          label: `${c.name} — ${c.primaryGameName} (${c.countryName})`,
-        })),
-        '',
+        'Discover competitive players, creative builders, and variety streamers across regions and languages. Follow creators to track their streams in your feed.',
+        [],
+        [
+          renderPrerenderSection(
+            'Featured Directory Creators',
+            `<ul class="grid grid-cols-1 gap-2 pt-2 text-sm text-slate-300 sm:grid-cols-2">${DEMO_CREATORS.map((c) => `<li><strong class="font-semibold text-white">${escapeHtml(c.name)}</strong> (${escapeHtml(c.handle)}) — ${escapeHtml(c.bio)} Primary game: <a href="/games/${escapeHtml(c.primaryGameSlug)}" class="text-violet-300">${escapeHtml(c.primaryGameName)}</a> · <a href="/country/${escapeHtml(c.countryCode)}" class="text-violet-300">${escapeHtml(c.countryName)}</a> (${escapeHtml(c.language)}).</li>`).join('')}</ul>`
+          ),
+          renderPrerenderSection(
+            'Live & Recent YouTube Gaming Channels',
+            '<p class="max-w-2xl text-sm text-slate-400">Active channels currently appearing in StreamWorld live broadcasts and video replays load dynamically when you visit this page.</p>'
+          ),
+        ].join(''),
         creatorsBreadcrumbs
       ),
     },
@@ -655,13 +728,22 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       ],
       prerenderHtml: renderShellContent(
         'About StreamWorld',
-        'StreamWorld is a global gaming discovery platform connecting visitors to live gaming streams, replays, 40 popular game hubs, and regional creator communities.',
+        'StreamWorld is a global gaming discovery platform built to help players and fans find live gaming broadcasts, recent stream replays, trending videos, and international gaming creators across regions and languages.',
         [
-          {href: '/live', label: 'Live Streams'},
-          {href: '/videos', label: 'Gaming Videos'},
+          {href: '/live', label: 'Browse Live Streams'},
+          {href: '/videos', label: 'Explore Gaming Videos'},
           {href: '/games', label: 'Games Directory'},
         ],
-        '',
+        [
+          renderPrerenderSection(
+            'Live Broadcasts & Stream Replays',
+            '<p class="max-w-2xl text-sm text-slate-300">From ongoing competitive broadcasts to completed stream replays and highlight videos, StreamWorld keeps live and on-demand gaming content organized so you never miss a match or creator showcase.</p>'
+          ),
+          renderPrerenderSection(
+            'Game Hubs, Country Scenes & Watch Experience',
+            '<p class="max-w-2xl text-sm text-slate-300">Browse dedicated hubs for 40 popular gaming titles, explore regional scenes by country and language, and watch videos seamlessly in a focused viewing layout.</p>'
+          ),
+        ].join(''),
         aboutBreadcrumbs
       ),
     },
@@ -681,9 +763,26 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       ],
       prerenderHtml: renderShellContent(
         'Contact StreamWorld',
-        'Have a question about creator listings, game hubs, or regional discovery on StreamWorld? Reach out through our inquiry form.',
-        [{href: '/about', label: 'About StreamWorld'}],
-        '',
+        'Have a question about creator listings, game hubs, or regional discovery on StreamWorld? Send us a note below.',
+        [{href: '/about', label: 'Learn more about StreamWorld'}],
+        [
+          renderPrerenderSection(
+            'Creator Inquiries',
+            '<p class="max-w-2xl text-sm text-slate-300">Suggest channels, regional communities, or tournament events to highlight.</p>'
+          ),
+          renderPrerenderSection(
+            'Game Categories',
+            '<p class="max-w-2xl text-sm text-slate-300">Request coverage for emerging titles, competitive leagues, and new regions.</p>'
+          ),
+          renderPrerenderSection(
+            'Platform Feedback',
+            '<p class="max-w-2xl text-sm text-slate-300">Report broken embeds, listing issues, or share ideas to improve discovery.</p>'
+          ),
+          renderPrerenderSection(
+            'Inquiry Form',
+            '<p class="max-w-2xl text-sm text-slate-400">Available inquiry topics are Creator Directory, Game Category Request, Content Issue, and General Feedback. Inquiries submitted through the interactive form are recorded in your current browser session.</p>'
+          ),
+        ].join(''),
         contactBreadcrumbs
       ),
     },
@@ -703,12 +802,49 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       ],
       prerenderHtml: renderShellContent(
         'Privacy Policy',
-        'Learn how StreamWorld uses Firebase Authentication, Google Sign-In, Firestore profiles, watch history, watchlist, favourites, following, notifications, community content, and external links.',
+        'How StreamWorld handles account authentication, profiles, saved activity, community contributions, and external links.',
         [
           {href: '/terms', label: 'Terms of Service'},
           {href: '/affiliate-disclosure', label: 'Affiliate Disclosure'},
         ],
-        '',
+        [
+          renderPrerenderSection(
+            '1. Public Browsing',
+            '<p class="max-w-3xl text-sm text-slate-300">You can browse StreamWorld live broadcasts, videos, game hubs, creators, community discussions, and the Gaming Gear directory without creating an account. Creating an account is only required for personalization, saved lists, notifications, and posting community content.</p>'
+          ),
+          renderPrerenderSection(
+            '2. Account Authentication & Google Sign-In',
+            '<p class="max-w-3xl text-sm text-slate-300">StreamWorld uses Firebase Authentication to manage account access. You may register or sign in using an email address and password (including password reset and email verification flows) or through Google Sign-In using a popup authentication window. Authentication sessions persist in your browser so you stay signed in until you sign out.</p>'
+          ),
+          renderPrerenderSection(
+            '3. Private Account Records & Public Gamer Profiles',
+            '<p class="max-w-3xl text-sm text-slate-300">Account records are stored in Cloud Firestore and separated into private and public documents:</p><ul class="list-disc space-y-1.5 pl-5 text-sm text-slate-300 max-w-3xl"><li><strong class="font-semibold text-white">Private account profile:</strong> Stores your email address, email verification status, username, display name, avatar URL, bio, country, and favourite games. This record is only accessible to you and authorized StreamWorld administrators and is not publicly displayed.</li><li><strong class="font-semibold text-white">Public gamer profile:</strong> Accessible at your profile URL and excludes your email address and verification status. It displays your public display name, username, avatar URL, bio, and country, plus your favourite games and followed creators if you keep those sections visible in your privacy settings.</li><li><strong class="font-semibold text-white">Username reservation:</strong> Unique lowercase usernames are recorded in a dedicated registry so no two accounts share the same handle.</li></ul>'
+          ),
+          renderPrerenderSection(
+            '4. Watch History, Watchlist, Favourites & Following',
+            '<ul class="list-disc space-y-1.5 pl-5 text-sm text-slate-300 max-w-3xl"><li><strong class="font-semibold text-white">Watch history:</strong> Kept private to your account. You can remove individual entries or clear your entire watch history from your library controls.</li><li><strong class="font-semibold text-white">Watchlist:</strong> Kept private to your account. You can add or remove saved streams and videos at any time.</li><li><strong class="font-semibold text-white">Favourites:</strong> Your saved favourites collection is private to your account. Your selected favourite games appear on your public profile by default and can be hidden using the public visibility toggle in your privacy settings.</li><li><strong class="font-semibold text-white">Following:</strong> Your followed creator list is stored with your account and you can unfollow creators at any time. Follower edge records (your account ID, creator key, and timestamp) are also stored to calculate follower counts. Followed creators appear on your public profile by default and can be hidden using your privacy settings.</li></ul>'
+          ),
+          renderPrerenderSection(
+            '5. Notifications & Preferences',
+            '<p class="max-w-3xl text-sm text-slate-300">In-app notifications and your notification and privacy preferences are stored privately for your account. You can toggle alerts for followed creator livestreams, followed creator videos, and account notices, and delete individual notifications from your notification view.</p>'
+          ),
+          renderPrerenderSection(
+            '6. Community Posts, Reviews, Reactions & Reports',
+            '<p class="max-w-3xl text-sm text-slate-300">When you participate in StreamWorld community features, content you publish—such as community discussions, comments and replies, likes or reactions, game reviews, and helpful votes—is visible to other users alongside your public profile information.</p><p class="max-w-3xl text-sm text-slate-300">When you submit a content report, that report is stored separately in a non-public moderation collection and is accessible only to StreamWorld administrators for review.</p>'
+          ),
+          renderPrerenderSection(
+            '7. Embedded Video & External Links',
+            `<p class="max-w-3xl text-sm text-slate-300">Watch pages play media through YouTube's official embedded player. StreamWorld does not host video files directly. Interactions with embedded YouTube players are governed by Google's Privacy Policy and YouTube's Terms of Service.</p><p class="max-w-3xl text-sm text-slate-300">StreamWorld also links to external creator channels and third-party retailer pages. Outbound affiliate links on Gaming Gear are marked with <code>rel=&quot;sponsored noopener noreferrer&quot;</code>, and product images are requested with <code>referrerPolicy=&quot;no-referrer&quot;</code>. External websites operate under their own privacy policies and terms. For more detail on retailer links, see our ${renderInlineLink('/affiliate-disclosure', 'Affiliate Disclosure')}.</p>`
+          ),
+          renderPrerenderSection(
+            '8. Your Controls & Inquiries',
+            `<p class="max-w-3xl text-sm text-slate-300">Signed-in users can edit their profile details, remove items from their watchlist, favourites, and following lists, clear their watch history, delete individual notifications, change notification and public profile visibility toggles, and delete their own published community posts, comments, and game reviews.</p><p class="max-w-3xl text-sm text-slate-300">For other privacy or account-related inquiries, please reach out through the ${renderInlineLink('/contact', 'Contact page')}.</p>`
+          ),
+          renderPrerenderSection(
+            '9. Policy Updates',
+            '<p class="max-w-3xl text-sm text-slate-300">We may update this Privacy Policy as StreamWorld features evolve so it continues to accurately reflect how the platform operates.</p>'
+          ),
+        ].join(''),
         privacyBreadcrumbs
       ),
     },
@@ -728,12 +864,49 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       ],
       prerenderHtml: renderShellContent(
         'Terms of Service',
-        'Review StreamWorld terms covering stream discovery, user-generated content, moderation, prohibited conduct, account suspension, copyright takedowns, and external links.',
+        'Rules governing access to StreamWorld, user accounts, community content, moderation, intellectual property, and external links.',
         [
           {href: '/privacy', label: 'Privacy Policy'},
           {href: '/affiliate-disclosure', label: 'Affiliate Disclosure'},
         ],
-        '',
+        [
+          renderPrerenderSection(
+            '1. Platform Purpose',
+            '<p class="max-w-3xl text-sm text-slate-300">StreamWorld organizes public gaming livestreams, stream replays, videos, creator directories, community discussions, and gaming gear listings for discovery. StreamWorld does not host video files directly; playback embeds and links to public YouTube streams and videos.</p>'
+          ),
+          renderPrerenderSection(
+            '2. Accounts & Security',
+            '<p class="max-w-3xl text-sm text-slate-300">Certain features—including saved libraries, following creators, notifications, community posts, comments, and game reviews—require a StreamWorld account created with email/password authentication or Google Sign-In. You are responsible for safeguarding your login credentials, choosing a username that does not impersonate another person or brand, and for activity carried out under your account.</p>'
+          ),
+          renderPrerenderSection(
+            '3. User-Generated Content',
+            '<p class="max-w-3xl text-sm text-slate-300">You are solely responsible for content you submit to StreamWorld, including your public profile details, community discussions, comments and replies, reactions, game reviews, and helpful votes. By posting content publicly on StreamWorld, you confirm that you have the right to share it and permit StreamWorld to display and store it as part of operating the platform. You may delete your own published posts, comments, and game reviews directly.</p>'
+          ),
+          renderPrerenderSection(
+            '4. Prohibited Content & Conduct',
+            '<p class="max-w-3xl text-sm text-slate-300">You may not post, share, or link to content that falls into any of the following categories:</p><ul class="list-disc space-y-1.5 pl-5 text-sm text-slate-300 max-w-3xl"><li><strong class="font-semibold text-white">Spam:</strong> Unsolicited promotion, repetitive posts, or scam links.</li><li><strong class="font-semibold text-white">Harassment:</strong> Targeted bullying, threats, or personal attacks.</li><li><strong class="font-semibold text-white">Hate or abusive content:</strong> Slurs, hate speech, or severe abusive behavior.</li><li><strong class="font-semibold text-white">Inappropriate content:</strong> NSFW, graphic, or unsafe content for the gaming community.</li><li><strong class="font-semibold text-white">Misleading information:</strong> Fake patch notes, deceptive links, or impersonation.</li><li><strong class="font-semibold text-white">Other safety or guidelines violations:</strong> Content that compromises platform integrity, user safety, or applicable law.</li></ul>'
+          ),
+          renderPrerenderSection(
+            '5. Content Reporting & Moderation',
+            "<p class=\"max-w-3xl text-sm text-slate-300\">Community members can flag content using StreamWorld's reporting tool. Reports are stored privately and reviewed by StreamWorld administrators. Administrators may hide, remove, or moderate community posts, comments, game reviews, livestream listings, and video listings that violate these terms or pose safety concerns.</p>"
+          ),
+          renderPrerenderSection(
+            '6. Account Suspension & Termination',
+            '<p class="max-w-3xl text-sm text-slate-300">Repeated or severe violations of these terms may result in content removal as well as restriction, suspension, or termination of access to StreamWorld accounts or community features.</p>'
+          ),
+          renderPrerenderSection(
+            '7. Copyright, Trademarks & Takedown Requests',
+            `<p class="max-w-3xl text-sm text-slate-300">All game titles, publisher trademarks, artwork references, and creator channel identities remain the property of their respective owners. Embedded video streams are served from YouTube and remain controlled by the original creator and YouTube. If you are a rights holder or creator and believe a listing or user submission infringes your rights or requires removal, please submit a takedown inquiry through our ${renderInlineLink('/contact', 'Contact page')}.</p>`
+          ),
+          renderPrerenderSection(
+            '8. Availability, External Links & Affiliate Links',
+            `<p class="max-w-3xl text-sm text-slate-300">Broadcast status and video availability depend on the original creator and YouTube. Links to external creator channels are provided for convenience and attribution. Outbound product links in the Gaming Gear directory point to third-party retailers and may be affiliate links; see our ${renderInlineLink('/affiliate-disclosure', 'Affiliate Disclosure')} and ${renderInlineLink('/privacy', 'Privacy Policy')} for details.</p>`
+          ),
+          renderPrerenderSection(
+            '9. Updates to These Terms',
+            '<p class="max-w-3xl text-sm text-slate-300">StreamWorld may update these Terms of Service as features and community policies evolve. Continued use of the platform after updates are posted indicates acceptance of the revised terms.</p>'
+          ),
+        ].join(''),
         termsBreadcrumbs
       ),
     },
@@ -753,12 +926,33 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       ],
       prerenderHtml: renderShellContent(
         'Affiliate Disclosure',
-        'StreamWorld includes outbound affiliate links to third-party retailers on its Gaming Gear directory and may earn a commission on qualifying purchases at no extra cost to you.',
+        'Transparency notice regarding outbound retailer links featured in the StreamWorld Gaming Gear directory.',
         [
           {href: '/privacy', label: 'Privacy Policy'},
           {href: '/terms', label: 'Terms of Service'},
         ],
-        '',
+        [
+          renderPrerenderSection(
+            '1. Affiliate & Sponsored Links',
+            "<p class=\"max-w-3xl text-sm text-slate-300\">StreamWorld's Gaming Gear directory features outbound links to products listed on third-party marketplaces and retailers, including AliExpress, Amazon, eBay, and other supported retailers. Some of these outbound links may be affiliate links, meaning StreamWorld may earn a commission on qualifying purchases made through them at no additional cost to you.</p><p class=\"max-w-3xl text-sm text-slate-300\">In line with standard web transparency practices, outbound product links on StreamWorld carry the <code>rel=&quot;sponsored noopener noreferrer&quot;</code> link attribute.</p>"
+          ),
+          renderPrerenderSection(
+            '2. Third-Party Sales & Fulfillment',
+            "<p class=\"max-w-3xl text-sm text-slate-300\">StreamWorld does not sell products directly, hold inventory, process orders, operate a shopping cart or checkout, or collect payment information. Clicking a product link takes you directly to the external retailer's website. All displayed product details, prices, currency conversions, stock availability, shipping options, taxes, warranties, customer support, and return policies are determined and fulfilled solely by the third-party retailer and may change without notice.</p>"
+          ),
+          renderPrerenderSection(
+            '3. Product Listings & Independence',
+            '<p class="max-w-3xl text-sm text-slate-300">Inclusion of an item in the Gaming Gear directory does not represent a manufacturer endorsement, certification, or guarantee of product quality, compatibility, or lowest price. Always confirm final specifications, pricing, seller ratings, and terms directly on the destination retailer page before completing any purchase.</p>'
+          ),
+          renderPrerenderSection(
+            '4. External Media & Privacy',
+            `<p class="max-w-3xl text-sm text-slate-300">Product images displayed in the Gaming Gear directory are loaded from external retailer image sources using <code>referrerPolicy=&quot;no-referrer&quot;</code>. When you follow a link to a third-party retailer, that retailer's own privacy policy and terms of service govern your visit and any transaction. For more information about how StreamWorld handles platform data, review our ${renderInlineLink('/privacy', 'Privacy Policy')} and ${renderInlineLink('/terms', 'Terms of Service')}.</p>`
+          ),
+          renderPrerenderSection(
+            '5. Questions About This Disclosure',
+            `<p class="max-w-3xl text-sm text-slate-300">If you have questions about an outbound link or product listing on StreamWorld, please contact us through the ${renderInlineLink('/contact', 'Contact page')}.</p>`
+          ),
+        ].join(''),
         affiliateDisclosureBreadcrumbs
       ),
     },
