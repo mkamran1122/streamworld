@@ -18,6 +18,7 @@ import {
   GAMES_DIRECTORY_HEADING,
   getCountrySeoDescription,
   getGameSeoDescription,
+  getVerifiedGameAliases,
 } from './src/data/routeMetadata.ts';
 
 interface StaticSeoRoute {
@@ -90,6 +91,7 @@ function buildCollectionPageJsonLd(params: {
   mainEntityId?: string;
 }): Record<string, unknown> {
   const canonicalUrl = toAbsoluteUrl(params.origin, params.routePath);
+  const homeUrl = toAbsoluteUrl(params.origin, '/');
   return {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
@@ -100,8 +102,9 @@ function buildCollectionPageJsonLd(params: {
     inLanguage: 'en-US',
     isPartOf: {
       '@type': 'WebSite',
+      '@id': `${homeUrl}#website`,
       name: 'StreamWorld',
-      url: toAbsoluteUrl(params.origin, '/'),
+      url: homeUrl,
     },
     breadcrumb: {'@id': params.breadcrumbId},
     ...(params.mainEntityId ? {mainEntity: {'@id': params.mainEntityId}} : {}),
@@ -203,11 +206,16 @@ function renderShellContent(
 }
 
 function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
+  const homeUrl = toAbsoluteUrl(siteOrigin, '/');
+  const organizationId = `${homeUrl}#organization`;
+  const websiteId = `${homeUrl}#website`;
+
   const organizationSchema: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'Organization',
+    '@id': organizationId,
     name: 'StreamWorld',
-    url: toAbsoluteUrl(siteOrigin, '/'),
+    url: homeUrl,
     description:
       'One Platform. Every Game. Live Around the World. Global gaming livestream, video, community, and creator discovery platform.',
     logo: toAbsoluteUrl(siteOrigin, '/android-chrome-512x512.png'),
@@ -216,8 +224,12 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
   const websiteSchema: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
+    '@id': websiteId,
     name: 'StreamWorld',
-    url: toAbsoluteUrl(siteOrigin, '/'),
+    url: homeUrl,
+    publisher: {
+      '@id': organizationId,
+    },
     potentialAction: {
       '@type': 'SearchAction',
       target: `${toAbsoluteUrl(siteOrigin, '/live')}?q={search_term_string}`,
@@ -635,7 +647,11 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       ogImageAlt: DEFAULT_HERO_ALT,
       structuredData: [
         organizationSchema,
-        buildBreadcrumbJsonLd(siteOrigin, aboutBreadcrumbs),
+        buildBreadcrumbJsonLd(
+          siteOrigin,
+          aboutBreadcrumbs,
+          `${toAbsoluteUrl(siteOrigin, '/about')}#breadcrumb`
+        ),
       ],
       prerenderHtml: renderShellContent(
         'About StreamWorld',
@@ -656,7 +672,13 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
         'Contact StreamWorld for creator directory inquiries, game hub suggestions, community feedback, partnership requests, and platform support online.',
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
-      structuredData: [buildBreadcrumbJsonLd(siteOrigin, contactBreadcrumbs)],
+      structuredData: [
+        buildBreadcrumbJsonLd(
+          siteOrigin,
+          contactBreadcrumbs,
+          `${toAbsoluteUrl(siteOrigin, '/contact')}#breadcrumb`
+        ),
+      ],
       prerenderHtml: renderShellContent(
         'Contact StreamWorld',
         'Have a question about creator listings, game hubs, or regional discovery on StreamWorld? Reach out through our inquiry form.',
@@ -672,7 +694,13 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
         'Read how StreamWorld handles Firebase Authentication, Google Sign-In, profiles, watch history, watchlist, following, community content, and external links.',
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
-      structuredData: [buildBreadcrumbJsonLd(siteOrigin, privacyBreadcrumbs)],
+      structuredData: [
+        buildBreadcrumbJsonLd(
+          siteOrigin,
+          privacyBreadcrumbs,
+          `${toAbsoluteUrl(siteOrigin, '/privacy')}#breadcrumb`
+        ),
+      ],
       prerenderHtml: renderShellContent(
         'Privacy Policy',
         'Learn how StreamWorld uses Firebase Authentication, Google Sign-In, Firestore profiles, watch history, watchlist, favourites, following, notifications, community content, and external links.',
@@ -691,7 +719,13 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
         'Review StreamWorld Terms of Service covering accounts, user-generated content, moderation, prohibited conduct, suspension, copyright takedowns, and links.',
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
-      structuredData: [buildBreadcrumbJsonLd(siteOrigin, termsBreadcrumbs)],
+      structuredData: [
+        buildBreadcrumbJsonLd(
+          siteOrigin,
+          termsBreadcrumbs,
+          `${toAbsoluteUrl(siteOrigin, '/terms')}#breadcrumb`
+        ),
+      ],
       prerenderHtml: renderShellContent(
         'Terms of Service',
         'Review StreamWorld terms covering stream discovery, user-generated content, moderation, prohibited conduct, account suspension, copyright takedowns, and external links.',
@@ -710,7 +744,13 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
         'Learn how StreamWorld uses outbound affiliate links to third-party retailers on Gaming Gear, including commissions, pricing, fulfillment, and editorial policy.',
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
-      structuredData: [buildBreadcrumbJsonLd(siteOrigin, affiliateDisclosureBreadcrumbs)],
+      structuredData: [
+        buildBreadcrumbJsonLd(
+          siteOrigin,
+          affiliateDisclosureBreadcrumbs,
+          `${toAbsoluteUrl(siteOrigin, '/affiliate-disclosure')}#breadcrumb`
+        ),
+      ],
       prerenderHtml: renderShellContent(
         'Affiliate Disclosure',
         'StreamWorld includes outbound affiliate links to third-party retailers on its Gaming Gear directory and may earn a commission on qualifying purchases at no extra cost to you.',
@@ -750,27 +790,52 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
       {name: game.name, path: `/games/${game.slug}`},
     ];
 
+    const gameRoutePath = `/games/${game.slug}`;
+    const gameCanonicalUrl = toAbsoluteUrl(siteOrigin, gameRoutePath);
+    const gameBreadcrumbId = `${gameCanonicalUrl}#breadcrumb`;
+    const videoGameId = `${gameCanonicalUrl}#videogame`;
+    const gamePageTitle = buildGameSeoTitle(game.name);
+    const gameSeoDescription = getGameSeoDescription(game);
+    const alternateName = getVerifiedGameAliases(game);
+
     return {
-      routePath: `/games/${game.slug}`,
-      title: buildGameSeoTitle(game.name),
-      description: getGameSeoDescription(game),
+      routePath: gameRoutePath,
+      title: gamePageTitle,
+      description: gameSeoDescription,
       ogImage: artworkUrl,
       ogImageAlt: `${game.name} — ${game.genre} official game artwork`,
       structuredData: [
+        buildCollectionPageJsonLd({
+          origin: siteOrigin,
+          routePath: gameRoutePath,
+          name: gamePageTitle,
+          description: gameSeoDescription,
+          breadcrumbId: gameBreadcrumbId,
+          mainEntityId: videoGameId,
+        }),
         {
           '@context': 'https://schema.org',
           '@type': 'VideoGame',
+          '@id': videoGameId,
           name: game.name,
+          ...(alternateName ? {alternateName} : {}),
+          applicationCategory: 'Game',
           description: game.summary,
           genre: game.genre,
-          url: toAbsoluteUrl(siteOrigin, `/games/${game.slug}`),
+          url: gameCanonicalUrl,
           image: toAbsoluteUrl(siteOrigin, artworkUrl),
           publisher: {
             '@type': 'Organization',
             name: game.publisher,
           },
+          isPartOf: {
+            '@type': 'CollectionPage',
+            '@id': `${gamesCanonical}#webpage`,
+            name: gamesTitle,
+            url: gamesCanonical,
+          },
         },
-        buildBreadcrumbJsonLd(siteOrigin, gameBreadcrumbs),
+        buildBreadcrumbJsonLd(siteOrigin, gameBreadcrumbs, gameBreadcrumbId),
       ],
       prerenderHtml: renderShellContent(
         game.name,
@@ -783,18 +848,32 @@ function buildStaticSeoRoutes(siteOrigin: string): StaticSeoRoute[] {
   });
 
   const countryPages: StaticSeoRoute[] = DEMO_COUNTRIES.map((country) => {
+    const countryRoutePath = `/country/${country.code}`;
+    const countryCanonicalUrl = toAbsoluteUrl(siteOrigin, countryRoutePath);
+    const countryBreadcrumbId = `${countryCanonicalUrl}#breadcrumb`;
+    const countryPageTitle = `Gaming in ${country.name} — Streams & Creators | StreamWorld`;
+    const countryPageDescription = getCountrySeoDescription(country);
     const countryBreadcrumbs = [
       {name: 'Home', path: '/'},
       {name: 'Countries', path: '/countries'},
-      {name: country.name, path: `/country/${country.code}`},
+      {name: country.name, path: countryRoutePath},
     ];
     return {
-      routePath: `/country/${country.code}`,
-      title: `Gaming in ${country.name} — Streams & Creators | StreamWorld`,
-      description: getCountrySeoDescription(country),
+      routePath: countryRoutePath,
+      title: countryPageTitle,
+      description: countryPageDescription,
       ogImage: DEFAULT_HERO_IMAGE,
       ogImageAlt: DEFAULT_HERO_ALT,
-      structuredData: [buildBreadcrumbJsonLd(siteOrigin, countryBreadcrumbs)],
+      structuredData: [
+        buildCollectionPageJsonLd({
+          origin: siteOrigin,
+          routePath: countryRoutePath,
+          name: countryPageTitle,
+          description: countryPageDescription,
+          breadcrumbId: countryBreadcrumbId,
+        }),
+        buildBreadcrumbJsonLd(siteOrigin, countryBreadcrumbs, countryBreadcrumbId),
+      ],
       prerenderHtml: renderShellContent(
         `Gaming in ${country.name}`,
         `${country.region} · Primary Language: ${country.primaryLanguage}. ${country.description}`,

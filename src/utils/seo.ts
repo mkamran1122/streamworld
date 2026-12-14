@@ -16,6 +16,7 @@ import type {
 import {
   getCountrySeoDescription,
   getGameSeoDescription,
+  getVerifiedGameAliases,
 } from '../data/routeMetadata';
 import { routeToPath } from './routes';
 
@@ -131,6 +132,7 @@ function buildCollectionPageSchema(params: {
   breadcrumbId: string;
   mainEntityId?: string;
 }): Record<string, unknown> {
+  const homeUrl = buildAbsoluteUrl(params.origin, '/');
   return {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
@@ -141,8 +143,9 @@ function buildCollectionPageSchema(params: {
     inLanguage: 'en-US',
     isPartOf: {
       '@type': 'WebSite',
+      '@id': `${homeUrl}#website`,
       name: 'StreamWorld',
-      url: buildAbsoluteUrl(params.origin, '/'),
+      url: homeUrl,
     },
     breadcrumb: { '@id': params.breadcrumbId },
     ...(params.mainEntityId ? { mainEntity: { '@id': params.mainEntityId } } : {}),
@@ -198,11 +201,16 @@ export function buildSeoMetadata(
   const defaultOgImageAlt =
     'StreamWorld global gaming streams and esports arena showcase';
 
+  const homeUrl = buildAbsoluteUrl(origin, '/');
+  const organizationId = `${homeUrl}#organization`;
+  const websiteId = `${homeUrl}#website`;
+
   const organizationSchema: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'Organization',
+    '@id': organizationId,
     name: 'StreamWorld',
-    url: buildAbsoluteUrl(origin, '/'),
+    url: homeUrl,
     description:
       'One Platform. Every Game. Live Around the World. Global gaming livestream, video, community, and creator discovery platform.',
     logo: buildAbsoluteUrl(origin, '/android-chrome-512x512.png'),
@@ -211,8 +219,12 @@ export function buildSeoMetadata(
   const websiteSchema: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
+    '@id': websiteId,
     name: 'StreamWorld',
-    url: buildAbsoluteUrl(origin, '/'),
+    url: homeUrl,
+    publisher: {
+      '@id': organizationId,
+    },
     potentialAction: {
       '@type': 'SearchAction',
       target: `${buildAbsoluteUrl(origin, '/live')}?q={search_term_string}`,
@@ -368,11 +380,19 @@ export function buildSeoMetadata(
       const resolvedArtwork = game.artworkUrl
         ? buildAbsoluteUrl(origin, game.artworkUrl)
         : defaultOgImage;
+      const gamesDirectoryUrl = buildAbsoluteUrl(origin, '/games');
+      const videoGameId = `${canonicalUrl}#videogame`;
+      const breadcrumbId = `${canonicalUrl}#breadcrumb`;
+      const alternateName = getVerifiedGameAliases(game);
+      const pageTitle = buildGameSeoTitle(game.name);
 
       const videoGameSchema: Record<string, unknown> = {
         '@context': 'https://schema.org',
         '@type': 'VideoGame',
+        '@id': videoGameId,
         name: game.name,
+        ...(alternateName ? { alternateName } : {}),
+        applicationCategory: 'Game',
         description: game.summary,
         genre: game.genre,
         url: canonicalUrl,
@@ -380,6 +400,12 @@ export function buildSeoMetadata(
         publisher: {
           '@type': 'Organization',
           name: game.publisher,
+        },
+        isPartOf: {
+          '@type': 'CollectionPage',
+          '@id': `${gamesDirectoryUrl}#webpage`,
+          name: '40 Popular Global Games & Game Categories | StreamWorld',
+          url: gamesDirectoryUrl,
         },
       };
 
@@ -399,7 +425,7 @@ export function buildSeoMetadata(
       }
 
       return {
-        title: buildGameSeoTitle(game.name),
+        title: pageTitle,
         description,
         canonicalUrl,
         ogType: 'website',
@@ -407,12 +433,24 @@ export function buildSeoMetadata(
         ogImage: resolvedArtwork,
         ogImageAlt: `${game.name} — ${game.genre} official game artwork`,
         structuredData: [
+          buildCollectionPageSchema({
+            origin,
+            canonicalUrl,
+            name: pageTitle,
+            description,
+            breadcrumbId,
+            mainEntityId: videoGameId,
+          }),
           videoGameSchema,
-          buildBreadcrumbSchema(origin, [
-            { name: 'Home', path: '/' },
-            { name: 'Games', path: '/games' },
-            { name: game.name, path: `/games/${game.slug}` },
-          ]),
+          buildBreadcrumbSchema(
+            origin,
+            [
+              { name: 'Home', path: '/' },
+              { name: 'Games', path: '/games' },
+              { name: game.name, path: `/games/${game.slug}` },
+            ],
+            breadcrumbId
+          ),
         ],
       };
     }
@@ -479,20 +517,34 @@ export function buildSeoMetadata(
           structuredData: [],
         };
       }
+      const pageTitle = `Gaming in ${country.name} — Streams & Creators | StreamWorld`;
+      const pageDescription = getCountrySeoDescription(country);
+      const breadcrumbId = `${canonicalUrl}#breadcrumb`;
       return {
-        title: `Gaming in ${country.name} — Streams & Creators | StreamWorld`,
-        description: getCountrySeoDescription(country),
+        title: pageTitle,
+        description: pageDescription,
         canonicalUrl,
         ogType: 'website',
         ogLocale: 'en_US',
         ogImage: defaultOgImage,
         ogImageAlt: defaultOgImageAlt,
         structuredData: [
-          buildBreadcrumbSchema(origin, [
-            { name: 'Home', path: '/' },
-            { name: 'Countries', path: '/countries' },
-            { name: country.name, path: `/country/${country.code}` },
-          ]),
+          buildCollectionPageSchema({
+            origin,
+            canonicalUrl,
+            name: pageTitle,
+            description: pageDescription,
+            breadcrumbId,
+          }),
+          buildBreadcrumbSchema(
+            origin,
+            [
+              { name: 'Home', path: '/' },
+              { name: 'Countries', path: '/countries' },
+              { name: country.name, path: `/country/${country.code}` },
+            ],
+            breadcrumbId
+          ),
         ],
       };
     }
@@ -672,8 +724,9 @@ export function buildSeoMetadata(
         },
         publisher: {
           '@type': 'Organization',
+          '@id': organizationId,
           name: 'StreamWorld',
-          url: buildAbsoluteUrl(origin, '/'),
+          url: homeUrl,
           logo: {
             '@type': 'ImageObject',
             url: buildAbsoluteUrl(origin, '/android-chrome-512x512.png'),
@@ -729,10 +782,14 @@ export function buildSeoMetadata(
         ogImageAlt: defaultOgImageAlt,
         structuredData: [
           organizationSchema,
-          buildBreadcrumbSchema(origin, [
-            { name: 'Home', path: '/' },
-            { name: 'About', path: '/about' },
-          ]),
+          buildBreadcrumbSchema(
+            origin,
+            [
+              { name: 'Home', path: '/' },
+              { name: 'About', path: '/about' },
+            ],
+            `${canonicalUrl}#breadcrumb`
+          ),
         ],
       };
 
@@ -747,10 +804,14 @@ export function buildSeoMetadata(
         ogImage: defaultOgImage,
         ogImageAlt: defaultOgImageAlt,
         structuredData: [
-          buildBreadcrumbSchema(origin, [
-            { name: 'Home', path: '/' },
-            { name: 'Contact', path: '/contact' },
-          ]),
+          buildBreadcrumbSchema(
+            origin,
+            [
+              { name: 'Home', path: '/' },
+              { name: 'Contact', path: '/contact' },
+            ],
+            `${canonicalUrl}#breadcrumb`
+          ),
         ],
       };
 
@@ -765,10 +826,14 @@ export function buildSeoMetadata(
         ogImage: defaultOgImage,
         ogImageAlt: defaultOgImageAlt,
         structuredData: [
-          buildBreadcrumbSchema(origin, [
-            { name: 'Home', path: '/' },
-            { name: 'Privacy Policy', path: '/privacy' },
-          ]),
+          buildBreadcrumbSchema(
+            origin,
+            [
+              { name: 'Home', path: '/' },
+              { name: 'Privacy Policy', path: '/privacy' },
+            ],
+            `${canonicalUrl}#breadcrumb`
+          ),
         ],
       };
 
@@ -783,10 +848,14 @@ export function buildSeoMetadata(
         ogImage: defaultOgImage,
         ogImageAlt: defaultOgImageAlt,
         structuredData: [
-          buildBreadcrumbSchema(origin, [
-            { name: 'Home', path: '/' },
-            { name: 'Terms of Service', path: '/terms' },
-          ]),
+          buildBreadcrumbSchema(
+            origin,
+            [
+              { name: 'Home', path: '/' },
+              { name: 'Terms of Service', path: '/terms' },
+            ],
+            `${canonicalUrl}#breadcrumb`
+          ),
         ],
       };
 
@@ -801,10 +870,14 @@ export function buildSeoMetadata(
         ogImage: defaultOgImage,
         ogImageAlt: defaultOgImageAlt,
         structuredData: [
-          buildBreadcrumbSchema(origin, [
-            { name: 'Home', path: '/' },
-            { name: 'Affiliate Disclosure', path: '/affiliate-disclosure' },
-          ]),
+          buildBreadcrumbSchema(
+            origin,
+            [
+              { name: 'Home', path: '/' },
+              { name: 'Affiliate Disclosure', path: '/affiliate-disclosure' },
+            ],
+            `${canonicalUrl}#breadcrumb`
+          ),
         ],
       };
 
@@ -1179,8 +1252,9 @@ export function buildSeoMetadata(
         inLanguage: 'en-US',
         isPartOf: {
           '@type': 'WebSite',
+          '@id': websiteId,
           name: 'StreamWorld',
-          url: buildAbsoluteUrl(origin, '/'),
+          url: homeUrl,
         },
         breadcrumb: { '@id': breadcrumbId },
         ...(featuredProduct

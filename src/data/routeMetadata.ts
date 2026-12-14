@@ -397,3 +397,30 @@ export function buildBalancedRelatedGameSlugsMap<T extends RelatedGameCandidate>
 
   return result;
 }
+
+/**
+ * Returns deduplicated, trimmed verified aliases for a game (excluding exact
+ * matches to the canonical game name) or undefined when none exist.
+ * Shared by src/utils/seo.ts and vite.config.ts for VideoGame.alternateName.
+ */
+export function getVerifiedGameAliases(game: {
+  name: string;
+  aliases?: readonly string[];
+}): string[] | undefined {
+  if (!game.aliases || game.aliases.length === 0) {
+    return undefined;
+  }
+  const nameLower = game.name.trim().toLowerCase();
+  const seen = new Set<string>();
+  const cleaned: string[] = [];
+  for (const raw of game.aliases) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (key === nameLower || seen.has(key)) continue;
+    seen.add(key);
+    cleaned.push(trimmed);
+  }
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
